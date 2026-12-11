@@ -427,7 +427,11 @@
     $("formulaBtn").hidden = !CFG.showFormulaSheet;
     const checkQs = QDEFS.map((d, i) => ({ d, n: i + 1 })).filter((x) => maxChecksOf(x.d) > 0);
     document.querySelectorAll(".check-note").forEach((el) => (el.hidden = checkQs.length === 0));
-    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Questions ${checkQs.map((x) => x.n).join(" and ")} have a Check button, because question ${checkQs.length ? checkQs[checkQs.length - 1].n : ""} uses your answer to question ${checkQs.length ? checkQs[0].n : ""}.`;
+    // questions that build on an earlier answer (uses: "<id>") and the questions they build on get a Check button
+    const nOf = (id) => QDEFS.findIndex((d) => d.id === id) + 1;
+    const links = QDEFS.map((d, i) => (d.uses ? `question ${i + 1} uses your answer to question ${nOf(d.uses)}` : "")).filter(Boolean);
+    const joinAnd = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1]);
+    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Some answers build on each other: ${links.join("; ")}. Questions ${joinAnd(checkQs.map((x) => String(x.n)))} have a Check button so you can make sure an answer is right before you build on it.`;
     $("halfNote").textContent = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2 ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
     $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
     renderCareers();
