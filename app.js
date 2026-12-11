@@ -774,9 +774,12 @@
   // career picker
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">${c.startAs ? `start as ${esc(aJob(c))}: ` : "starts at "}${money(c.wage)}/hour</span><span class="career-debt">🎓 typical student debt: ${money0(window.EXAM_FINANCE(c).debt)}</span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>Starting pay: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">as ${esc(aJob(c))}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">type it — we'll estimate your pay</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
+    const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
+    $("careerSummary").hidden = !pick;
+    if (pick) $("careerSummary").innerHTML = careerSummaryHTML(pick);
     if (document.activeElement !== $("customTitle")) $("customTitle").value = cu.title || "";
     showEstimate();
   }
@@ -791,7 +794,17 @@
     if (t.length < 2) { $("customEstimate").innerHTML = "Type a career to see your estimated starting job and pay."; return; }
     const c = careerOf();
     const F = window.EXAM_FINANCE(c);
-    $("customEstimate").innerHTML = `💵 <strong>Estimated start:</strong> ${esc(aJob(c))}${esc(goalOf(c))} — <strong>${money(c.wage)}/hour</strong><br>🎓 <strong>Training:</strong> ${esc(F.pathLabel)} — typical student debt about <strong>${money0(F.debt)}</strong>`;
+    $("customEstimate").innerHTML = careerSummaryHTML(c, true);
+  }
+  // what a career pays at the start, what training costs, and what it pays once trained
+  function careerSummaryHTML(c, est) {
+    const F = window.EXAM_FINANCE(c), yr = Math.round(c.wage * 2080 / 100) * 100;
+    return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p><table class="cs-table"><tbody>
+      <tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>
+      <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
+      <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
+      <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes</span></td></tr>
+    </tbody></table>`;
   }
   $("customTitle").addEventListener("input", () => {
     if (S.started) return;
