@@ -656,3 +656,20 @@ html { scroll-padding-top: 190px; }
 .q-goal { margin: 8px 0 0; padding: 6px 10px; background: #f3f8ee; border-left: 4px solid #3a8a3a; border-radius: 6px; font-size: .9rem; color: #22422a; }
 @media print { .q-goal { display: none; } }
 .rules-box { border: 2px solid var(--gold); border-radius: 10px; padding: 6px 14px 10px; background: #fffdf6; }
+
+/* life choices (choose your own adventure, not graded) */
+.lc-card { margin: 18px 0; padding: 14px 16px; border: 2px dashed #7b5cc4; border-radius: 12px; background: #f6f2ff; }
+.lc-card h3 { margin: 4px 0 6px; }
+.lc-tag { margin: 0; font-size: .82rem; color: #5a3fa8; text-transform: uppercase; letter-spacing: .03em; }
+.lc-story { margin: 0 0 10px; }
+.lc-options { display: grid; gap: 8px; }
+.lc-opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 2px solid #d9cff5; border-radius: 10px; background: #fff; cursor: pointer; }
+.lc-opt.picked { border-color: #7b5cc4; background: #ece4ff; font-weight: 600; }
+.lc-opt input { margin-top: 3px; }
+.lc-effect { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #fff; }
+.lc-effect.up strong { color: #1f7a3a; }
+.lc-effect.down strong { color: #b3261e; }
+.lc-table { width: 100%; max-width: 680px; margin: 6px auto 12px; border-collapse: collapse; text-align: left; font-size: .92rem; }
+.lc-table td { padding: 5px 8px; border-bottom: 1px solid #eadfc0; vertical-align: top; }
+.lc-table td.num { white-space: nowrap; text-align: right; }
+.lc-table td.up { color: #1f7a3a; font-weight: 700; } .lc-table td.down { color: #b3261e; font-weight: 700; }
