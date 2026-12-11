@@ -272,6 +272,13 @@
     observeChapters();
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
+  // "Show formula" button on calculation questions (the formula stays open once shown)
+  const openFormulas = new Set();
+  function formulaHelp(q) {
+    if (!q.formulaHelp) return "";
+    const open = openFormulas.has(q.id);
+    return `<div class="formula-help no-print"><button class="btn small-btn formula-q-btn" type="button" data-formula="${q.id}" aria-expanded="${open}">📐 ${open ? "Hide formula" : "Show formula"}</button><p class="formula-line" id="fm-${q.id}"${open ? "" : " hidden"}>${q.formulaHelp}</p></div>`;
+  }
   // calculator + rounding instructions shown on every calculation question
   function calcNote(q) {
     const d = q.decimals;
@@ -293,7 +300,7 @@
     } else {
       const pre = q.unit === "$" ? `<span class="unit">$</span>` : "";
       const post = q.unit === "%" ? `<span class="unit">%</span>` : "";
-      body = `${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
+      body = `${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${formulaHelp(q)}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
     }
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
@@ -495,6 +502,14 @@
     }
   });
   document.addEventListener("click", (e) => {
+    const fb = e.target.closest("[data-formula]");
+    if (fb) {
+      const id = fb.dataset.formula, box = $("fm-" + id), open = box.hidden;
+      box.hidden = !open; fb.setAttribute("aria-expanded", String(open));
+      fb.textContent = open ? "📐 Hide formula" : "📐 Show formula";
+      if (open) openFormulas.add(id); else openFormulas.delete(id);
+      return;
+    }
     const b = e.target.closest("[data-check]");
     if (b) doCheck(b.dataset.check);
   });
