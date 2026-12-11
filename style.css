@@ -608,3 +608,17 @@ html { scroll-padding-top: 190px; }
 .formula-help { margin: 10px 0 0 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .formula-help .formula-line { margin: 0; }
 @media (max-width: 640px) { .formula-help { margin-left: 0; } }
+
+/* reminder of the earlier answer a linked question builds on */
+.prev-ans { margin: 10px 0 0 44px; padding: 8px 12px; background: #eef5ff; border-left: 4px solid #2f6fd6; border-radius: 6px; font-size: .95rem; color: #1f2d3d; }
+.prev-ans .prev-val { font-weight: 700; font-size: 1.05rem; }
+.prev-ans .prev-tag { color: #4a5a6e; }
+.prev-ans a { margin-left: 6px; white-space: nowrap; }
+@media (max-width: 640px) { .prev-ans { margin-left: 0; } }
+
+/* Retirement Day net worth + steps */
+.finale-line p { margin: 0 0 10px; }
+.finale-net { font-size: 1.2rem; }
+.finale-steps { text-align: left; max-width: 640px; margin: 12px auto 0; background: rgba(255,255,255,.12); border-radius: 10px; padding: 10px 16px; }
+.finale-steps ol { margin: 6px 0 0; padding-left: 22px; }
+.finale-steps li { margin: 4px 0; }
