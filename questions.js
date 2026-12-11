@@ -117,7 +117,7 @@ window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
     story: "You just graduated from high school! You got hired as <strong>{aJob}</strong>{goal}, and you're taking classes at community college. Payday is here — let's see what you really take home." },
   { id: "budget", age: 19, emoji: "🏠", title: "Plan Your Budget & Your Debt", short: "Budget", badge: "Budget Boss",
-    story: "Time to plan ahead. To become {aCareer}, you'll go through <strong>{path}</strong>. Students on that path typically finish with about <strong>{debt}</strong> in student loans. When you're fully trained, you'll earn about <strong>{salary} a year</strong> — about <strong>{takeHome} a month</strong> after taxes. Can you pay back your loans <em>and</em> stay on track to be a multimillionaire?" },
+    story: "Time to plan ahead. To become {aCareer}, you'll go through <strong>{path}</strong>. Students on that path typically finish with about <strong>{debt}</strong> in student loans. When you're fully trained, you'll earn about <strong>{salary} a year</strong> — about <strong>{takeHome} a month</strong> after taxes. Can you pay back your loans <em>and</em> stay on track to be a multimillionaire? Paying off debt means less money for wants for a while, but being debt-free is the first step to a multimillionaire net worth." },
   { id: "taxes", age: 20, emoji: "🧾", title: "Tax Season", short: "Taxes", badge: "Tax Pro",
     story: "It's April and you're filing your own taxes for the first time. Knowing how taxes work means you keep more of what you earn." },
   { id: "credit", age: 21, emoji: "🚗", title: "Your First Car & Credit", short: "Credit", badge: "Credit Champion",
@@ -242,7 +242,8 @@ window.EXAM_SECTIONS = [
               <li><strong>Pay your loans:</strong> a student loan payment of at least ${R.money(F.payment)}. You can pay extra to be debt-free sooner!</li>
               <li><strong>Cover your needs:</strong> rent &amp; utilities at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.</li>
               <li><strong>Pay your future self:</strong> savings &amp; investing of at least ${R.money(saveMin)} (10% of take-home) — the multimillionaire habit.</li>
-            </ol>`,
+            </ol>
+            <p class="muted">Heads up: while you're paying off your loans, you won't have as much left for wants. That's the trade-off that gets you debt-free, and once your loans are gone, that money goes to investing.</p>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
           mins: { rent: B.rent, food: B.food, transport: B.transport, phone: B.phone },
         };
@@ -538,29 +539,42 @@ window.EXAM_SECTIONS = [
     /* ===================== Chapter 7 · Retirement (age the student chose) ===================== */
     { id: "i8", section: "retire", type: "num", points: 5, big: true, checks: 2, uses: "b6",
       gen(R) {
-        // builds on question b6: the student invests their 50/30/20 savings every month,
-        // starting when their training is done (the age depends on the career's path)
-        const pq = R.prev.b6, D = pq.monthly;
-        const age = R.fin.startAge;
+        // builds on question b6 (the 20% for savings & debt). Plan: for 10 years that money pays the
+        // student loans (any extra comes out of wants); once debt-free, the student invests the full 20%
+        // and the employer matches 50 cents per dollar. With no debt, the 401(k) is the student's net worth.
+        const pq = R.prev.b6, S = pq.monthly, F = R.fin;
+        const P = F.payment, start = F.startAge, free = start + 10;
         const retire = R.retireAge || 67;
-        const years = retire - age, n = 12, r = 0.08, k = n * years, i = r / n;
-        const FV = D * ((Math.pow(1 + i, k) - 1) / i);
-        const put = D * 12 * years;
+        const extra = Math.max(0, Math.round((P - S) * 100) / 100);
+        const M = S * 1.5, match = S * 0.5;
+        const years = retire - free, n = 12, r = 0.08, k = n * years, i = r / n;
+        const ann = (m) => (Math.pow(1 + i, m) - 1) / i;
+        const FV = M * ann(k);
+        const put = S * 12 * years;
+        const loanLine = extra > 0
+          ? `Your loan payment of <strong>${R.money(P)}</strong> a month is more than your 20%, so the extra <strong>${R.money(extra)}</strong> comes out of your wants. That means less money for fun for those 10 years, but it's how you get out of debt.`
+          : `Your loan payment of <strong>${R.money(P)}</strong> a month comes out of that 20%, and the rest goes to your emergency fund and other savings goals, like a car or a home. Paying off debt means less money for wants for now.`;
         return {
-          prompt: `Here's how it all adds up. In <strong>question ${pq.n}</strong> you found how much of your take-home pay goes to <strong>savings</strong> each month in a 50/30/20 budget. You finished your training at <strong>age ${age}</strong> and started investing that amount <strong>every month</strong> in an S&P 500 index fund, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401(k) worth on retirement day? Use your answer from question ${pq.n} as the monthly deposit.`,
-          answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, tolNote: "Answers within 2% count as correct.", finale: { D, age, years, put },
-          formulaHelp: "Future value of a periodic deposit: FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)<br>(P = deposit each month, r = 0.08, n = 12, t = years)",
-          work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = your monthly savings from question ${pq.n} = ${R.money(D)}, r = 0.08, n = 12, t = ${retire} − ${age} = ${years} years, so nt = ${k}`,
-            `r/n = 0.08 ÷ 12 = 0.006667`, `FV = ${R.money(D)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667`, `FV ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
-            `You only put in ${R.money(put).replace(".00", "")} of your own money — compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : (FV >= 1e6 ? "🎉 You're a millionaire — invest a little more each month, or work a few more years, to become a multimillionaire!" : "Retiring this early means fewer years of compounding. Invest more each month or work a few more years to become a multimillionaire!")}`],
+          prompt: `Here's how it all adds up. In <strong>question ${pq.n}</strong> you found your 20% for <strong>savings and debt</strong> each month. For the first <strong>10 years</strong> after you finish training (age ${start} to ${free}), that money pays off your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans. ${loanLine} At <strong>age ${free}</strong> you're debt-free, so you invest your <strong>full 20% every month</strong> in an S&P 500 index fund in your 401(k), and your <strong>employer adds a 50% match</strong> (50¢ for every $1 you put in). It averages <strong>8% per year, compounded monthly</strong>, until you retire at <strong>age ${retire}</strong>. With no debt left, your 401(k) is your <strong>net worth</strong>. How much is your net worth on retirement day? Use your answer from question ${pq.n}.`,
+          answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, tolNote: "Answers within 2% count as correct.",
+          finale: { S, P, M, match, start, free, years, put, debt: F.debt, extra },
+          formulaHelp: "Future value of a periodic deposit: FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)<br>(P = what goes in each month: your 20% × 1.5 with the employer match, r = 0.08, n = 12, t = years you invest after your loans are paid off)",
+          work: [`Your 20% from question ${pq.n}: ${R.money(S)} a month`,
+            `Ages ${start}–${free}: it pays your ${R.money(P)} loan payment${extra > 0 ? ` (the extra ${R.money(extra)} comes out of wants)` : ""}. At ${free} you're debt-free.`,
+            `Each month after that: you ${R.money(S)} + employer match ${R.money(match)} = ${R.money(M)}, so P = ${R.money(M)}`,
+            `t = ${retire} − ${free} = ${years} years, so nt = ${k}; r/n = 0.08 ÷ 12 = 0.006667`,
+            `FV = ${R.money(M)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667 ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
+            `Net worth = ${R.money(Math.round(FV)).replace(".00", "")} in your 401(k) − $0 debt. You put in ${R.money(put).replace(".00", "")} yourself; your employer and compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : "See your Retirement Day page for the steps that would make you a multimillionaire."}`],
           diag(v) {
-            if (near(v, put, 1)) return "That's just the money you put in, with no growth. Use the Future Value formula so the 8% compounding is included.";
-            if (near(v, D * Math.pow(1 + i, k), D * Math.pow(1 + i, k) * 0.01)) return "That's what ONE deposit grows to. Use the Future Value of a Periodic Deposit formula, which adds up every monthly deposit.";
-            if (near(v, D * ((Math.pow(1.08, years) - 1) / 0.08), FV * 0.02)) return "It compounds monthly: use r/n = 0.08 ÷ 12 and nt = 12 × years.";
-            if (near(v, D * 12 * ((Math.pow(1.08, years) - 1) / 0.08), FV * 0.02)) return "It compounds monthly: use r/n = 0.08 ÷ 12 and nt = 12 × years, with P = the monthly amount.";
+            if (near(v, S * ann(k), S * ann(k) * 0.02)) return "Don't forget your employer match: each month you put in your 20% and your employer adds half of that, so P = 1.5 × your 20%.";
+            if (near(v, M * ann(12 * (retire - start)), FV * 0.02)) return `Your first 10 years went to paying off your loans, so you start investing at age ${free}: t = ${retire} − ${free}.`;
+            if (near(v, S * ann(12 * (retire - start)), FV * 0.02)) return `Two things: you start investing at age ${free} (after your loans are paid off), and P = 1.5 × your 20% with the employer match.`;
+            if (near(v, M * k, 1)) return "That's just the money that went in, with no growth. Use the Future Value formula so the 8% compounding is included.";
+            if (near(v, M * Math.pow(1 + i, k), M * Math.pow(1 + i, k) * 0.01)) return "That's what ONE deposit grows to. Use the Future Value of a Periodic Deposit formula, which adds up every monthly deposit.";
+            if (near(v, M * ((Math.pow(1.08, years) - 1) / 0.08), FV * 0.02)) return "It compounds monthly: use r/n = 0.08 ÷ 12 and nt = 12 × years.";
             if (Math.abs(v - FV) / FV < 0.08) return "Very close! Don't round r/n too early — use at least 0.006667 (or type 0.08/12 into your calculator).";
             if (v > FV * 50) return "Write 8% as a decimal: 0.08. Then r/n = 0.08 ÷ 12.";
-            return "FV = P × [ (1 + r/n)^(nt) − 1 ] ÷ (r/n), with P = monthly amount, r = 0.08, n = 12.";
+            return `P = 1.5 × your answer to question ${pq.n} (you + the match), t = ${retire} − ${free} years, r = 0.08, n = 12. Then use FV = P × [ (1 + r/n)^(nt) − 1 ] ÷ (r/n).`;
           },
         };
       } },
