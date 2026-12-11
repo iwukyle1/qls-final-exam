@@ -284,38 +284,92 @@
   }
   // ---------- life choices (choose your own adventure; never graded) ----------
   const CHOICES = window.EXAM_CHOICES || [];
+  const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
+  const KID_COST = 250, CARE_COST = 500; // per child, per month, cut from investing (today's dollars)
   function lifePlan(rate) {
     const fq = Q.find((q) => q.finale); if (!fq) return null;
     const f = fq.finale, F = window.EXAM_FINANCE(careerOf()), R = retireAge();
     const i = rate / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0), grow = (y) => Math.pow(1 + i, 12 * Math.max(0, y));
     const stream = (amt, a, b) => { a = Math.max(a, 0); b = Math.min(b, R); return b > a ? amt * ann(b - a) * grow(R - b) : 0; };
     const E = f.E != null ? f.E : f.match;
-    const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
+    // pay (and what you invest) goes up RAISE each year after you start working; ref = age when amt is the amount
+    const up = (age, ref) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - ref)));
+    const gsum = (fn, a, b) => { let t = 0; for (let k = Math.round(a * 12), e = Math.round(Math.min(b, R) * 12); k < e; k++) { const age = k / 12; t += fn(age) * Math.pow(1 + i, (R * 12 - k - 1)); } return t; };
+    const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
       raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
-    L.bal = (age) => (age > L.free ? L.M * ann(Math.min(age, R) - L.free) : 0);
-    L.base = stream(L.M, L.free, R);
+    L.gstream = (amt, a, b, ref) => gsum((age) => amt * up(age, ref == null ? L.start : ref), Math.max(a, 0), b);
+    L.flat = stream(L.M, L.free, R);
+    L.base = L.gstream(L.M, L.free, R);
+    L.bal = (age) => (age > L.free ? L.gstream(L.M, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
+    // marriage and kids: simulate the household month by month
+    const ch = (S && S.choices) || {};
+    const married = ch.lc_marry === "big" || ch.lc_marry === "small";
+    const mAge = clampAge(ch.marryAge, 18, R - 1, 28);
+    const kids = Math.max(0, Math.min(6, Number(ch.kids) || 0));
+    const kAges = famKidAges(kids, ch, R);
+    const spouse = married && kids ? (ch.spouse || "work") : "work";
+    const first = kids ? Math.min(...kAges) : 99, youngest5 = kids ? Math.max(...kAges) + 5 : 0;
+    const spouseHome = (age) => kids && married && age >= first && (spouse === "home" || (spouse === "k5" && age < youngest5));
+    const household = (useMarry, useKids) => gsum((age) => {
+      let inv = age >= L.free ? L.M * up(age, L.start) : 0;
+      if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * up(age, L.start);
+      if (useKids) for (const b of kAges) {
+        const k = age - b; if (k < 0 || k >= 18) continue;
+        let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
+        inv -= cost * up(age, L.start);
+      }
+      return Math.max(0, inv);
+    }, Math.min(L.start, mAge), R);
+    const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * up(mAge, L.start) * grow(R - mAge) : 0;
+    const hM = household(true, false) - wedding, hK = household(true, true) - wedding;
+    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM };
     return L;
   }
+  function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
+  function famKidAges(n, ch, R) { const m = clampAge(ch.marryAge, 18, R - 1, 28), out = []; for (let k = 0; k < n; k++) out.push(clampAge((ch.kidAges || [])[k], 16, 50, Math.min(50, (ch.lc_marry && ch.lc_marry !== "no" ? m : 28) + 2 + 3 * k))); return out; }
   function lifeResult() {
     const L8 = lifePlan(0.08); if (!L8) return null;
-    const managed = (S.choices || {}).lc_fund === "managed";
+    const ch = S.choices || {}, managed = ch.lc_fund === "managed";
     const L = managed ? lifePlan(0.07) : L8;
     L.feeCost = L.base - L8.base; // negative: what the 1% fee costs on the base plan
-    const items = CHOICES.map((c) => {
-      const key = (S.choices || {})[c.id], opt = c.options.find((o) => o.key === key);
+    const order = (id) => Q.findIndex((q) => q.id === id);
+    const items = CHOICES.slice().sort((x, y) => order(x.after) - order(y.after)).map((c) => {
+      if (c.kids) {
+        if (ch.kids == null) return { c, opt: null, delta: 0 };
+        const F = L.fam, sp = { work: "my spouse keeps working", k5: "my spouse stays home until our youngest starts kindergarten", home: "my spouse stays home for good" };
+        const label = F.kids ? `${F.kids} ${F.kids === 1 ? "child" : "children"}, born when I'm ${F.kAges.join(", ")}${F.married ? `; ${sp[F.spouse]}` : ""}` : "No kids";
+        const note = !F.kids ? "Fewer costs means more to invest. Kids are a choice about the life you want, not just money." : F.married && F.spouse !== "work" ? "A parent at home saves child-care costs, but the family invests less while one income is missing." : "Kids cost a lot, but families who keep investing still grow their money for decades.";
+        return { c, opt: { key: "kids", label, note }, delta: F.kids$ };
+      }
+      const key = ch[c.id], opt = c.options.find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     });
-    const total = L8.base + items.reduce((t, x) => t + x.delta, 0);
-    return { L, L8, items, total };
+    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: `Your pay goes up ${RAISE * 100}% a year, about the rate of inflation, so you invest a little more each year.` }, delta: L8.base - L8.flat, auto: true };
+    const total = L8.flat + raiseItem.delta + items.reduce((t, x) => t + x.delta, 0);
+    return { L, L8, items: [raiseItem, ...items], total };
   }
   function choiceCard(c) {
-    const L = lifeResult() ? lifeResult().L : null;
-    const key = (S.choices || {})[c.id], lock = S.locked;
-    const res = lifeResult(), item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}"><strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see what it does to your net worth on Retirement Day.</p>`;
+    const res = lifeResult(), L = res ? res.L : null;
+    const ch = S.choices || {}, key = ch[c.id], lock = S.locked, dis = lock ? " disabled" : "";
+    const item = res && res.items.find((x) => x.c.id === c.id);
+    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}"><strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
+    let body = "";
+    if (c.kids) {
+      const n = ch.kids == null ? "" : String(ch.kids), F = L ? L.fam : null;
+      body = `<div class="lc-fields"><label>How many kids? <select data-lc="kids"${dis}><option value=""${n === "" ? " selected" : ""}>Choose…</option>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}"${n === String(k) ? " selected" : ""}>${k}</option>`).join("")}</select></label>`;
+      if (F && F.kids) body += F.kAges.map((a, k) => `<label>Your age when child ${k + 1} is born <input type="number" min="16" max="50" step="1" data-lc="kidAge" data-k="${k}" value="${a}"${dis}></label>`).join("");
+      body += `</div>`;
+      if (F && F.kids && F.married) {
+        const sp = ch.spouse || "work";
+        body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+      } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
+    } else {
+      body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
+      if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
+    }
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>doesn't affect your score</strong>, only your Retirement Day net worth</p>
       <h3>${c.emoji} ${esc(c.title)}</h3><p class="lc-story">${L ? c.story(L) : ""}</p>
-      <div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${lock ? " disabled" : ""}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>
+      ${body}
       <div id="lce-${c.id}">${effect}</div></div>`;
   }
   function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); }
@@ -450,7 +504,7 @@
     if (sub) {
       const got = G.secs.filter((x) => x.got / x.pts >= 0.8);
       const LR = lifeResult();
-      if (LR && LR.items.some((x) => x.opt)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (not graded):</strong> ${LR.items.filter((x) => x.opt).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(LR.total)).replace(/\.00$/, "")}</strong></p>`);
+      if (LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (not graded):</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(LR.total)).replace(/\.00$/, "")}</strong></p>`);
       $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Badges earned (${got.length} of ${G.secs.length}):</strong> ${got.length ? got.map((x) => `${x.emoji} ${esc(x.badge)}`).join(" · ") : "none yet"}</p>`);
     }
   }
@@ -540,12 +594,13 @@
     const E = f.E != null ? f.E : f.match, Mo = f.S + E;
     const i = 0.08 / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
-    const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt) : [];
-    if (LR && chosen.length) {
-      h += `<p>Your plan alone would give you <strong>${d0(FV)}</strong>. Then your life choices changed it:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
+    const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
+    const hh = LR && LR.L.fam.married;
+    if (LR) {
+      h += `<p>Your plan alone, with pay that never goes up, would give you <strong>${d0(FV)}</strong>. Then real life changed it${chosen.length ? ", including your life choices" : ""}:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
       FV = Math.max(0, LR.total);
     }
-    h += `<p class="finale-net">Your net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
+    h += `<p class="finale-net">Your ${hh ? "household " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
     const goal = 2e6, y = f.years;
     const needS = Math.ceil((goal / ann(y) - E) / 10) * 10;
     let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
@@ -555,7 +610,7 @@
       : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With your employer's match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
          ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
          left > 0 ? `<strong>Start investing while you pay off your loans.</strong> The ${d0(left)} a month left after your loan payment, plus your employer's match, would add about ${d0(startNow)} more by age ${R}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
-         `<strong>Invest more every time you get a raise.</strong> This plan assumes your pay never goes up.`];
+         `<strong>Invest more every time you get a raise or promotion,</strong> instead of spending it.`];
     h += `<div class="finale-steps"><p><strong>${FV >= goal ? "The steps that got you there:" : "How you could still become a multimillionaire:"}</strong></p><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
     return h;
   }
@@ -599,6 +654,14 @@
       S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(3)]: t.value });
       save(); refreshChoices();
       return;
+    }
+    if (t.name === "lcs-spouse") { S.choices = Object.assign({}, S.choices || {}, { spouse: t.value }); save(); refreshChoices(); return; }
+    if (t.dataset && t.dataset.lc) {
+      const c = Object.assign({}, S.choices || {});
+      if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
+      else if (t.dataset.lc === "kids") { if (t.value === "") delete c.kids; else { c.kids = Number(t.value); c.kidAges = famKidAges(c.kids, c, retireAge()); } }
+      else c[t.dataset.lc] = Number(t.value);
+      S.choices = c; save(); refreshChoices(); return;
     }
     if (t.type === "radio" && t.name.startsWith("q-")) {
       const id = t.name.slice(2);
