@@ -172,7 +172,7 @@ window.EXAM_SECTIONS = [
         const gross = h * w;
         const tax = gross * 0.0765;
         return {
-          prompt: `On your next paycheck you worked <strong>${h} hours</strong> in the 2 weeks at <strong>${R.money(w)} per hour</strong>. Employees pay <strong>7.65%</strong> of their pay in payroll (FICA) taxes: 6.2% for Social Security and 1.45% for Medicare. How much is taken out of this paycheck for payroll taxes? Round to the nearest cent.`,
+          prompt: `On your next paycheck you worked <strong>${h} hours</strong> in the 2 weeks at <strong>${R.money(w)} per hour</strong>. Employees pay <strong>7.65%</strong> of their pay in payroll (FICA) taxes: 6.2% for Social Security and 1.45% for Medicare. How much is taken out of this paycheck for payroll taxes?`,
           answer: tax, unit: "$", decimals: 2, tol: 0.011,
           work: [`Gross pay: ${h} × ${R.money(w)} = ${R.money(gross)}`, `Payroll tax: 7.65% = 0.0765`, `${R.money(gross)} × 0.0765 = <strong>${R.money(tax)}</strong>`],
           diag(v) {
@@ -216,7 +216,7 @@ window.EXAM_SECTIONS = [
       gen(R) {
         const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100, interest = total - F.debt;
         return {
-          prompt: `Your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans has an interest rate of <strong>${R.fmt(F.rate, 2)}%</strong>. On the standard <strong>10-year plan</strong>, your payment is <strong>${R.money(P)} per month</strong>. If you make every payment for 10 years, how much <strong>interest</strong> will you pay in total? Round to the nearest cent. <span class="muted">(Answers within $1 count as correct.)</span>`,
+          prompt: `Your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans has an interest rate of <strong>${R.fmt(F.rate, 2)}%</strong>. On the standard <strong>10-year plan</strong>, your payment is <strong>${R.money(P)} per month</strong>. If you make every payment for 10 years, how much <strong>interest</strong> will you pay in total?`,
           answer: interest, unit: "$", decimals: 2, tol: 1.0,
           work: ["10 years × 12 payments = 120 payments", `Total paid: ${R.money(P)} × 120 = ${R.money(total)}`, `Interest = total paid − amount borrowed = ${R.money(total)} − ${R.money(F.debt)} = <strong>${R.money(interest)}</strong>`,
             "Paying extra each month pays the loan off sooner and cuts the interest."],
@@ -282,7 +282,7 @@ window.EXAM_SECTIONS = [
         const rate = 10.25;
         const total = r2(P * 1.1025);
         return {
-          prompt: `Your tax refund came in, so you buy wireless headphones for <strong>${R.money(P)}</strong> in a town where the sales tax is <strong>${rate}%</strong>. What is the <strong>total cost</strong>, including sales tax? Round to the nearest cent.`,
+          prompt: `Your tax refund came in, so you buy wireless headphones for <strong>${R.money(P)}</strong> in a town where the sales tax is <strong>${rate}%</strong>. What is the <strong>total cost</strong>, including sales tax?`,
           answer: total, unit: "$", decimals: 2, tol: 0.011,
           work: [`Sales tax: ${R.money(P)} × 0.1025 = ${R.money(P * 0.1025)}`, `Total: ${R.money(P)} + ${R.money(P * 0.1025)} = <strong>${R.money(total)}</strong>`, `(Shortcut: ${R.money(P)} × 1.1025 = ${R.money(total)})`],
           diag(v) {
@@ -339,7 +339,7 @@ window.EXAM_SECTIONS = [
         const P = R.step(4000, 12000, 500), rate = R.step(4.5, 9.5, 0.1), t = R.int(2, 5);
         const I = P * (rate / 100) * t;
         return {
-          prompt: `You borrow <strong>${R.money(P).replace(".00", "")}</strong> from a credit union for a used car at a <strong>simple interest</strong> rate of <strong>${R.fmt(rate, 1)}%</strong> for <strong>${t} years</strong>. How much <strong>interest</strong> will you pay? Use I = Prt and round to the nearest cent.`,
+          prompt: `You borrow <strong>${R.money(P).replace(".00", "")}</strong> from a credit union for a used car at a <strong>simple interest</strong> rate of <strong>${R.fmt(rate, 1)}%</strong> for <strong>${t} years</strong>. How much <strong>interest</strong> will you pay? Use I = Prt.`,
           answer: I, unit: "$", decimals: 2, tol: 0.011,
           work: ["I = P × r × t", `I = ${R.money(P)} × ${R.fmt(rate / 100, 3)} × ${t} = <strong>${R.money(I)}</strong>`],
           diag(v) {
@@ -356,7 +356,7 @@ window.EXAM_SECTIONS = [
         const P = R.step(6000, 15000, 1000), rate = R.pick([3.6, 4.2, 4.5, 4.8, 5.4, 6]), t = R.int(3, 5);
         const A = P * Math.pow(1 + rate / 100 / 12, 12 * t);
         return {
-          prompt: `You have <strong>${R.money(P).replace(".00", "")}</strong> in student loans at <strong>${R.fmt(rate, 1)}%</strong> interest, <strong>compounded monthly</strong>. If you make no payments while you finish school, how much will you owe in <strong>${t} years</strong>? Round to the nearest cent. <span class="muted">(Answers within $1 count as correct.)</span>`,
+          prompt: `You have <strong>${R.money(P).replace(".00", "")}</strong> in student loans at <strong>${R.fmt(rate, 1)}%</strong> interest, <strong>compounded monthly</strong>. If you make no payments while you finish school, how much will you owe in <strong>${t} years</strong>?`,
           answer: A, unit: "$", decimals: 2, tol: 1.0,
           work: ["A = P(1 + r/n)<sup>nt</sup>", `P = ${R.money(P)}, r = ${R.fmt(rate / 100, 3)}, n = 12 (monthly), t = ${t}`,
             `A = ${R.money(P)}(1 + ${R.fmt(rate / 100, 3)}/12)<sup>12×${t}</sup> = ${R.money(P)}(${R.fmt(1 + rate / 1200, 5)})<sup>${12 * t}</sup>`, `A = <strong>${R.money(A)}</strong>`],
@@ -425,7 +425,7 @@ window.EXAM_SECTIONS = [
         const actual = pred + off;
         return {
           prompt: `Using <strong>ŷ = 38,000 + 2,150x</strong>, you look up a coworker who has <strong>${x} years</strong> of experience and an actual salary of <strong>${R.money(actual).replace(".00", "")}</strong>. Calculate the <strong>residual</strong> for this coworker, in dollars.`,
-          answer: off, unit: "$", decimals: 0, tol: 0.51,
+          answer: off, unit: "$", decimals: 2, tol: 0.011,
           work: [`Predicted: ŷ = 38,000 + 2,150(${x}) = ${R.money(pred).replace(".00", "")}`, `Residual = actual − predicted = ${R.money(actual).replace(".00", "")} − ${R.money(pred).replace(".00", "")} = <strong>${R.money(off).replace(".00", "")}</strong>`,
             off < 0 ? "Negative residual: this coworker earns LESS than the model predicts — time to ask for a raise!" : "Positive residual: this coworker earns MORE than the model predicts."],
           diag(v) {
@@ -443,7 +443,7 @@ window.EXAM_SECTIONS = [
         let x = R.int(84, 99);
         const z = (x - mean) / sd;
         return {
-          prompt: `To earn a raise, you take your company's skills certification exam. Scores have a <strong>mean of ${mean}</strong> and a <strong>standard deviation of ${sd}</strong>. You scored <strong>${x}</strong>. Find your <strong>z-score</strong>. Round to the nearest hundredth.`,
+          prompt: `To earn a raise, you take your company's skills certification exam. Scores have a <strong>mean of ${mean}</strong> and a <strong>standard deviation of ${sd}</strong>. You scored <strong>${x}</strong>. Find your <strong>z-score</strong>.`,
           answer: z, unit: "", decimals: 2, tol: 0.0101,
           work: ["z = (score − mean) ÷ standard deviation", `z = (${x} − ${mean}) ÷ ${sd} = ${x - mean} ÷ ${sd} = <strong>${R.fmt(z, 2)}</strong>`,
             `Your score is ${R.fmt(z, 2)} standard deviations above the mean. Raise earned! 🎉`],
@@ -520,7 +520,7 @@ window.EXAM_SECTIONS = [
         const V = r2(C * (1 + pct / 100) + R.pick([0.17, 0.43, 0.68, 0.91]));
         const roi = ((V - C) / C) * 100;
         return {
-          prompt: `Just like your 401k project, you paid <strong>${R.money(C)}</strong> for shares of one stock. They are now worth <strong>${R.money(V)}</strong>. What is your <strong>return on investment (ROI)</strong> as a percent? Round to the nearest hundredth of a percent.`,
+          prompt: `Just like your 401k project, you paid <strong>${R.money(C)}</strong> for shares of one stock. They are now worth <strong>${R.money(V)}</strong>. What is your <strong>return on investment (ROI)</strong> as a percent?`,
           answer: roi, unit: "%", decimals: 2, tol: 0.0101,
           work: ["ROI = (Value today − Cost) ÷ Cost × 100", `Gain/loss = ${R.money(V)} − ${R.money(C)} = ${R.money(V - C)}`, `ROI = ${R.money(V - C)} ÷ ${R.money(C)} × 100 = <strong>${R.fmt(roi, 2)}%</strong>`],
           diag(v) {
@@ -544,8 +544,8 @@ window.EXAM_SECTIONS = [
         const FV = D * ((Math.pow(1 + i, k) - 1) / i);
         const put = D * 12 * years;
         return {
-          prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day? Round to the nearest dollar. <span class="muted">(Answers within 2% count as correct.)</span>`,
-          answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, finale: { D, age, years, put },
+          prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day?`,
+          answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, tolNote: "Answers within 2% count as correct.", finale: { D, age, years, put },
           formula: "FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)",
           work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = ${R.money(D)} per month, r = 0.08, n = 12, t = ${retire} − ${age} = ${years} years, so nt = ${k}`,
             `r/n = 0.08 ÷ 12 = 0.006667`, `FV = ${R.money(D)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667`, `FV ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
