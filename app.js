@@ -319,6 +319,7 @@
   }
   function tick() {
     const el = $("timeLeft");
+    if (!el) return;
     if (!S || !S.started) { el.textContent = `${CFG.examMinutes}:00`; return; }
     if (S.locked) { el.textContent = "Submitted"; el.className = "amt"; return; }
     const left = CFG.examMinutes * 60 - Math.floor((Date.now() - S.started) / 1000);
