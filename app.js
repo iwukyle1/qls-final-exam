@@ -130,6 +130,7 @@
   // ---------- build this student's version of the exam ----------
   function build() {
     const rs = SECTIONS.find((x) => x.id === "retire"); if (rs) rs.age = retireAge();
+    const built = {}; // earlier questions, so a question can use a previous answer
     Q = QDEFS.map((d, n) => {
       const rand = mulberry(S.seed ^ hash(d.id));
       const q = Object.assign({ n: n + 1 }, d);
@@ -138,8 +139,10 @@
         for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
         q.order = order; // order[displayPos] = original index; original index 0 is correct
       } else {
-        Object.assign(q, d.gen(helper(rand, careerOf())));
+        const R = helper(rand, careerOf()); R.prev = built;
+        Object.assign(q, d.gen(R));
       }
+      built[d.id] = q;
       return q;
     });
   }
@@ -207,6 +210,8 @@
   }
 
   const checksOf = (q) => S.checks[q.id] || [];
+  // a question can turn on its own Check button (checks: 2) even when the exam's default is 0
+  const maxChecksOf = (q) => (q.checks != null ? q.checks : CFG.maxChecks);
   // points a question earns right now (used for the grade)
   function earned(q) {
     // Graded on the answer showing now. A wrong check before getting it right lowers the most it can earn.
@@ -218,13 +223,13 @@
   function creditMult(q) {
     const c = checksOf(q), firstOk = c.findIndex((x) => x.ok);
     const wrongBefore = firstOk < 0 ? c.length : firstOk;
-    return wrongBefore === 0 ? 1 : CFG.maxChecks >= 2 ? CFG.secondTryCredit : 0;
+    return wrongBefore === 0 ? 1 : maxChecksOf(q) >= 2 ? CFG.secondTryCredit : 0;
   }
   // "right" = checked correct and unchanged, "out" = no checks left, "retry" = wrong check, "open"
   function status(q) {
     const c = checksOf(q);
     if (c.some((x) => x.ok) && isRight(q, S.answers[q.id])) return "right";
-    if (c.length && c.length >= CFG.maxChecks) return "out";
+    if (c.length && c.length >= maxChecksOf(q)) return "out";
     if (c.some((x) => !x.ok)) return "retry";
     return "open";
   }
@@ -274,7 +279,7 @@
       : d === 0 ? (q.unit === "$" ? "Round to the nearest dollar." : "Round to the nearest whole number.") : `Round to ${d} decimal place${d === 1 ? "" : "s"}.`;
     const within = q.tolNote ? q.tolNote : q.tol >= 1 ? `Answers within ${money(q.tol).replace(/\.00$/, "")} count as correct.`
       : q.tol < 0.5 ? `Answers within ${q.unit === "$" ? "$0.01" : "0.01"} count as correct, so small rounding differences won't be marked wrong.` : "";
-    return `<p class="calc-note">🧮 You may use a calculator. ${round} ${within}</p>`;
+    return `<p class="calc-note">🧮 You may use a calculator. ${round} ${within}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}</p>`;
   }
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
@@ -292,7 +297,7 @@
     }
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
-    const checkBtn = !S.locked && CFG.maxChecks > 0 && (st === "open" || st === "retry")
+    const checkBtn = !S.locked && maxChecksOf(q) > 0 && (st === "open" || st === "retry")
       ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again (½ credit)" : "Check"}</button>` : "";
     return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${q.prompt}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
   }
@@ -413,8 +418,10 @@
     $("barSubmit").hidden = !!S.locked;
     $("doneCard").hidden = !S.locked;
     $("formulaBtn").hidden = !CFG.showFormulaSheet;
-    document.querySelectorAll(".check-note").forEach((el) => (el.hidden = CFG.maxChecks === 0));
-    $("halfNote").textContent = CFG.maxChecks >= 2 ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
+    const checkQs = QDEFS.map((d, i) => ({ d, n: i + 1 })).filter((x) => maxChecksOf(x.d) > 0);
+    document.querySelectorAll(".check-note").forEach((el) => (el.hidden = checkQs.length === 0));
+    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Questions ${checkQs.map((x) => x.n).join(" and ")} have a Check button, because question ${checkQs.length ? checkQs[checkQs.length - 1].n : ""} uses your answer to question ${checkQs.length ? checkQs[0].n : ""}.`;
+    $("halfNote").textContent = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2 ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
     $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
     renderCareers();
     renderRetire();
