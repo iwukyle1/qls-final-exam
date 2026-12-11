@@ -597,4 +597,4 @@ html { scroll-padding-top: 190px; }
 
 /* creator credit */
 .made-by { margin: 4px 0 0; font-size: .9rem; font-weight: 600; color: var(--gold); }
-@media print { .made-by { color: var(--ink); } }
+@media print { .made-by, .footer { display: none !important; } }
