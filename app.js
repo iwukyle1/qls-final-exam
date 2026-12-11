@@ -20,6 +20,7 @@
   const KEY = "qls-final-exam";
   const LOCKS = "qls-final-exam-locks";
   const CHECKLOG = "qls-final-exam-checks";
+  const LEAVELOG = "qls-final-exam-leaves";
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (x, d) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -66,6 +67,7 @@
     let ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { ok = false; }
     logChecks();
+    logLeaves();
     const n = $("savedNote");
     if (n) {
       n.textContent = ok ? "✓ Saved" : "⚠️ Not saved — use a save code";
@@ -94,10 +96,19 @@
       const log = JSON.parse(localStorage.getItem(CHECKLOG) || "{}")[st.seed] || {};
       st.checks = st.checks || {};
       for (const id in log) if ((log[id] || []).length > (st.checks[id] || []).length) st.checks[id] = log[id];
+      const lv = JSON.parse(localStorage.getItem(LEAVELOG) || "{}")[st.seed] || [];
+      if (lv.length > (st.leaves || []).length) st.leaves = lv;
       const lock = JSON.parse(localStorage.getItem(LOCKS) || "{}")[st.seed];
       if (lock && !st.locked) Object.assign(st, lock, { locked: true });
     } catch (e) { /* ignore */ }
     return st;
+  }
+  function logLeaves() {
+    try {
+      const all = JSON.parse(localStorage.getItem(LEAVELOG) || "{}");
+      if ((S.leaves || []).length >= (all[S.seed] || []).length) all[S.seed] = S.leaves || [];
+      localStorage.setItem(LEAVELOG, JSON.stringify(all));
+    } catch (e) { /* blocked */ }
   }
   function rememberLock() {
     try {
@@ -365,8 +376,9 @@
       const qs = Q.filter((q) => q.section === sec.id);
       return { id: sec.id, title: sec.title, age: sec.age, emoji: sec.emoji, badge: sec.badge, pts: qs.reduce((s, q) => s + q.points, 0), got: qs.reduce((s, q) => s + earned(q), 0), right: qs.filter((q) => earned(q) === q.points).length, n: qs.length };
     });
-    const got = secs.reduce((s, x) => s + x.got, 0);
-    return { secs, got, total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
+    const raw = secs.reduce((s, x) => s + x.got, 0);
+    const leaves = (S.leaves || []).length, penalty = leavePts(), awayText = fmtDur(awayMs());
+    return { secs, raw, leaves, penalty, awayText, got: Math.max(0, raw - penalty), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
   }
   function renderGradeBox(G, el, submitted) {
     const F = S.final;
@@ -375,6 +387,7 @@
       <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
       <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}</tbody>
+      ${G.leaves ? `<tr class="leave-row"><td>⚠️ Left the exam ${G.leaves} time${G.leaves === 1 ? "" : "s"} (new tab, window, app, minimized, or full screen exit)</td><td class="num">${G.awayText} away</td><td class="num"><b>−${ptsTxt(G.penalty)}</b></td></tr>` : ""}
       <tfoot><tr><td>Total</td><td></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>`;
   }
 
@@ -393,6 +406,8 @@
       });
       h += `</tbody></table>`;
     });
+    const lv = S.leaves || [];
+    if (lv.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Times the student left the exam (${lv.length}, ${fmtDur(awayMs())} in all):</strong> ${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
     if (sub) {
@@ -426,6 +441,7 @@
     const n = Q.filter(answered).length;
     $("answeredCount").textContent = `${n} / ${Q.length}`;
     $("meterFill").style.width = `${(n / Q.length) * 100}%`;
+    renderLeaveNote();
     tick();
   }
   function tick() {
@@ -661,6 +677,64 @@
     S.retireAge = Number(b.dataset.retire); save(); renderRetire();
   });
 
+  // ---------- staying on the exam (full screen, no other tabs or windows) ----------
+  const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const inFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const needFS = () => CFG.requireFullscreen !== false && fsOK();
+  const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, ((S && S.leaves) || []).length * (CFG.leavePenalty || 0));
+  const watching = () => S && S.started && !S.locked;
+  let away = false;
+  // time away: each leave records when it started (at) and when the student came back (back)
+  const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} sec` : `${s} sec`; };
+  const awayMs = () => ((S && S.leaves) || []).reduce((t, l) => t + ((l.back || (away ? Date.now() : l.at)) - l.at), 0);
+  function markReturn() {
+    const l = S && S.leaves && S.leaves[S.leaves.length - 1];
+    if (l && !l.back && !document.hidden && document.hasFocus()) { l.back = Date.now(); save(); renderLeaveNote(); if (!$("leaveOverlay").hidden) showLeave(true); }
+  }
+  function goFS() {
+    const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+    try { const p = f && f.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed */ }
+  }
+  function renderLeaveNote() {
+    const n = (S.leaves || []).length, el = $("leaveNote");
+    if (!el) return;
+    el.hidden = !n || !S.started;
+    el.textContent = `⚠️ Left exam ${n}× · ${fmtDur(awayMs())} away (−${ptsTxt(leavePts())})`;
+  }
+  function showLeave(counted) {
+    const n = (S.leaves || []).length, last = (S.leaves || [])[n - 1];
+    const lastTime = last && last.back ? ` You were away for <strong>${fmtDur(last.back - last.at)}</strong>.` : "";
+    $("leaveText").innerHTML = counted
+      ? `You left the exam (a new tab, a new window, another app, minimizing, or leaving full screen).${lastTime} <strong>${ptsTxt(CFG.leavePenalty)} points</strong> came off your score.<br>You've left <strong>${n} time${n === 1 ? "" : "s"}</strong>, for <strong>${fmtDur(awayMs())}</strong> in all and <strong>−${ptsTxt(leavePts())} points</strong> so far. Your teacher will see this.`
+      : `This exam runs in <strong>full screen</strong>. Opening a new tab or window, switching apps, or leaving full screen takes <strong>${ptsTxt(CFG.leavePenalty)} points</strong> off your score each time.`;
+    $("leaveBack").textContent = needFS() ? "Return to full screen and keep going" : "Back to my exam";
+    $("leaveOverlay").hidden = false;
+  }
+  function leftExam(why) {
+    if (!watching() || away) return;
+    away = true;
+    S.leaves = S.leaves || [];
+    S.leaves.push({ at: Date.now(), why });
+    save(); renderLeaveNote();
+    showLeave(true);
+  }
+  // back on the exam: record the return time; the warning stays up until the student clicks its button
+  function backOnExam(fromButton) {
+    if (!watching()) { $("leaveOverlay").hidden = true; away = false; return; }
+    if (document.hidden || !document.hasFocus() || (needFS() && !inFS())) return;
+    const l = S.leaves && S.leaves[S.leaves.length - 1];
+    if (l && !l.back) { l.back = Date.now(); save(); if (!$("leaveOverlay").hidden) showLeave(true); }
+    away = false; renderLeaveNote();
+    if (fromButton) $("leaveOverlay").hidden = true;
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) leftExam("tab"); else setTimeout(markReturn, 50); });
+  window.addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) leftExam(document.hidden ? "tab" : "window"); }, 150));
+  const onFS = () => { if (inFS()) backOnExam(false); else if (needFS()) leftExam("fullscreen"); };
+  document.addEventListener("fullscreenchange", onFS);
+  document.addEventListener("webkitfullscreenchange", onFS);
+  window.addEventListener("focus", () => setTimeout(() => { markReturn(); backOnExam(false); }, 50));
+  $("leaveBack").addEventListener("click", () => { if (needFS() && !inFS()) goFS(); setTimeout(() => backOnExam(true), 300); });
+
   // start
   $("startBtn").addEventListener("click", () => {
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
@@ -669,8 +743,11 @@
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
     }
+    if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Check the box to show you understand the full screen and new tab rules."; return; }
+    if (needFS()) goFS();
     S.period = $("periodIn").value;
     S.started = Date.now();
+    S.leaves = S.leaves || [];
     build();
     save();
     render();
@@ -696,7 +773,10 @@
     const G = computeGrade();
     S.final = { got: G.got, total: G.total, when: new Date().toISOString(), minutes: S.started ? Math.round((Date.now() - S.started) / 60000) : null };
     S.locked = true;
+    S.final.leaves = (S.leaves || []).length; S.final.penalty = G.penalty;
     rememberLock();
+    $("leaveOverlay").hidden = true; away = false;
+    try { if (inFS()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ }
     save();
     render();
     window.scrollTo({ top: 0 });
@@ -830,6 +910,14 @@
     save();
     render();
     setInterval(tick, 1000);
+    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(CFG.leavePenalty || 0)));
+    document.querySelectorAll(".leaveMax").forEach((el) => (el.textContent = ptsTxt(CFG.maxLeavePenalty || 0)));
+    document.querySelectorAll(".leave-rule, .ack").forEach((el) => (el.hidden = !CFG.leavePenalty));
+    if (!CFG.leavePenalty) $("ackLeave").checked = true;
+    { const l = S.leaves && S.leaves[S.leaves.length - 1]; if (l && !l.back) { l.back = Date.now(); save(); } }
+    renderLeaveNote();
+    // came back to an exam in progress (reload): ask for full screen again before continuing
+    if (watching() && needFS() && !inFS()) showLeave(false);
   }
   init();
 })();
