@@ -480,10 +480,10 @@ html { scroll-padding-top: 120px; }
 .hero-road i { flex: 1; height: 4px; margin: 0 6px; background: repeating-linear-gradient(90deg, var(--gold) 0 10px, transparent 10px 16px); border-radius: 2px; }
 .intro h3 { margin: 18px 0 6px; }
 .career-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 8px 0 4px; }
-.career { font: inherit; text-align: left; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 8px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; transition: transform .12s, border-color .12s; }
+.career { font: inherit; text-align: left; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto; align-content: start; column-gap: 8px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; transition: transform .12s, border-color .12s; }
 .career:hover { transform: translateY(-2px); border-color: #9fb3da; }
 .career.picked { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px rgba(31, 122, 77, .15); }
-.career-emoji { grid-row: span 2; font-size: 1.9rem; line-height: 1; align-self: center; }
+.career-emoji { grid-row: span 4; font-size: 1.9rem; line-height: 1; align-self: center; }
 .career-title { font-weight: 700; color: var(--brand); }
 .career-pay { font-size: .82rem; color: var(--muted); }
 
@@ -561,7 +561,15 @@ html { scroll-padding-top: 190px; }
 .custom-career .estimate { font-size: 1rem; margin: 2px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
 
 /* budget plan */
-.career-debt { grid-column: 2; font-size: .78rem; color: #8a5a00; }
+.career-debt { grid-column: 2; font-size: .8rem; color: #8a5a00; }
+.career-salary { grid-column: 2; font-size: .8rem; color: var(--muted); }
+.career-as { display: block; font-weight: 400; }
+.career-pay strong { color: #1f5f3c; }
+.career-summary { margin: 10px 0 4px; }
+.cs-head { margin: 0 0 6px; }
+.cs-table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+.cs-table td { padding: 5px 8px; border-top: 1px solid rgba(0,0,0,.08); vertical-align: top; }
+.cs-table td:first-child { white-space: nowrap; font-weight: 600; width: 1%; }
 .bud-rules { margin: 8px 0 4px; padding-left: 22px; }
 .bud-rules li { margin-bottom: 4px; }
 .bud { margin: 10px 0 0 44px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; }
@@ -678,3 +686,5 @@ html { scroll-padding-top: 190px; }
 .lc-fields input, .lc-fields select { font: inherit; padding: 5px 8px; border: 2px solid #d9cff5; border-radius: 8px; background: #fff; }
 .lc-fields input { width: 4.5em; }
 .lc-q { margin: 12px 0 6px; }
+.career-summary { padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--line); }
+.custom-career .estimate { flex-basis: 100%; }
