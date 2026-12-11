@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Multimillionaire Journey — QLS Final Exam</title>
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <p id="courseLine" class="course">Transitional Math QLS</p>
+    <h1 id="examTitle">The Multimillionaire Journey</h1>
+    <p id="studentLine" class="student-line"></p>
+    <button id="formulaBtn" class="vocab-btn no-print" type="button">📐 Formula sheet</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- start -->
+  <section id="startCard" class="card intro no-print">
+    <div class="hero">
+      <div class="hero-road" aria-hidden="true"><span>🎓</span><i></i><span>💼</span><i></i><span>🏠</span><i></i><span>🚗</span><i></i><span>📈</span><i></i><span>🌱</span><i></i><span>🏖️</span></div>
+      <p class="big">Your journey from <strong>graduation day</strong> to <strong>multimillionaire</strong> starts now.</p>
+      <p class="goal-line">💰 <strong>Mr. Stern's goal is for every one of you to retire a multimillionaire.</strong> On this final, you'll live out the steps to get there — your first paycheck, a budget, taxes, your first car, a promotion, and your 401k — all the way to retirement day at 67.</p>
+    </div>
+    <h3>Step 1: Choose your career</h3>
+    <p class="muted small">Your career sets your starting pay, which shows up in your math. Pick one below, or choose <strong>My own career</strong>. Any career can make you a multimillionaire — it's what you do with your money that counts.</p>
+    <div id="careerGrid" class="career-grid"></div>
+    <div id="customCareer" class="custom-career" hidden>
+      <label>My career <input id="customTitle" type="text" maxlength="40" placeholder="like Nurse, Welder, Chef…" autocomplete="off"></label>
+      <p id="customEstimate" class="estimate"></p>
+      <p class="muted small">Your starting job and pay are estimated for an 18-year-old in the Chicago area. If your career needs more training, you start in a related job while you train.</p>
+    </div>
+    <h3>Step 2: How this final works</h3>
+    <ul class="rules">
+      <li><strong>7 chapters, <span id="qCount">35</span> questions, <span id="ptsTotal">100</span> points.</strong> 25 multiple choice (2 points each) and 10 calculations (5 points each).</li>
+      <li>It should take about <strong><span id="minutesText">50</span> minutes</strong> to complete. Watch your progress on the journey map at the top.</li>
+      <li>You may use a calculator and the <strong>📐 Formula sheet</strong> button.</li>
+      <li class="check-note"><strong>Check button:</strong> right on your first check = full points. <span id="halfNote"></span> You don't have to check — unchecked answers are graded when you submit.</li>
+      <li>Earn a <strong>badge</strong> for every chapter where you score 80% or better. 🏅</li>
+      <li>Your work saves automatically. When you reach retirement, click <strong>Submit &amp; print</strong> and save it as a PDF to turn it in.</li>
+    </ul>
+    <h3>Step 3: Sign in</h3>
+    <div class="name-field">
+      <label>First and last name <input id="nameIn" type="text" autocomplete="name" maxlength="60"></label>
+      <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    </div>
+    <p id="startMsg" class="msg error" hidden></p>
+    <div class="actions">
+      <button id="startBtn" class="btn primary big-btn" type="button">Start my journey →</button>
+      <button id="startLoad" class="btn ghost" type="button">I have a save code</button>
+    </div>
+  </section>
+
+  <!-- sticky bar -->
+  <section id="bar" class="card budget no-print" hidden>
+    <div class="budget-row">
+      <div><span class="label">Time left</span><span id="timeLeft" class="amt good">50:00</span></div>
+      <div><span class="label">Answered</span><span id="answeredCount" class="amt">0 / 35</span></div>
+      <div class="bar-right">
+        <span id="savedNote" class="saved-note" title="Your work is saved in this browser automatically.">✓ Saved</span>
+        <button id="saveCodeBtn" class="btn small-btn" type="button">💾 Save code</button>
+        <button id="barSubmit" class="btn primary small-btn" type="button">Submit</button>
+      </div>
+    </div>
+    <nav id="road" class="road" aria-label="Your journey — jump to a chapter"></nav>
+    <div class="meter"><div id="meterFill"></div></div>
+  </section>
+
+  <!-- after submitting -->
+  <section id="doneCard" class="card finale no-print" hidden>
+    <p class="finale-kicker">🏖️ Age 67 · Retirement Day</p>
+    <h2>Journey complete!</h2>
+    <p id="finaleLine" class="finale-line"></p>
+    <h3>Your badges</h3>
+    <div id="badges" class="badges"></div>
+    <h3>Your grade</h3>
+    <div id="doneGrade" class="grade-box"></div>
+    <p class="small">Your answers are graded and locked. If the print window didn't open, or you need another copy, click the button and choose <strong>Save as PDF</strong>.</p>
+    <div class="actions" style="margin-top:8px"><button id="printAgain" class="btn primary" type="button">🖨️ Print / save as PDF</button></div>
+    <p id="keyNote" class="muted">Scroll down to see the correct answer and the work for every question.</p>
+    <div id="futureWrap" class="future"></div>
+  </section>
+
+  <div id="exam" class="no-print" hidden></div>
+
+  <section id="submitCard" class="card highlight no-print" hidden>
+    <h2>🏁 Ready to retire?</h2>
+    <p>Look back over your journey. When you click <strong>Submit &amp; print</strong>, your exam is <strong>graded and locked</strong> — you can't change answers after that. Then you'll see your badges and your retirement-day results.</p>
+    <div class="actions"><button id="submitBtn" class="btn primary" type="button">Submit &amp; print my exam</button></div>
+  </section>
+
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+
+  <!-- printout -->
+  <div id="printSheet" class="print-only"></div>
+
+  <!-- modals -->
+  <div id="submitConfirm" class="modal-backdrop no-print" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
+      <h2 id="submitTitle">Ready to turn it in?</h2>
+      <div id="submitInfo"></div>
+      <p style="margin-top:8px">Your answers will be <strong>graded and locked</strong>, and the print window will open. Choose <strong>Save as PDF</strong> (or your printer) to turn it in.</p>
+      <div class="actions" style="margin-top:12px">
+        <button id="submitYes" class="btn primary" type="button">Yes, grade and print</button>
+        <button id="submitNo" class="btn" type="button">Not yet</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="formulaPanel" class="modal-backdrop no-print" hidden>
+    <div class="modal vocab-modal" role="dialog" aria-modal="true" aria-labelledby="formulaTitle">
+      <div class="vocab-head"><h2 id="formulaTitle">📐 Formula sheet</h2><button id="formulaClose" class="btn small-btn" type="button">✕ Close</button></div>
+      <div class="formula-list">
+        <h4>Statistics</h4>
+        <p><b>z-score:</b> z = (value − mean) ÷ standard deviation</p>
+        <p><b>Residual:</b> residual = actual − predicted</p>
+        <p><b>68–95–99.7 rule:</b> in a Normal distribution about 68% of values are within 1 SD of the mean, 95% within 2 SD, 99.7% within 3 SD</p>
+        <h4>Paychecks, budgets &amp; taxes</h4>
+        <p><b>Gross pay</b> = hours × hourly rate · <b>Net pay</b> = gross pay − taxes and deductions</p>
+        <p><b>50/30/20 budget:</b> 50% needs, 30% wants, 20% savings &amp; investing</p>
+        <p><b>Payroll (FICA) tax, employee:</b> 6.2% Social Security + 1.45% Medicare = 7.65%</p>
+        <p><b>Percent → decimal:</b> divide by 100 (7.65% = 0.0765)</p>
+        <h4>Interest &amp; investing</h4>
+        <p><b>Simple interest:</b> I = P · r · t</p>
+        <p><b>Compound interest:</b> A = P(1 + r/n)<sup>nt</sup></p>
+        <p><b>Future value of a periodic deposit:</b> FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)</p>
+        <p class="small muted">P = principal (or the amount deposited each period), r = yearly rate as a decimal, n = times compounded per year (monthly: n = 12), t = years</p>
+        <p><b>Return on investment:</b> ROI = (value today − cost) ÷ cost × 100</p>
+        <p><b>Growth factor:</b> 1 + rate (6% growth → 1.06)</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="savePanel" class="modal-backdrop no-print" hidden>
+    <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+      <div class="vocab-head"><h2 id="saveTitle">💾 Your save code</h2><button id="saveClose" class="btn small-btn" type="button">✕ Close</button></div>
+      <p>Your work is saved automatically <strong>in this browser on this device</strong>. If you need to switch computers, copy this code and keep it somewhere safe (like a private comment in Google Classroom or an email to yourself).</p>
+      <textarea id="saveCode" readonly rows="4"></textarea>
+      <div class="actions" style="margin-top:8px"><button id="copyCode" class="btn primary" type="button">Copy my code</button><span id="copyMsg" class="muted small"></span></div>
+      <h3 style="margin-top:16px">Load work from another device</h3>
+      <p class="small">Paste a save code here. This replaces the work in this browser.</p>
+      <textarea id="loadCode" rows="3" placeholder="Paste your save code here"></textarea>
+      <div class="actions" style="margin-top:8px"><button id="loadBtn" class="btn" type="button">Load my work</button></div>
+      <p id="loadMsg" class="msg" hidden></p>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p class="credit">This site was created by <strong>Kyle Stern</strong>.</p>
+    <details class="teacher no-print">
+      <summary>Teacher reset</summary>
+      <p class="small">Erases the exam saved on this computer so a student can start over with new numbers.</p>
+      <input id="resetPin" type="password" placeholder="PIN" autocomplete="off"> <button id="resetBtn" class="btn small-btn" type="button">Erase exam</button> <span id="resetMsg" class="small"></span>
+    </details>
+  </div>
+</footer>
+<script src="config.js?v=4"></script>
+<script src="questions.js?v=4"></script>
+<script src="app.js?v=4"></script>
+</body>
+</html>

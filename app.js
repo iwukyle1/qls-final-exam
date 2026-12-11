@@ -1,0 +1,646 @@
+/* QLS Final Exam — created by Kyle Stern */
+(function () {
+  "use strict";
+  const CFG = window.EXAM_CONFIG;
+  const SECTIONS = window.EXAM_SECTIONS;
+  const QDEFS = window.EXAM_QUESTIONS;
+  const CAREERS = window.EXAM_CAREERS;
+  const GUESS = window.EXAM_PAY_GUESS || [];
+  const FALLBACK = window.EXAM_PAY_FALLBACK || { startAs: "entry-level worker", wage: 16 };
+  // estimate the starting job and pay for a career the student typed
+  function estimate(title) {
+    const r = GUESS.find((g) => g.match.test(title)) || FALLBACK;
+    const same = r.startAs.toLowerCase().replace(/ (apprentice|trainee)$/, "") === title.toLowerCase().replace(/ (apprentice|trainee)$/, "");
+    return { startAs: same ? undefined : r.startAs, wage: r.wage };
+  }
+  function careerOf() {
+    if (S && S.career === "custom" && S.custom && S.custom.title) return Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title));
+    return CAREERS.find((c) => c.id === S.career) || CAREERS[0];
+  }
+  const KEY = "qls-final-exam";
+  const LOCKS = "qls-final-exam-locks";
+  const CHECKLOG = "qls-final-exam-checks";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (x, d) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const money = (x) => (x < 0 ? "−$" : "$") + fmt(Math.abs(x), 2);
+  const roundTo = (x, d) => { const f = Math.pow(10, d); return Math.round(x * f) / f; };
+  const LETTERS = "ABCDEF";
+
+  // ---------- random numbers that are the same every time for a student ----------
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const jobOf = (c) => (c.startAs || c.title).replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()));
+  // "a" or "an" (also handles acronyms like "an NBA player", "an IT tech")
+  const article = (w) => { const f = (w.match(/^\S+/) || [""])[0]; return (f.length > 1 && f === f.toUpperCase() && /[A-Z]/.test(f)) ? (/^[AEFHILMNORSX]/.test(f) ? "an" : "a") : (/^[aeiou]/i.test(f) ? "an" : "a"); };
+  const aJob = (c) => article(jobOf(c)) + " " + jobOf(c);
+  const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
+  function helper(rand, career) {
+    return {
+      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage,
+      int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
+      step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
+      pick: (arr) => arr[Math.floor(rand() * arr.length)],
+      money, fmt,
+    };
+  }
+
+  // ---------- state ----------
+  let S = null;
+  let Q = []; // built questions for this student
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  let savedTimer = null;
+  function save() {
+    let ok = true;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { ok = false; }
+    logChecks();
+    const n = $("savedNote");
+    if (n) {
+      n.textContent = ok ? "✓ Saved" : "⚠️ Not saved — use a save code";
+      n.classList.toggle("bad", !ok);
+      n.classList.add("pulse");
+      clearTimeout(savedTimer);
+      savedTimer = setTimeout(() => n.classList.remove("pulse"), 900);
+    }
+  }
+  const newSeed = () => (Math.floor(Math.random() * 2 ** 31) ^ Date.now()) >>> 0;
+  const fresh = () => ({ v: 1, seed: newSeed(), name: "", period: "", career: null, started: null, answers: {}, checks: {}, locked: false, final: null });
+  const versionCode = () => S.seed.toString(36).toUpperCase().padStart(6, "0").slice(-6);
+
+  // Remember every check and every submitted exam in this browser, so loading an old
+  // save code can't erase used checks or unlock a submitted exam.
+  function logChecks() {
+    try {
+      const all = JSON.parse(localStorage.getItem(CHECKLOG) || "{}");
+      all[S.seed] = S.checks;
+      localStorage.setItem(CHECKLOG, JSON.stringify(all));
+    } catch (e) { /* blocked */ }
+  }
+  function mergeKnown(st) {
+    try {
+      const log = JSON.parse(localStorage.getItem(CHECKLOG) || "{}")[st.seed] || {};
+      st.checks = st.checks || {};
+      for (const id in log) if ((log[id] || []).length > (st.checks[id] || []).length) st.checks[id] = log[id];
+      const lock = JSON.parse(localStorage.getItem(LOCKS) || "{}")[st.seed];
+      if (lock && !st.locked) Object.assign(st, lock, { locked: true });
+    } catch (e) { /* ignore */ }
+    return st;
+  }
+  function rememberLock() {
+    try {
+      const all = JSON.parse(localStorage.getItem(LOCKS) || "{}");
+      all[S.seed] = { final: S.final, answers: S.answers, checks: S.checks, name: S.name, period: S.period };
+      localStorage.setItem(LOCKS, JSON.stringify(all));
+    } catch (e) { /* blocked */ }
+  }
+
+  // ---------- save codes ----------
+  const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  async function pipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+  async function makeCode() {
+    const json = new TextEncoder().encode(JSON.stringify(S));
+    if (window.CompressionStream) return "QLSF2-" + b64url(await pipe(json, new CompressionStream("deflate-raw")));
+    return "QLSF1-" + b64url(json);
+  }
+  async function readCode(code) {
+    code = String(code || "").replace(/\s+/g, "");
+    const m = code.match(/^QLSF([12])-(.+)$/);
+    if (!m) throw new Error("bad");
+    const bytes = unb64url(m[2]);
+    const raw = m[1] === "2" ? await pipe(bytes, new DecompressionStream("deflate-raw")) : bytes;
+    const obj = JSON.parse(new TextDecoder().decode(raw));
+    if (!obj || obj.v !== 1 || typeof obj.seed !== "number") throw new Error("bad");
+    return obj;
+  }
+
+  // ---------- build this student's version of the exam ----------
+  function build() {
+    Q = QDEFS.map((d, n) => {
+      const rand = mulberry(S.seed ^ hash(d.id));
+      const q = Object.assign({ n: n + 1 }, d);
+      if (d.type === "mc") {
+        const order = d.choices.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+        q.order = order; // order[displayPos] = original index; original index 0 is correct
+      } else {
+        Object.assign(q, d.gen(helper(rand, careerOf())));
+      }
+      return q;
+    });
+  }
+  const TOTAL = () => Q.reduce((s, q) => s + q.points, 0);
+
+  // ---------- answers ----------
+  function parseNum(raw) {
+    let s = String(raw == null ? "" : raw).trim();
+    if (!s) return NaN;
+    const neg = /^[−–-]|^\$\s*[−–-]|^\(.*\)$/.test(s);
+    s = s.replace(/[−–]/g, "-").replace(/[$,%\s()]/g, "").replace(/^-/, "");
+    if (!/^\d*\.?\d+$|^\d+\.$/.test(s)) return NaN;
+    const v = parseFloat(s);
+    return neg ? -v : v;
+  }
+  function isRight(q, a) {
+    if (a == null || a === "") return false;
+    if (q.type === "mc") return Number(a) === 0;
+    const v = parseNum(a);
+    if (isNaN(v)) return false;
+    return Math.abs(v - q.answer) <= q.tol + 1e-9 || Math.abs(v - roundTo(q.answer, q.decimals)) <= q.tol + 1e-9;
+  }
+  // right answer, rounded to fewer decimal places than asked?
+  function roundedTooMuch(q, raw) {
+    const v = parseNum(raw);
+    if (isNaN(v) || q.tol >= 0.5) return false;
+    const typed = String(raw).replace(/[^0-9.]/g, "");
+    const dec = typed.includes(".") ? typed.split(".")[1].length : 0;
+    if (dec >= q.decimals) return false;
+    return Math.abs(Math.abs(v) - Math.abs(roundTo(q.answer, dec))) < 1e-9 && Math.sign(v || 1) === Math.sign(q.answer || 1);
+  }
+  const checksOf = (q) => S.checks[q.id] || [];
+  // points a question earns right now (used for the grade)
+  function earned(q) {
+    const c = checksOf(q), full = q.points, half = q.points * CFG.secondTryCredit;
+    const nowRight = isRight(q, S.answers[q.id]);
+    if (c.length && c[0].ok) return full;
+    if (c.length >= 2) return c[1].ok ? half : 0;
+    if (c.length === 1) return nowRight ? (CFG.maxChecks >= 2 ? half : 0) : 0;
+    return nowRight ? full : 0;
+  }
+  // "right" = locked correct, "out" = no more tries, "retry" = wrong once, "open"
+  function status(q) {
+    const c = checksOf(q);
+    if (c.some((x) => x.ok)) return "right";
+    if (c.length && c.length >= CFG.maxChecks) return "out";
+    if (c.length) return "retry";
+    return "open";
+  }
+  const answered = (q) => { const a = S.answers[q.id]; return a != null && String(a).trim() !== ""; };
+
+  // ---------- rendering ----------
+  function shownAnswer(q, a) {
+    if (a == null || String(a).trim() === "") return "<em>(blank)</em>";
+    if (q.type === "mc") { const pos = q.order.indexOf(Number(a)); return `${LETTERS[pos]}. ${q.choices[Number(a)]}`; }
+    return esc(a);
+  }
+  function correctShown(q) {
+    if (q.type === "mc") { const pos = q.order.indexOf(0); return `${LETTERS[pos]}. ${q.choices[0]}`; }
+    const r = roundTo(q.answer, q.decimals);
+    return q.unit === "$" ? (q.decimals ? money(r) : money(r).replace(/\.00$/, "")) : q.unit === "%" ? fmt(r, q.decimals) + "%" : fmt(r, q.decimals);
+  }
+  const ptsTxt = (p) => (Number.isInteger(p) ? String(p) : p.toFixed(1));
+
+  function renderExam() {
+    let html = "";
+    SECTIONS.forEach((sec, si) => {
+      const qs = Q.filter((q) => q.section === sec.id);
+      const pts = qs.reduce((s, q) => s + q.points, 0);
+      html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
+      html += qs.map(renderQ).join("");
+      html += `</section>`;
+    });
+    $("exam").innerHTML = html;
+    observeChapters();
+  }
+  const story = (t) => t.replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf())));
+  function renderQ(q) {
+    const st = status(q), a = S.answers[q.id];
+    const lock = S.locked || st === "right" || st === "out";
+    let body = "";
+    if (q.type === "mc") {
+      body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
+    } else {
+      const pre = q.unit === "$" ? `<span class="unit">$</span>` : "";
+      const post = q.unit === "%" ? `<span class="unit">%</span>` : "";
+      body = `${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
+    }
+    const fb = feedback(q, st);
+    const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
+    const checkBtn = !S.locked && CFG.maxChecks > 0 && (st === "open" || st === "retry")
+      ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again (½ credit)" : "Check"}</button>` : "";
+    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${q.prompt}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
+  }
+  function feedback(q, st) {
+    const c = checksOf(q);
+    const half = ptsTxt(q.points * CFG.secondTryCredit);
+    if (S.locked) {
+      const e = earned(q);
+      return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
+    }
+    if (st === "right") return `<span class="mark ok">✓ Correct${c.length > 1 && !c[0].ok ? ` on your 2nd try — ${half} of ${q.points} points` : ` — ${q.points} of ${q.points} points`}</span>`;
+    if (st === "out") return `<span class="mark no">✗ Not correct, and you're out of checks for this question.</span> <span class="muted small">You'll see the answer after you submit.</span>`;
+    if (st === "retry") {
+      const tip = q.type === "mc" ? q.hint : (q.diag(parseNum(c[0].val)) || "");
+      return `<span class="mark no">✗ Not quite.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer and check again for ${half} of ${q.points} points.</span>`;
+    }
+    return "";
+  }
+  function keyBlock(q) {
+    const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
+    return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
+  }
+
+  function computeGrade() {
+    const secs = SECTIONS.map((sec) => {
+      const qs = Q.filter((q) => q.section === sec.id);
+      return { id: sec.id, title: sec.title, age: sec.age, emoji: sec.emoji, badge: sec.badge, pts: qs.reduce((s, q) => s + q.points, 0), got: qs.reduce((s, q) => s + earned(q), 0), right: qs.filter((q) => earned(q) === q.points).length, n: qs.length };
+    });
+    const got = secs.reduce((s, x) => s + x.got, 0);
+    return { secs, got, total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
+  }
+  function renderGradeBox(G, el, submitted) {
+    const F = S.final;
+    const total = Math.round(G.got * 10) / 10;
+    el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Points</span><b>${ptsTxt(total)} / ${G.total}</b></div>
+      <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
+      <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
+      <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>Total</td><td></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>`;
+  }
+
+  function renderPrintSheet() {
+    const G = computeGrade();
+    const sub = S.locked;
+    let h = `<div class="ps-head"><div><strong>Name:</strong> ${esc(S.name) || "________________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>`;
+    if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
+    h += `<div class="grade-box" id="psGrade"></div>`;
+    SECTIONS.forEach((sec, si) => {
+      h += `<h3>${sec.emoji} Chapter ${si + 1} · Age ${sec.age}: ${esc(sec.title)}</h3><table class="ps-table"><tbody>`;
+      Q.filter((q) => q.section === sec.id).forEach((q) => {
+        const e = earned(q), c = checksOf(q);
+        const tries = c.length ? ` <span class="muted">(checked ${c.length}×)</span>` : "";
+        h += `<tr><td class="ps-n">${q.n}.</td><td class="ps-q">${stripLong(q.prompt)}<div class="ps-a"><strong>Answer:</strong> ${shownAnswer(q, S.answers[q.id])}${tries}${CFG.printKey && sub && e < q.points ? `<br><strong>Correct:</strong> ${correctShown(q)}` : ""}</div></td><td class="ps-pts ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)}/${q.points}</td></tr>`;
+      });
+      h += `</tbody></table>`;
+    });
+    $("printSheet").innerHTML = h;
+    renderGradeBox(G, $("psGrade"), sub);
+    if (sub) {
+      const got = G.secs.filter((x) => x.got / x.pts >= 0.8);
+      $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Badges earned (${got.length} of ${G.secs.length}):</strong> ${got.length ? got.map((x) => `${x.emoji} ${esc(x.badge)}`).join(" · ") : "none yet"}</p>`);
+    }
+  }
+  const stripLong = (html) => html.replace(/<span class="muted">.*?<\/span>/g, "");
+
+  function renderRoad() {
+    $("road").innerHTML = SECTIONS.map((sec, i) => {
+      const qs = Q.filter((q) => q.section === sec.id);
+      const done = qs.every(answered);
+      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="Chapter ${i + 1}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : sec.emoji}</span><span class="stop-age">${sec.age}</span><span class="stop-name">${esc(sec.short)}</span></a>`;
+    }).join("");
+    markCurrent();
+  }
+  let currentSec = null;
+  function markCurrent() { document.querySelectorAll("#road .stop").forEach((a) => a.classList.toggle("here", a.dataset.sec === currentSec)); }
+  let observer = null;
+  function observeChapters() {
+    if (!("IntersectionObserver" in window)) return;
+    if (observer) observer.disconnect();
+    observer = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { currentSec = e.target.id.replace("sec-", ""); markCurrent(); } });
+    }, { rootMargin: "-45% 0px -50% 0px" });
+    document.querySelectorAll("#exam .section").forEach((el) => observer.observe(el));
+  }
+  function renderBar() {
+    renderRoad();
+    const n = Q.filter(answered).length;
+    $("answeredCount").textContent = `${n} / ${Q.length}`;
+    $("meterFill").style.width = `${(n / Q.length) * 100}%`;
+    tick();
+  }
+  function tick() {
+    const el = $("timeLeft");
+    if (!S || !S.started) { el.textContent = `${CFG.examMinutes}:00`; return; }
+    if (S.locked) { el.textContent = "Submitted"; el.className = "amt"; return; }
+    const left = CFG.examMinutes * 60 - Math.floor((Date.now() - S.started) / 1000);
+    if (left <= 0) { el.textContent = "Time's up — submit!"; el.className = "amt bad"; return; }
+    const m = Math.floor(left / 60), s = left % 60;
+    el.textContent = `${m}:${String(s).padStart(2, "0")}`;
+    el.className = "amt " + (left <= 300 ? "bad" : left <= 600 ? "warnc" : "good");
+  }
+
+  function render() {
+    const started = !!S.started;
+    $("startCard").hidden = started;
+    $("bar").hidden = !started;
+    $("exam").hidden = !started;
+    $("submitCard").hidden = !started || S.locked;
+    $("barSubmit").hidden = !!S.locked;
+    $("doneCard").hidden = !S.locked;
+    $("formulaBtn").hidden = !CFG.showFormulaSheet;
+    document.querySelectorAll(".check-note").forEach((el) => (el.hidden = CFG.maxChecks === 0));
+    $("halfNote").textContent = CFG.maxChecks >= 2 ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
+    $("studentLine").textContent = started ? `${S.name}${S.period ? " · Period " + S.period : ""} · ${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
+    renderCareers();
+    if (!started) return;
+    renderExam();
+    renderBar();
+    if (S.locked) {
+      const G = computeGrade();
+      renderGradeBox(G, $("doneGrade"), true);
+      $("badges").innerHTML = G.secs.map((s) => { const got = s.got / s.pts >= 0.8; return `<div class="badge${got ? " got" : ""}"><span class="badge-emoji">${got ? s.emoji : "🔒"}</span><b>${esc(s.badge)}</b><span>${got ? "Earned!" : `${ptsTxt(s.got)}/${s.pts} — need 80%`}</span></div>`; }).join("");
+      const fq = Q.find((q) => q.finale);
+      if (fq) $("finaleLine").innerHTML = `You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. By investing ${money(fq.finale.D).replace(/\.00$/, "")} a month from age ${fq.finale.age}, you retired at 67 with about <strong>${money(Math.round(fq.answer)).replace(/\.00$/, "")}</strong>${fq.answer >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : " — a millionaire! 🎉"}`;
+      $("keyNote").hidden = !CFG.showKeyAfterSubmit;
+      renderFuture();
+    }
+    renderPrintSheet();
+  }
+  function refreshQ(id) {
+    const q = Q.find((x) => x.id === id);
+    const old = $("q-" + id);
+    if (!q || !old) return;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = renderQ(q);
+    old.replaceWith(wrap.firstChild);
+    renderBar();
+  }
+
+  // ---------- events ----------
+  document.addEventListener("input", (e) => {
+    const t = e.target;
+    if (!S || S.locked) return;
+    if (t.classList.contains("ans")) { S.answers[t.dataset.q] = t.value; save(); renderBar(); }
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (!S || S.locked) return;
+    if (t.type === "radio" && t.name.startsWith("q-")) {
+      const id = t.name.slice(2);
+      S.answers[id] = Number(t.value);
+      save();
+      t.closest(".choices").querySelectorAll(".choice").forEach((l) => l.classList.toggle("picked", l.contains(t)));
+      renderBar();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.classList && e.target.classList.contains("ans")) {
+      const b = document.querySelector(`[data-check="${e.target.dataset.q}"]`);
+      if (b) b.click();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-check]");
+    if (b) doCheck(b.dataset.check);
+  });
+  function doCheck(id) {
+    const q = Q.find((x) => x.id === id);
+    if (!q || S.locked) return;
+    const st = status(q);
+    if (st === "right" || st === "out") return;
+    const raw = S.answers[id];
+    const fb = $("fb-" + id);
+    if (!answered(q)) { fb.innerHTML = `<span class="mark no">Answer the question first, then check.</span>`; return; }
+    if (q.type === "num") {
+      if (isNaN(parseNum(raw))) { fb.innerHTML = `<span class="mark no">Type just a number, like <code>${q.unit === "$" ? "1234.56" : q.unit === "%" ? "12.34" : "-3.25"}</code>.</span> <span class="muted small">(This didn't use up a check.)</span>`; return; }
+      if (!isRight(q, raw) && roundedTooMuch(q, raw)) {
+        fb.innerHTML = `<span class="mark no">Almost! Round to ${q.decimals} decimal place${q.decimals === 1 ? "" : "s"}.</span> <span class="muted small">(This didn't use up a check.)</span>`;
+        return;
+      }
+    }
+    const ok = isRight(q, raw);
+    S.checks[id] = checksOf(q).concat([{ val: raw, ok, at: Date.now() }]);
+    save();
+    refreshQ(id);
+    if (ok) { toast(CHEERS[Math.floor(Math.random() * CHEERS.length)]); confetti($("q-" + id), 26); }
+  }
+
+  // ---------- celebrations ----------
+  const CHEERS = ["💰 Cha-ching! Full speed ahead.", "🚀 Nailed it — your future self says thanks.", "📈 Your net worth just went up (in spirit).", "🏆 That's how multimillionaires think!", "✨ Correct! Compounding knowledge.", "💪 Boss move."];
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg; t.hidden = false; t.classList.remove("show"); void t.offsetWidth; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove("show"); t.hidden = true; }, 2200);
+  }
+  const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function confetti(anchor, count) {
+    if (reduceMotion()) return;
+    const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 100, top: innerHeight / 3, width: 200 };
+    const box = document.createElement("div");
+    box.className = "confetti no-print";
+    const bits = ["💵", "🪙", "✨", "💰"];
+    for (let i = 0; i < count; i++) {
+      const sp = document.createElement("span");
+      const big = count > 40;
+      sp.textContent = i % 3 === 0 ? bits[i % bits.length] : "";
+      sp.style.left = (r.left + Math.random() * (r.width || 200)) + "px";
+      sp.style.top = (big ? -20 : r.top + 10) + "px";
+      sp.style.background = sp.textContent ? "none" : ["#1f7a4d", "#f2b632", "#13294b", "#5cbf4a"][i % 4];
+      sp.style.setProperty("--dx", (Math.random() * 240 - 120) + "px");
+      sp.style.setProperty("--dy", (big ? innerHeight + 40 : 160 + Math.random() * 140) + "px");
+      sp.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+      sp.style.animationDelay = (Math.random() * (big ? 0.9 : 0.15)) + "s";
+      box.appendChild(sp);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), count > 40 ? 3600 : 1800);
+  }
+
+  // career picker
+  function renderCareers() {
+    const cu = S.custom || {};
+    $("careerGrid").innerHTML = CAREERS.map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">${c.startAs ? `start as ${esc(aJob(c))}: ` : "starts at "}${money(c.wage)}/hour</span></button>`).join("") +
+      `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">type it — we'll estimate your pay</span></button>`;
+    $("customCareer").hidden = S.career !== "custom";
+    if (document.activeElement !== $("customTitle")) $("customTitle").value = cu.title || "";
+    showEstimate();
+  }
+  $("careerGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-career]");
+    if (!b || S.started) return;
+    S.career = b.dataset.career; save(); renderCareers();
+    if (S.career === "custom") $("customTitle").focus();
+  });
+  function showEstimate() {
+    const t = (S.custom && S.custom.title) || "";
+    if (t.length < 2) { $("customEstimate").innerHTML = "Type a career to see your estimated starting job and pay."; return; }
+    const c = careerOf();
+    $("customEstimate").innerHTML = `💵 <strong>Estimated start:</strong> ${esc(aJob(c))}${esc(goalOf(c))} — <strong>${money(c.wage)}/hour</strong>`;
+  }
+  $("customTitle").addEventListener("input", () => {
+    if (S.started) return;
+    const t = $("customTitle").value.trim().slice(0, 40);
+    S.custom = { title: t ? t.charAt(0).toUpperCase() + t.slice(1) : "" };
+    save(); showEstimate();
+  });
+
+  // start
+  $("startBtn").addEventListener("click", () => {
+    const name = $("nameIn").value.trim();
+    if (name.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type your first and last name to start."; $("nameIn").focus(); return; }
+    if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
+    if (S.career === "custom") {
+      const t = (S.custom && S.custom.title) || "";
+      if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
+    }
+    S.name = name;
+    S.period = $("periodIn").value;
+    S.started = Date.now();
+    build();
+    save();
+    render();
+    confetti(null, 30);
+    window.scrollTo({ top: 0 });
+  });
+
+  // submit
+  const openModal = (id) => { $(id).hidden = false; };
+  const closeModal = (id) => { $(id).hidden = true; };
+  function askSubmit() {
+    const blank = Q.filter((q) => !answered(q));
+    $("submitInfo").innerHTML = blank.length
+      ? `<p class="msg error">You left <strong>${blank.length} question${blank.length === 1 ? "" : "s"} blank</strong>: #${blank.map((q) => q.n).join(", #")}. Blank answers get 0 points.</p>`
+      : `<p class="msg ok">You answered all ${Q.length} questions. 👍</p>`;
+    openModal("submitConfirm");
+  }
+  $("submitBtn").addEventListener("click", askSubmit);
+  $("barSubmit").addEventListener("click", askSubmit);
+  $("submitNo").addEventListener("click", () => closeModal("submitConfirm"));
+  $("submitYes").addEventListener("click", () => {
+    closeModal("submitConfirm");
+    const G = computeGrade();
+    S.final = { got: G.got, total: G.total, when: new Date().toISOString(), minutes: S.started ? Math.round((Date.now() - S.started) / 60000) : null };
+    S.locked = true;
+    rememberLock();
+    save();
+    render();
+    window.scrollTo({ top: 0 });
+    confetti(null, 90);
+    setTimeout(() => window.print(), 1800);
+  });
+  $("printAgain").addEventListener("click", () => window.print());
+  window.addEventListener("beforeprint", () => { if (S && S.started) renderPrintSheet(); });
+
+  // formula sheet
+  $("formulaBtn").addEventListener("click", () => openModal("formulaPanel"));
+  $("formulaClose").addEventListener("click", () => closeModal("formulaPanel"));
+
+  // save codes
+  async function openSave() {
+    $("saveCode").value = "Making your code…";
+    $("loadMsg").hidden = true;
+    $("copyMsg").textContent = "";
+    openModal("savePanel");
+    $("saveCode").value = await makeCode();
+  }
+  $("saveCodeBtn").addEventListener("click", openSave);
+  $("startLoad").addEventListener("click", openSave);
+  $("saveClose").addEventListener("click", () => closeModal("savePanel"));
+  $("copyCode").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("saveCode").value); $("copyMsg").textContent = "Copied!"; }
+    catch (e) { $("saveCode").select(); document.execCommand("copy"); $("copyMsg").textContent = "Copied!"; }
+  });
+  $("loadBtn").addEventListener("click", async () => {
+    const m = $("loadMsg");
+    m.hidden = false;
+    try {
+      const obj = mergeKnown(await readCode($("loadCode").value));
+      S = obj; save(); build(); render();
+      closeModal("savePanel");
+    } catch (e) { m.className = "msg error"; m.textContent = "That code didn't work. Make sure you copied the whole thing."; }
+  });
+
+  // modals close on backdrop click / Escape
+  document.querySelectorAll(".modal-backdrop").forEach((bd) => bd.addEventListener("click", (e) => { if (e.target === bd) bd.hidden = true; }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop").forEach((bd) => (bd.hidden = true)); });
+
+  // teacher reset
+  $("resetBtn").addEventListener("click", () => {
+    const m = $("resetMsg");
+    if ($("resetPin").value.trim() !== String(CFG.teacherPin)) { m.textContent = "Wrong PIN."; return; }
+    if (!confirm("Erase this student's exam on this computer? This can't be undone.")) return;
+    try {
+      const locks = JSON.parse(localStorage.getItem(LOCKS) || "{}"); delete locks[S.seed]; localStorage.setItem(LOCKS, JSON.stringify(locks));
+      const log = JSON.parse(localStorage.getItem(CHECKLOG) || "{}"); delete log[S.seed]; localStorage.setItem(CHECKLOG, JSON.stringify(log));
+      localStorage.removeItem(KEY);
+    } catch (e) { /* ignore */ }
+    S = fresh(); build(); save(); render();
+    $("resetPin").value = ""; m.textContent = "Erased. A new version of the exam is ready.";
+    window.scrollTo({ top: 0 });
+  });
+
+  // ---------- multimillionaire calculator (after submitting) ----------
+  function fv(P, rPct, years) { const i = rPct / 100 / 12, k = 12 * years; return i ? P * ((Math.pow(1 + i, k) - 1) / i) : P * k; }
+  function renderFuture() {
+    const f = Object.assign({ monthly: 500, age: 22, rate: 8 }, S.fut || {});
+    const wrap = $("futureWrap");
+    if (!wrap.dataset.ready) {
+      wrap.innerHTML = `<h3>🚀 Your multimillionaire plan</h3>
+        <p>Mr. Stern's goal is for you to retire a <strong>multimillionaire</strong>. Play with the numbers to see how you can get there.</p>
+        <div class="fut-inputs">
+          <label>I'll invest each month ($)<input id="futMonthly" type="number" min="0" step="25"></label>
+          <label>Starting at age<input id="futAge" type="number" min="16" max="66" step="1"></label>
+          <label>Average yearly return (%)<input id="futRate" type="number" min="0" max="15" step="0.5"></label>
+        </div>
+        <div id="futOut"></div>`;
+      wrap.dataset.ready = "1";
+      $("futMonthly").value = f.monthly; $("futAge").value = f.age; $("futRate").value = f.rate;
+      wrap.addEventListener("input", () => {
+        S.fut = { monthly: Math.max(0, +$("futMonthly").value || 0), age: Math.min(66, Math.max(16, +$("futAge").value || 22)), rate: Math.max(0, Math.min(15, +$("futRate").value || 0)) };
+        save(); drawFuture();
+      });
+    }
+    drawFuture();
+  }
+  function drawFuture() {
+    const f = Object.assign({ monthly: 500, age: 22, rate: 8 }, S.fut || {});
+    const years = 67 - f.age;
+    const total = fv(f.monthly, f.rate, years), put = f.monthly * 12 * years;
+    const i = f.rate / 1200, k = 12 * years;
+    const need = i ? 2e6 / ((Math.pow(1 + i, k) - 1) / i) : 2e6 / k;
+    const waitTen = years > 10 ? fv(f.monthly, f.rate, years - 10) : 0;
+    // chart
+    const W = 640, H = 220, padL = 70, padB = 26, padT = 10;
+    const pts = [], putPts = [];
+    for (let y = 0; y <= years; y++) { pts.push(fv(f.monthly, f.rate, y)); putPts.push(f.monthly * 12 * y); }
+    const maxV = Math.max(2.2e6, total) * 1.05;
+    const X = (y) => padL + (y / Math.max(1, years)) * (W - padL - 10);
+    const Y = (v) => padT + (1 - v / maxV) * (H - padT - padB);
+    const line = (arr) => arr.map((v, y) => `${y ? "L" : "M"}${X(y).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+    const ticks = [0, 1e6, 2e6, 3e6, 4e6, 5e6, 6e6, 8e6, 10e6].filter((v) => v <= maxV);
+    const ageTicks = []; for (let a = Math.ceil(f.age / 10) * 10; a <= 67; a += 10) ageTicks.push(a);
+    const svg = `<svg class="fut-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="401k balance by age">
+      ${ticks.map((v) => `<line class="grid" x1="${padL}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${padL - 8}" y="${Y(v) + 4}" text-anchor="end">${v ? "$" + v / 1e6 + "M" : "$0"}</text>`).join("")}
+      <line class="goal" x1="${padL}" x2="${W - 10}" y1="${Y(2e6)}" y2="${Y(2e6)}"/><text class="goal-t" x="${W - 12}" y="${Y(2e6) - 5}" text-anchor="end">Multimillionaire: $2M</text>
+      ${ageTicks.map((a) => `<text x="${X(a - f.age)}" y="${H - 6}" text-anchor="middle">age ${a}</text>`).join("")}
+      <path class="area" d="${line(pts)}L${X(years)},${Y(0)}L${X(0)},${Y(0)}Z"/>
+      <path class="put" d="${line(putPts)}"/><path class="bal" d="${line(pts)}"/></svg>`;
+    $("futOut").innerHTML = `<div class="fut-result">
+        <div class="tile mine"><span class="label">At age 67 you'd have</span><span class="amt">${money(Math.round(total)).replace(/\.00$/, "")}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building!"}</p></div>
+        <div class="tile"><span class="label">Money you put in</span><span class="amt">${money(put).replace(/\.00$/, "")}</span><p>Growth from compounding: ${money(Math.round(Math.max(0, total - put))).replace(/\.00$/, "")}</p></div>
+        <div class="tile"><span class="label">Each month to reach $2 million</span><span class="amt">${money(Math.ceil(need)).replace(/\.00$/, "")}</span><p>starting at age ${f.age}</p></div>
+      </div>
+      <p class="legend"><span class="key bal"></span>401k balance <span class="key put"></span>Money you put in</p>${svg}
+      ${years > 10 ? `<p class="small">⏰ <strong>Why start early?</strong> If you waited 10 years and started at age ${f.age + 10}, the same ${money(f.monthly).replace(/\.00$/, "")} a month would grow to only <strong>${money(Math.round(waitTen)).replace(/\.00$/, "")}</strong>.</p>` : ""}`;
+  }
+
+  // ---------- go ----------
+  function init() {
+    document.title = CFG.title;
+    $("examTitle").textContent = CFG.title;
+    $("courseLine").textContent = CFG.course;
+    $("minutesText").textContent = CFG.examMinutes;
+    S = load();
+    if (!S || S.v !== 1 || typeof S.seed !== "number") S = fresh();
+    S = mergeKnown(S);
+    build();
+    $("qCount").textContent = Q.length;
+    renderCareers();
+    $("ptsTotal").textContent = TOTAL();
+    if (S.name) $("nameIn").value = S.name;
+    save();
+    render();
+    setInterval(tick, 1000);
+  }
+  init();
+})();

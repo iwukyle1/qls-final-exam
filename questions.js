@@ -1,0 +1,530 @@
+/* =====================================================================
+   THE MULTIMILLIONAIRE JOURNEY — Transitional Math QLS Final Exam
+   ---------------------------------------------------------------------
+   7 chapters of a student's financial life, age 18 → 67.
+   25 multiple choice questions (2 points each)  = 50 points
+   10 calculation questions      (5 points each)  = 50 points
+   Total                                          = 100 points
+
+   Multiple choice: the FIRST choice listed is always the correct one.
+   The site shuffles the choices for every student.
+
+   Calculation questions make new numbers for every student. gen(R) gets:
+     R.pick([..]) R.int(lo, hi) R.step(lo, hi, step) R.money(x) R.fmt(x, d)
+     R.job   the career the student picked, like "electrician apprentice" (R.aJob = "an electrician apprentice")
+     R.wage  that career's starting hourly pay
+   and returns { prompt, answer, unit, decimals, tol, work: [...], diag(v) }.
+   In chapter stories, {job} and {aJob} are replaced by the student's starting job,
+   and {goal} by ", on your way to becoming a teacher" when they start as something else.
+   ===================================================================== */
+
+// Careers students choose at the start (starting pay used in the exam's math).
+window.EXAM_CAREERS = [
+  // startAs (optional): the job they start with at 18 while working toward the career
+  { id: "elec", emoji: "⚡", title: "Electrician apprentice", wage: 20.0 },
+  { id: "carp", emoji: "🪚", title: "Carpenter", startAs: "carpenter apprentice", wage: 21.0 },
+  { id: "hvac", emoji: "🔧", title: "HVAC technician trainee", wage: 19.75 },
+  { id: "police", emoji: "🚓", title: "Police officer", startAs: "community service officer", wage: 19.5 },
+  { id: "teach", emoji: "🍎", title: "Teacher", startAs: "classroom aide", wage: 17.5 },
+  { id: "med", emoji: "🩺", title: "Medical assistant", wage: 18.5 },
+  { id: "it", emoji: "💻", title: "IT help desk technician", wage: 19.25 },
+  { id: "cosmo", emoji: "💇", title: "Cosmetologist", wage: 17.0 },
+  { id: "biz", emoji: "🛍️", title: "Retail assistant manager", wage: 18.0 },
+];
+// "My own career": students type a career and the site estimates their starting job and pay
+// from the first rule whose keywords match. These are classroom estimates for an
+// 18-year-old in the Chicago area — edit them any time. (Illinois minimum wage is $15.)
+window.EXAM_PAY_GUESS = [
+  { match: /nurs/i, startAs: "certified nursing assistant (CNA)", wage: 18.5 },
+  { match: /doctor|physician|surgeon|pediatric|dermatolog|psychiatr|medic(al|ine)|hospital/i, startAs: "hospital patient care tech", wage: 17.5 },
+  { match: /\bdent|orthodont/i, startAs: "dental office assistant", wage: 17.5 },
+  { match: /pharm/i, startAs: "pharmacy technician", wage: 17.5 },
+  { match: /\bvet|animal|zoo/i, startAs: "veterinary assistant", wage: 16.5 },
+  { match: /physical therap|occupational therap|athletic train|personal train|kinesi/i, startAs: "physical therapy aide", wage: 16.5 },
+  { match: /fire ?fight|paramedic|\bemt\b/i, startAs: "EMT", wage: 19.0 },
+  { match: /police|sheriff|detective|law enforcement|\bcop\b|state trooper|\bfbi\b|\bcia\b/i, startAs: "community service officer", wage: 19.5 },
+  { match: /lawyer|attorney|judge|paralegal|legal/i, startAs: "law office assistant", wage: 17.0 },
+  { match: /teach|educat|professor|daycare|child ?care|preschool/i, startAs: "classroom aide", wage: 17.5 },
+  { match: /coach/i, startAs: "assistant youth coach", wage: 16.0 },
+  { match: /psycholog|therap|counsel|social work/i, startAs: "youth program aide", wage: 16.5 },
+  { match: /software|program|developer|coder|coding|computer|cyber|data|\bit\b|tech support|web/i, startAs: "IT support technician", wage: 19.0 },
+  { match: /engineer/i, startAs: "manufacturing technician", wage: 19.0 },
+  { match: /architect|draft/i, startAs: "drafting assistant", wage: 17.5 },
+  { match: /account|financ|bank|\binvest(or|ing|ment)|actuar|economi|stock/i, startAs: "bank teller", wage: 17.5 },
+  { match: /real estate|realtor|property/i, startAs: "leasing assistant", wage: 16.5 },
+  { match: /business|entrepreneur|\bceo\b|own (my|a)|manag|market/i, startAs: "retail shift lead", wage: 17.0 },
+  { match: /chef|cook|culinar|bak|restaurant|food/i, startAs: "line cook", wage: 16.5 },
+  { match: /barber|hair|stylist|nail|makeup|esthetic|cosmet|beauty/i, startAs: "salon assistant", wage: 16.0 },
+  { match: /mechanic|\bauto|diesel/i, startAs: "auto technician apprentice", wage: 18.5 },
+  { match: /weld/i, startAs: "welder apprentice", wage: 20.0 },
+  { match: /plumb|pipefit|steamfit/i, startAs: "plumber apprentice", wage: 21.0 },
+  { match: /electric|lineman|lineworker/i, startAs: "electrician apprentice", wage: 20.0 },
+  { match: /hvac|heating|refrigerat/i, startAs: "HVAC technician trainee", wage: 19.75 },
+  { match: /carpent|construct|roof|mason|brick|iron ?work|laborer|operat(ing|or) engineer|crane/i, startAs: "construction apprentice", wage: 21.0 },
+  { match: /truck|cdl|driver|delivery|uber|lyft/i, startAs: "delivery driver", wage: 18.0 },
+  { match: /pilot|flight|aviation|airline/i, startAs: "airport ramp agent", wage: 18.0 },
+  { match: /warehouse|logistic|amazon|forklift/i, startAs: "warehouse associate", wage: 18.5 },
+  { match: /athlete|nba|nfl|wnba|mlb|soccer|basketball|football|baseball|sports?\b/i, startAs: "sports facility staff member", wage: 15.5 },
+  { match: /music|singer|rapper|\bdj\b|artist|actor|actress|influencer|youtub|stream|content|photograph|video|design|tattoo|fashion|model/i, startAs: "part-time creative assistant", wage: 15.5 },
+  { match: /game|gaming|esport/i, startAs: "game store associate", wage: 15.5 },
+  { match: /retail|sales|store|cashier/i, startAs: "retail sales associate", wage: 16.0 },
+];
+window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0 };
+
+window.EXAM_SECTIONS = [
+  { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
+    story: "You just graduated from high school! You got hired as <strong>{aJob}</strong>{goal}, and you're taking classes at community college. Payday is here — let's see what you really take home." },
+  { id: "budget", age: 19, emoji: "🏠", title: "Build Your Budget", short: "Budget", badge: "Budget Boss",
+    story: "You moved into your first apartment with a roommate. Money is coming in, and bills are coming too. Every dollar needs a plan — and some of those dollars are going to make you rich." },
+  { id: "taxes", age: 20, emoji: "🧾", title: "Tax Season", short: "Taxes", badge: "Tax Pro",
+    story: "It's April and you're filing your own taxes for the first time. Knowing how taxes work means you keep more of what you earn." },
+  { id: "credit", age: 21, emoji: "🚗", title: "Your First Car & Credit", short: "Credit", badge: "Credit Champion",
+    story: "You need a reliable car to get to work, a credit card offer just showed up in the mail, and you have some student loans. Borrow smart — debt can slow down your journey." },
+  { id: "data", age: 24, emoji: "📈", title: "Level Up With Data", short: "Data", badge: "Data Detective",
+    story: "You got promoted! Your boss picked you because you can read data and make smart decisions about pay, people, and money. Time to prove it." },
+  { id: "invest", age: 25, emoji: "🌱", title: "Start Investing", short: "Invest", badge: "Smart Investor",
+    story: "You sign up for your company's 401k. Your money is about to start working for <em>you</em>. Compounding is your superpower." },
+  { id: "retire", age: 67, emoji: "🏖️", title: "Retirement Day", short: "Retire", badge: "Multimillionaire",
+    story: "Fast-forward to your retirement party. Everyone you love is there. One question left: <strong>did you reach Mr. Stern's goal and become a multimillionaire?</strong>" },
+];
+
+(function () {
+  const near = (v, x, t) => isFinite(x) && Math.abs(v - x) <= (t == null ? 0.011 : t);
+  const r2 = (x) => Math.round(x * 100) / 100;
+
+  window.EXAM_QUESTIONS = [
+    /* ===================== Chapter 1 · Age 18 · First Paycheck ===================== */
+    { id: "b1", section: "job", type: "mc", points: 2,
+      prompt: "Your first pay stub shows two amounts. Which one is your <strong>“take-home pay”</strong> — the one you should use to make a budget?",
+      choices: ["Net pay", "Gross pay", "Your hourly wage", "Your yearly salary"],
+      hint: "Which pay is left after taxes and other deductions come out?",
+      explain: "Net pay is what's left after taxes and deductions — the money you can actually spend, save, and invest." },
+
+    { id: "b5", section: "job", type: "num", points: 5,
+      gen(R) {
+        const h = R.int(18, 28), w = R.wage;
+        const pay = h * w * 2;
+        return {
+          prompt: `As ${R.aJob}, you work <strong>${h} hours per week</strong> at <strong>${R.money(w)} per hour</strong>. You get paid <strong>every 2 weeks</strong>. What is your <strong>gross pay</strong> on one paycheck?`,
+          answer: pay, unit: "$", decimals: 2, tol: 0.011,
+          work: [`One week: ${h} hours × ${R.money(w)} = ${R.money(h * w)}`, `Two weeks: ${R.money(h * w)} × 2 = <strong>${R.money(pay)}</strong>`],
+          diag(v) {
+            if (near(v, h * w)) return "That's one week of pay. You get paid every 2 weeks.";
+            if (near(v, h * w * 4) || near(v, h * w * 52) || near(v, h * w * 26)) return "One paycheck covers 2 weeks of work.";
+            if (v < pay) return "Gross pay is before any taxes come out: hours × rate × number of weeks.";
+            return "Gross pay = hours per week × pay per hour × 2 weeks.";
+          },
+        };
+      } },
+
+    { id: "t5", section: "job", type: "num", points: 5,
+      gen(R) {
+        const h = R.int(30, 56), w = R.wage;
+        const gross = h * w;
+        const tax = gross * 0.0765;
+        return {
+          prompt: `On your next paycheck you worked <strong>${h} hours</strong> in the 2 weeks at <strong>${R.money(w)} per hour</strong>. Employees pay <strong>7.65%</strong> of their pay in payroll (FICA) taxes: 6.2% for Social Security and 1.45% for Medicare. How much is taken out of this paycheck for payroll taxes? Round to the nearest cent.`,
+          answer: tax, unit: "$", decimals: 2, tol: 0.011,
+          work: [`Gross pay: ${h} × ${R.money(w)} = ${R.money(gross)}`, `Payroll tax: 7.65% = 0.0765`, `${R.money(gross)} × 0.0765 = <strong>${R.money(tax)}</strong>`],
+          diag(v) {
+            if (near(v, gross * 7.65, 0.5)) return "Change the percent to a decimal first: 7.65% = 0.0765.";
+            if (near(v, gross * 0.765)) return "7.65% as a decimal is 0.0765 (move the decimal 2 places left).";
+            if (near(v, gross * 0.062)) return "That's only Social Security. Payroll tax is Social Security + Medicare = 7.65%.";
+            if (near(v, gross * 0.0145)) return "That's only Medicare. Payroll tax is Social Security + Medicare = 7.65%.";
+            if (near(v, gross * 0.153)) return "15.3% includes your employer's share. The question asks what comes out of YOUR paycheck: 7.65%.";
+            if (near(v, gross - tax)) return "That's your pay after the tax. The question asks for the tax amount.";
+            if (near(v, gross)) return "That's your gross pay. Now find 7.65% of it.";
+            return "Find gross pay (hours × rate), then multiply by 0.0765.";
+          },
+        };
+      } },
+
+    /* ===================== Chapter 2 · Age 19 · Budget ===================== */
+    { id: "b2", section: "budget", type: "mc", points: 2,
+      prompt: "Your roommate swears by a <strong>zero-based budget</strong>. What is the main idea?",
+      choices: [
+        "Every dollar of income is given a job, so income − planned spending and saving = $0",
+        "You try to spend $0 on wants",
+        "You keep $0 in your savings account",
+        "You only use cash, never a card",
+      ],
+      hint: "The “zero” is what's left over after you plan every dollar.",
+      explain: "In a zero-based budget, every dollar is assigned to a category (bills, wants, savings, investing) until there is $0 left to assign." },
+
+    { id: "b3", section: "budget", type: "mc", points: 2,
+      prompt: "You decide to use a <strong>50/30/20 budget</strong>. Which of your expenses belongs in the <strong>50% (needs)</strong> category?",
+      choices: ["Your share of the rent", "A streaming subscription", "Concert tickets", "New name-brand shoes"],
+      hint: "Needs are things you must pay for to live and work.",
+      explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
+
+    { id: "b4", section: "budget", type: "mc", points: 2,
+      prompt: "This month you planned all your bills and still have <strong>$125 left over</strong>. In a zero-based budget, what should you do with it?",
+      choices: [
+        "Give it a job — like putting it toward savings or investing",
+        "Leave it in your account without a plan",
+        "Nothing — zero-based budgets only track expenses",
+        "Spend it, so your bank account ends the month at $0",
+      ],
+      hint: "In a zero-based budget, every dollar needs a job.",
+      explain: "Every dollar gets a job. Sending extra money to savings or investing is exactly how future multimillionaires are made!" },
+
+    { id: "b6", section: "budget", type: "num", points: 5,
+      gen(R) {
+        const M = R.step(1500, 2800, 50);
+        const save = M * 0.2;
+        return {
+          prompt: `Your <strong>take-home pay is ${R.money(M)} per month</strong>. Using a <strong>50/30/20 budget</strong>, how many dollars should go toward <strong>savings and investing</strong> each month?`,
+          answer: save, unit: "$", decimals: 2, tol: 0.011,
+          work: ["50/30/20: 50% needs, 30% wants, 20% savings & investing", `20% of ${R.money(M)} = 0.20 × ${R.money(M)} = <strong>${R.money(save)}</strong>`],
+          diag(v) {
+            if (near(v, M * 0.5)) return "That's the 50% for needs. Savings and investing is the 20%.";
+            if (near(v, M * 0.3)) return "That's the 30% for wants. Savings and investing is the 20%.";
+            if (near(v, 20)) return "The answer should be in dollars: 20% of your take-home pay.";
+            return "Multiply your take-home pay by 20% (0.20).";
+          },
+        };
+      } },
+
+    /* ===================== Chapter 3 · Age 20 · Taxes ===================== */
+    { id: "t1", section: "taxes", type: "mc", points: 2,
+      prompt: "The federal income tax uses tax brackets, so people with higher incomes pay a higher percent of their income. What kind of tax is this?",
+      choices: ["Progressive", "Regressive", "Proportional (flat)", "Sales tax"],
+      hint: "Which kind of tax rate goes up as income goes up?",
+      explain: "A progressive tax takes a larger percent from higher incomes. A regressive tax takes a larger percent from lower incomes, and a proportional tax takes the same percent from everyone." },
+
+    { id: "t2", section: "taxes", type: "mc", points: 2,
+      prompt: "Your coworker turned down a raise because it would “put him in a higher tax bracket.” Which statement about <strong>marginal tax rates</strong> is true?",
+      choices: [
+        "Income is split into brackets and each part is taxed at its own bracket's rate, so a raise never lowers your take-home pay",
+        "All of your income is taxed at the rate of your highest bracket",
+        "A raise can make your take-home pay go down",
+        "Everyone pays the same percent of their income",
+      ],
+      hint: "Think of filling up the first “bucket” at the lowest rate, then the next bucket at the next rate…",
+      explain: "Only the dollars inside each bracket are taxed at that bracket's rate. Your coworker should have taken the raise!" },
+
+    { id: "t3", section: "taxes", type: "mc", points: 2,
+      prompt: "A tax <strong>deduction</strong>…",
+      choices: [
+        "lowers the tax you owe by lowering your taxable income",
+        "raises the tax you owe by raising your taxable income",
+        "is extra money your employer adds to your paycheck",
+        "is the same thing as sales tax",
+      ],
+      hint: "Deductions are subtracted from your income before your tax is calculated.",
+      explain: "A deduction is subtracted from your income, so less income gets taxed and you owe less." },
+
+    { id: "t4", section: "taxes", type: "mc", points: 2,
+      prompt: "Your itemized deductions add up to <strong>$9,800</strong>. The standard deduction for a single filer is <strong>more than $15,000</strong>. What should you do?",
+      choices: [
+        "Take the standard deduction, because it is larger",
+        "Itemize, because itemizing is always better",
+        "Take both deductions",
+        "Take neither deduction",
+      ],
+      hint: "You pick ONE: the standard deduction or itemized deductions. Which lowers your taxable income more?",
+      explain: "You choose the larger one. The standard deduction (over $15,000) is bigger than $9,800, so it lowers your taxable income more." },
+
+    { id: "t6", section: "taxes", type: "num", points: 5,
+      gen(R) {
+        const P = R.pick([59.99, 79.99, 89.95, 99.55, 119.99, 129.5, 149.99]);
+        const rate = 10.25;
+        const total = r2(P * 1.1025);
+        return {
+          prompt: `Your tax refund came in, so you buy wireless headphones for <strong>${R.money(P)}</strong> in a town where the sales tax is <strong>${rate}%</strong>. What is the <strong>total cost</strong>, including sales tax? Round to the nearest cent.`,
+          answer: total, unit: "$", decimals: 2, tol: 0.011,
+          work: [`Sales tax: ${R.money(P)} × 0.1025 = ${R.money(P * 0.1025)}`, `Total: ${R.money(P)} + ${R.money(P * 0.1025)} = <strong>${R.money(total)}</strong>`, `(Shortcut: ${R.money(P)} × 1.1025 = ${R.money(total)})`],
+          diag(v) {
+            if (near(v, P * 0.1025)) return "That's only the sales tax. Add it to the price to get the total cost.";
+            if (near(v, P + rate)) return "10.25% is a percent of the price, not $10.25. Multiply the price by 0.1025.";
+            if (near(v, P * 1.025) || near(v, P * 0.01025 + P)) return "10.25% as a decimal is 0.1025.";
+            return "Total = price + (price × 0.1025), or price × 1.1025.";
+          },
+        };
+      } },
+
+    /* ===================== Chapter 4 · Age 21 · Car & Credit ===================== */
+    { id: "c1", section: "credit", type: "mc", points: 2,
+      prompt: "The car loan paperwork lists three basic parts of the loan. What are they?",
+      choices: ["Principal, interest rate, and term", "Principal, credit score, and cosigner", "Mortgage, auto loan, and student loan", "Down payment, fees, and taxes"],
+      hint: "How much you borrow, what it costs per year, and how long you have to pay it back.",
+      explain: "Principal = amount borrowed, interest rate = the cost of borrowing, term = how long you have to repay." },
+
+    { id: "c2", section: "credit", type: "mc", points: 2,
+      prompt: "Your car loan is a <strong>secured loan</strong>. Why is that less risky for the lender?",
+      choices: [
+        "The lender can take the collateral (your car) if you don't repay",
+        "The lender is allowed to do a background check",
+        "Secured loans never charge interest",
+        "Secured loans are always paid back early",
+      ],
+      hint: "What is the loan “secured” by?",
+      explain: "A secured loan is backed by collateral. If the borrower doesn't pay, the lender can take the collateral — for example, repossess the car." },
+
+    { id: "c3", section: "credit", type: "mc", points: 2,
+      prompt: "The dealer offers a 6.9% interest rate, but the paperwork shows a 7.3% <strong>APR</strong>. Why is the APR different?",
+      choices: [
+        "APR includes the interest rate plus fees, so it shows the full yearly cost of borrowing",
+        "APR is always lower than the interest rate",
+        "APR only applies to savings accounts",
+        "The dealer made a mistake — they should always match",
+      ],
+      hint: "Think about loans that have an origination fee.",
+      explain: "APR adds fees (like origination fees) to the interest rate, so it is usually a bit higher and shows the true yearly cost." },
+
+    { id: "c4", section: "credit", type: "mc", points: 2,
+      prompt: "The <strong>higher</strong> your credit score is, the ________ the APR lenders usually offer you.",
+      choices: ["lower", "higher", "same — credit scores don't affect APR", "more random"],
+      hint: "Lenders charge less to borrowers they trust to pay them back.",
+      explain: "A higher credit score shows you are lower risk, so lenders offer you a lower APR. Paying on time can save you thousands." },
+
+    { id: "c5", section: "credit", type: "mc", points: 2,
+      prompt: "Compound interest earns “interest on interest.” When do you <strong>want</strong> compound interest?",
+      choices: [
+        "When you are investing — but not when you are borrowing",
+        "When you are borrowing — but not when you are investing",
+        "Always, both when borrowing and investing",
+        "Never — simple interest is always better for you",
+      ],
+      hint: "Compounding makes balances grow faster. Do you want money you OWE or money you OWN to grow faster?",
+      explain: "Compounding makes balances grow faster. That's great for your investments, but it makes debts like credit cards grow faster too." },
+
+    { id: "c6", section: "credit", type: "num", points: 5,
+      gen(R) {
+        const P = R.step(4000, 12000, 500), rate = R.step(4.5, 9.5, 0.1), t = R.int(2, 5);
+        const I = P * (rate / 100) * t;
+        return {
+          prompt: `You borrow <strong>${R.money(P).replace(".00", "")}</strong> from a credit union for a used car at a <strong>simple interest</strong> rate of <strong>${R.fmt(rate, 1)}%</strong> for <strong>${t} years</strong>. How much <strong>interest</strong> will you pay? Use I = Prt and round to the nearest cent.`,
+          answer: I, unit: "$", decimals: 2, tol: 0.011,
+          work: ["I = P × r × t", `I = ${R.money(P)} × ${R.fmt(rate / 100, 3)} × ${t} = <strong>${R.money(I)}</strong>`],
+          diag(v) {
+            if (near(v, P + I)) return "That's the total you pay back (principal + interest). The question asks for just the interest.";
+            if (near(v, P * rate * t, 1)) return `Change the rate to a decimal first: ${R.fmt(rate, 1)}% = ${R.fmt(rate / 100, 3)}.`;
+            if (near(v, P * (rate / 100))) return "That's one year of interest. Multiply by the number of years, t.";
+            return "I = P × r × t, with r written as a decimal.";
+          },
+        };
+      } },
+
+    { id: "c7", section: "credit", type: "num", points: 5,
+      gen(R) {
+        const P = R.step(6000, 15000, 1000), rate = R.pick([3.6, 4.2, 4.5, 4.8, 5.4, 6]), t = R.int(3, 5);
+        const A = P * Math.pow(1 + rate / 100 / 12, 12 * t);
+        return {
+          prompt: `You have <strong>${R.money(P).replace(".00", "")}</strong> in student loans at <strong>${R.fmt(rate, 1)}%</strong> interest, <strong>compounded monthly</strong>. If you make no payments while you finish school, how much will you owe in <strong>${t} years</strong>? Round to the nearest cent. <span class="muted">(Answers within $1 count as correct.)</span>`,
+          answer: A, unit: "$", decimals: 2, tol: 1.0,
+          work: ["A = P(1 + r/n)<sup>nt</sup>", `P = ${R.money(P)}, r = ${R.fmt(rate / 100, 3)}, n = 12 (monthly), t = ${t}`,
+            `A = ${R.money(P)}(1 + ${R.fmt(rate / 100, 3)}/12)<sup>12×${t}</sup> = ${R.money(P)}(${R.fmt(1 + rate / 1200, 5)})<sup>${12 * t}</sup>`, `A = <strong>${R.money(A)}</strong>`],
+          diag(v) {
+            if (near(v, P * Math.pow(1 + rate / 100, t), 1)) return "That compounds once a year. Monthly means n = 12: divide the rate by 12 and use 12 × t for the exponent.";
+            if (near(v, P * Math.pow(1 + rate / 1200, t), 1)) return `The exponent is the number of times it compounds: n × t = 12 × ${t} = ${12 * t}.`;
+            if (near(v, A - P, 1)) return "That's the interest only. The question asks how much you will owe in total.";
+            if (near(v, P * (1 + (rate / 100) * t), 1)) return "That's simple interest. This loan compounds monthly: A = P(1 + r/n)^(nt).";
+            if (v > A * 3) return `Write the rate as a decimal first: ${R.fmt(rate, 1)}% = ${R.fmt(rate / 100, 3)}.`;
+            return "Use A = P(1 + r/n)^(nt) with n = 12.";
+          },
+        };
+      } },
+
+    /* ===================== Chapter 5 · Age 24 · Data ===================== */
+    { id: "s1", section: "data", type: "mc", points: 2,
+      prompt: "Your company's HR survey collects these facts about each employee. Which variable is <strong>quantitative</strong>?",
+      choices: ["Number of years worked at the company", "Employee ID number", "Department", "Favorite lunch spot"],
+      hint: "A quantitative variable is a number where it makes sense to find an average. Does an “average employee ID number” make sense?",
+      explain: "You can find the average number of years worked, so it is quantitative. An ID number is a number, but an average ID means nothing, so it's categorical." },
+
+    { id: "s2", section: "data", type: "mc", points: 2,
+      prompt: "A social media “stock guru” says he can predict whether the market goes up or down each day. He was right on <strong>8 of 12 days</strong>. A simulation of someone <em>just guessing</em> gives a <strong>p-value of about 0.19</strong>. What should you conclude?",
+      choices: [
+        "Getting 8 or more right just by guessing is not unusual, so this is NOT convincing evidence he can predict the market",
+        "This is convincing evidence that he can predict the market",
+        "There is a 19% chance that he can predict the market",
+        "He was right 67% of the time, so you should follow his advice",
+      ],
+      hint: "A p-value is only “small” (convincing) if it's less than about 0.05. Is 0.19 small?",
+      explain: "A p-value of 0.19 means a guesser gets 8 or more right about 19% of the time — that happens a lot. No convincing evidence. (And remember: nobody can reliably time the market!)" },
+
+    { id: "s3", section: "data", type: "mc", points: 2,
+      prompt: "Your new salary is at the <strong>75th percentile</strong> of new hires at your company. What does that mean?",
+      choices: [
+        "75% of new hires earn less than or equal to your salary",
+        "You earn 75% of the top salary",
+        "You earn $75,000",
+        "You earn 75% more than the average new hire",
+      ],
+      hint: "A percentile tells you the percent of values at or below a value.",
+      explain: "The pth percentile is the value with p% of the data at or below it. So 75% of new hires earn your salary or less." },
+
+    { id: "s4", section: "data", type: "mc", points: 2,
+      prompt: "Your commute to work is approximately <strong>Normal</strong> with a mean of <strong>30 minutes</strong> and a standard deviation of <strong>5 minutes</strong>. About what percent of your commutes take between <strong>20 and 40 minutes</strong>?",
+      choices: ["95%", "68%", "99.7%", "50%"],
+      hint: "How many standard deviations away from the mean are 20 and 40? Use the 68–95–99.7 rule.",
+      explain: "20 and 40 are each 10 minutes = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean." },
+
+    { id: "s5", section: "data", type: "mc", points: 2,
+      prompt: "For 20 cities, the correlation between the number of fast-food restaurants per 10,000 people and average household savings is <strong>r = −0.66</strong>. Which statement is correct?",
+      choices: [
+        "There is a moderate, negative, linear association, but it does not prove fast food causes lower savings",
+        "There is a strong, positive, linear association",
+        "Opening more fast-food restaurants will cause people to save less",
+        "66% of people who eat fast food have lower savings",
+      ],
+      hint: "The sign of r gives the direction, the size gives the strength. And correlation is not causation.",
+      explain: "r is negative and about 0.66 in size, so the association is moderate and negative. Correlation alone never proves that one variable causes the other." },
+
+    { id: "s6", section: "data", type: "mc", points: 2,
+      prompt: "At your company, salary is predicted from years of experience with <strong>ŷ = 38,000 + 2,150x</strong>, where x = years of experience and ŷ = predicted salary in dollars. What does the <strong>slope</strong> mean?",
+      choices: [
+        "For each additional year of experience, predicted salary increases by about $2,150",
+        "Everyone at the company earns $2,150 per year",
+        "For each additional $1 of salary, experience increases by 2,150 years",
+        "A new employee with 0 years of experience earns exactly $2,150",
+      ],
+      hint: "Slope = change in the response variable (y) for each 1-unit increase in the explanatory variable (x). Use the word “predicted.”",
+      explain: "The slope 2,150 means the model predicts about $2,150 more salary, on average, for each additional year of experience." },
+
+    { id: "s7", section: "data", type: "num", points: 5,
+      gen(R) {
+        const x = R.int(2, 9);
+        const pred = 38000 + 2150 * x;
+        let off = R.step(-6000, 6000, 50); if (Math.abs(off) < 1200) off = off < 0 ? -2350 : 2850;
+        const actual = pred + off;
+        return {
+          prompt: `Using <strong>ŷ = 38,000 + 2,150x</strong>, you look up a coworker who has <strong>${x} years</strong> of experience and an actual salary of <strong>${R.money(actual).replace(".00", "")}</strong>. Calculate the <strong>residual</strong> for this coworker, in dollars.`,
+          answer: off, unit: "$", decimals: 0, tol: 0.51,
+          work: [`Predicted: ŷ = 38,000 + 2,150(${x}) = ${R.money(pred).replace(".00", "")}`, `Residual = actual − predicted = ${R.money(actual).replace(".00", "")} − ${R.money(pred).replace(".00", "")} = <strong>${R.money(off).replace(".00", "")}</strong>`,
+            off < 0 ? "Negative residual: this coworker earns LESS than the model predicts — time to ask for a raise!" : "Positive residual: this coworker earns MORE than the model predicts."],
+          diag(v) {
+            if (near(v, -off, 0.51)) return "Residual = actual − predicted. It looks like you did predicted − actual.";
+            if (near(v, pred, 0.51)) return "That's the predicted salary. Now find actual − predicted.";
+            if (near(v, actual - 2150 * x, 0.51)) return "Don't forget the 38,000 when you find the predicted salary.";
+            return "First plug the years into the equation to get the predicted salary. Then do actual − predicted.";
+          },
+        };
+      } },
+
+    { id: "s8", section: "data", type: "num", points: 5,
+      gen(R) {
+        const mean = 80, sd = 8;
+        let x = R.int(84, 99);
+        const z = (x - mean) / sd;
+        return {
+          prompt: `To earn a raise, you take your company's skills certification exam. Scores have a <strong>mean of ${mean}</strong> and a <strong>standard deviation of ${sd}</strong>. You scored <strong>${x}</strong>. Find your <strong>z-score</strong>. Round to the nearest hundredth.`,
+          answer: z, unit: "", decimals: 2, tol: 0.0101,
+          work: ["z = (score − mean) ÷ standard deviation", `z = (${x} − ${mean}) ÷ ${sd} = ${x - mean} ÷ ${sd} = <strong>${R.fmt(z, 2)}</strong>`,
+            `Your score is ${R.fmt(z, 2)} standard deviations above the mean. Raise earned! 🎉`],
+          diag(v) {
+            if (near(v, x - mean, 0.01)) return "You found how many points above the mean. Now divide by the standard deviation.";
+            if (near(v, -z)) return "Your score is above the mean, so the z-score should be positive.";
+            if (near(v, x / sd)) return "Subtract the mean first: (score − mean) ÷ standard deviation.";
+            return "z = (score − mean) ÷ standard deviation.";
+          },
+        };
+      } },
+
+    /* ===================== Chapter 6 · Age 25 · Investing ===================== */
+    { id: "i1", section: "invest", type: "mc", points: 2,
+      prompt: "Your friend says, “Why invest? I just keep my money in savings.” Which statement describes <strong>investing</strong> rather than saving?",
+      choices: [
+        "It uses assets like stocks and bonds, goes up and down with the market, and aims for higher long-term growth",
+        "It is meant for short-term goals, like a phone next month",
+        "It has almost no risk and your balance never goes down",
+        "It keeps your money in a checking account",
+      ],
+      hint: "Saving = safe and short-term. Investing = some risk, long-term, higher average returns.",
+      explain: "Investing uses stocks, bonds, and funds. Values go up and down, but over long periods investing has grown much faster than savings." },
+
+    { id: "i2", section: "invest", type: "mc", points: 2,
+      prompt: "Your friend's savings account earns <strong>1%</strong> a year and inflation is <strong>2%</strong> a year. In the future, your friend's money will…",
+      choices: ["buy less than it does today", "buy more than it does today", "buy exactly the same amount", "double every year"],
+      hint: "Are prices going up faster or slower than the account?",
+      explain: "Prices rise 2% a year but the money only grows 1%, so it loses purchasing power. That's why you invest to beat inflation." },
+
+    { id: "i3", section: "invest", type: "mc", points: 2,
+      prompt: "Your 401k balance is $500.00, $530.00, $561.80, $595.51 in years 0, 1, 2, 3. What is the <strong>growth factor</strong>?",
+      choices: ["1.06", "0.06", "6", "30"],
+      hint: "The growth factor is what you MULTIPLY by each year: divide one year's balance by the year before.",
+      explain: "530 ÷ 500 = 1.06, and 561.80 ÷ 530 = 1.06. The growth factor is 1.06, which means a 6% annual return." },
+
+    { id: "i4", section: "invest", type: "mc", points: 2,
+      prompt: "Which of these grows <strong>exponentially</strong>?",
+      choices: [
+        "$75 invested in a fund that averages 6% returns per year",
+        "$10 in a jar, adding $10 more every month",
+        "$75 in a checking account with no interest",
+        "Getting paid $3,000 per day for a month",
+      ],
+      hint: "Exponential growth multiplies by the same factor each time. Linear growth adds the same amount each time.",
+      explain: "Growing 6% a year means multiplying by 1.06 each year — a constant growth factor, so it's exponential. Adding $10 each month is linear." },
+
+    { id: "i5", section: "invest", type: "mc", points: 2,
+      prompt: "Why is an <strong>S&P 500 index fund</strong> usually less risky than putting all your 401k money into one company's stock?",
+      choices: [
+        "It spreads your money across about 500 companies, so one company doing badly doesn't sink you (diversification)",
+        "Index funds are guaranteed to never lose money",
+        "Index funds are insured by the FDIC like a bank account",
+        "Index funds only buy bonds",
+      ],
+      hint: "Remember the jelly beans: choosing 1 bean vs. choosing 50.",
+      explain: "An index fund owns many companies at once. That's diversification: losses in some companies are balanced by gains in others." },
+
+    { id: "i6", section: "invest", type: "mc", points: 2,
+      prompt: "Your 401k offers Fund A, an actively managed fund with a <strong>2% yearly fee</strong>, and Fund B, an index fund with a <strong>0.05% fee</strong>. Over 40 years, what does Fund A's higher fee do?",
+      choices: [
+        "It lowers the growth factor every single year, which can cost hundreds of thousands of dollars by retirement",
+        "It costs exactly 2% of your money one time",
+        "Nothing — fees don't affect exponential growth",
+        "Fund A will definitely earn more because you pay more",
+      ],
+      hint: "A 7% return with a 2% fee means a growth factor of 1.05 instead of about 1.07 — every year.",
+      explain: "Fees are taken every year, so they shrink the growth factor (1.07 → 1.05). Over 40 years of compounding, that becomes huge. Most pros don't beat the market anyway!" },
+
+    { id: "i7", section: "invest", type: "num", points: 5,
+      gen(R) {
+        const C = R.pick([1200, 1500, 1850, 2000, 2400, 2750, 3000]);
+        let pct = R.step(-25, 140, 0.5); if (Math.abs(pct) < 5) pct = 18.5;
+        const V = r2(C * (1 + pct / 100) + R.pick([0.17, 0.43, 0.68, 0.91]));
+        const roi = ((V - C) / C) * 100;
+        return {
+          prompt: `Just like your 401k project, you paid <strong>${R.money(C)}</strong> for shares of one stock. They are now worth <strong>${R.money(V)}</strong>. What is your <strong>return on investment (ROI)</strong> as a percent? Round to the nearest hundredth of a percent.`,
+          answer: roi, unit: "%", decimals: 2, tol: 0.0101,
+          work: ["ROI = (Value today − Cost) ÷ Cost × 100", `Gain/loss = ${R.money(V)} − ${R.money(C)} = ${R.money(V - C)}`, `ROI = ${R.money(V - C)} ÷ ${R.money(C)} × 100 = <strong>${R.fmt(roi, 2)}%</strong>`],
+          diag(v) {
+            if (near(v, V - C)) return "That's the gain/loss in dollars. ROI divides it by the cost and multiplies by 100.";
+            if (near(v, ((V - C) / V) * 100)) return "Divide by what you paid (the cost), not the value today.";
+            if (near(v, (V - C) / C, 0.0002)) return "Multiply by 100 to turn the decimal into a percent.";
+            if (near(v, (V / C) * 100)) return "You did Value ÷ Cost × 100. Use (Value − Cost) ÷ Cost × 100 (or subtract 100 from your answer).";
+            if (near(v, -roi)) return roi < 0 ? "The shares lost value, so the ROI is negative. Put a minus sign in front." : "The shares gained value, so the ROI is positive.";
+            return "ROI = (Value today − Cost) ÷ Cost × 100.";
+          },
+        };
+      } },
+
+    /* ===================== Chapter 7 · Age 67 · Retirement ===================== */
+    { id: "i8", section: "retire", type: "num", points: 5, big: true,
+      gen(R) {
+        const D = R.pick([500, 550, 600, 650, 700]);
+        const age = R.pick([20, 22, 23, 25]);
+        const years = 67 - age, n = 12, r = 0.08, k = n * years, i = r / n;
+        const FV = D * ((Math.pow(1 + i, k) - 1) / i);
+        const put = D * 12 * years;
+        return {
+          prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age 67</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day? Round to the nearest dollar. <span class="muted">(Answers within 2% count as correct.)</span>`,
+          answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, finale: { D, age, years, put },
+          formula: "FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)",
+          work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = ${R.money(D)} per month, r = 0.08, n = 12, t = 67 − ${age} = ${years} years, so nt = ${k}`,
+            `r/n = 0.08 ÷ 12 = 0.006667`, `FV = ${R.money(D)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667`, `FV ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
+            `You only put in ${R.money(put).replace(".00", "")} of your own money — compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : "🎉 You're a millionaire — invest a little more each month to become a multimillionaire!"}`],
+          diag(v) {
+            if (near(v, put, 1)) return "That's just the money you put in, with no growth. Use the Future Value formula so the 8% compounding is included.";
+            if (near(v, D * Math.pow(1 + i, k), D * Math.pow(1 + i, k) * 0.01)) return "That's what ONE deposit grows to. Use the Future Value of a Periodic Deposit formula, which adds up every monthly deposit.";
+            if (near(v, D * ((Math.pow(1.08, years) - 1) / 0.08), FV * 0.02)) return "It compounds monthly: use r/n = 0.08 ÷ 12 and nt = 12 × years.";
+            if (near(v, D * 12 * ((Math.pow(1.08, years) - 1) / 0.08), FV * 0.02)) return "It compounds monthly: use r/n = 0.08 ÷ 12 and nt = 12 × years, with P = the monthly amount.";
+            if (Math.abs(v - FV) / FV < 0.08) return "Very close! Don't round r/n too early — use at least 0.006667 (or type 0.08/12 into your calculator).";
+            if (v > FV * 50) return "Write 8% as a decimal: 0.08. Then r/n = 0.08 ÷ 12.";
+            return "FV = P × [ (1 + r/n)^(nt) − 1 ] ÷ (r/n), with P = monthly amount, r = 0.08, n = 12.";
+          },
+        };
+      } },
+  ];
+})();
