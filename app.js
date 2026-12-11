@@ -286,6 +286,13 @@
   const CHOICES = window.EXAM_CHOICES || [];
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
   const KID_COST = 250, CARE_COST = 500; // per child, per month, cut from investing (today's dollars)
+  // college per year at an in-state public 4-year university, today's prices (College Board 2026-27 tuition and fees; 2025-26 housing and food)
+  const COLLEGE = { full: 26000, tuition: 12300, loans: 0 };
+  const COLLEGE_OPTS = [
+    ["full", "Pay for all of it: 4 years of tuition, fees, housing, and food at an in-state public university (about $26,000 a year in today's prices).", "Your kids start adult life debt-free and can start investing right away. The money you save for them doesn't grow for your retirement."],
+    ["tuition", "Pay for tuition and fees only (about $12,300 a year in today's prices). My kids cover housing and food with work, grants, or smaller loans.", "A middle path: your kids graduate with less debt, and you keep more for retirement."],
+    ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
+  ];
   function lifePlan(rate) {
     const fq = Q.find((q) => q.finale); if (!fq) return null;
     const f = fq.finale, F = window.EXAM_FINANCE(careerOf()), R = retireAge();
@@ -323,6 +330,11 @@
     const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * up(mAge, L.start) * grow(R - mAge) : 0;
     const hM = household(true, false) - wedding, hK = household(true, true) - wedding;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM };
+    // college: save in a 529 from birth to 18; the money is spent on college instead of growing for retirement
+    const col = COLLEGE[ch.college] || 0, cost18 = (b) => 4 * col * Math.pow(1 + RAISE, Math.max(0, b - 18));
+    L.fam.college = kids ? ch.college : null;
+    L.fam.pmt529 = (b) => (cost18(b) ? cost18(b) / ann(18) : 0);
+    L.fam.college$ = kids && col ? -kAges.reduce((t, b) => t + stream(L.fam.pmt529(b), b, b + 18), 0) : 0;
     return L;
   }
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
@@ -339,11 +351,14 @@
         const F = L.fam, sp = { work: "my spouse keeps working", k5: "my spouse stays home until our youngest starts kindergarten", home: "my spouse stays home for good" };
         const label = F.kids ? `${F.kids} ${F.kids === 1 ? "child" : "children"}, born when I'm ${F.kAges.join(", ")}${F.married ? `; ${sp[F.spouse]}` : ""}` : "No kids";
         const note = !F.kids ? "Fewer costs means more to invest. Kids are a choice about the life you want, not just money." : F.married && F.spouse !== "work" ? "A parent at home saves child-care costs, but the family invests less while one income is missing." : "Kids cost a lot, but families who keep investing still grow their money for decades.";
-        return { c, opt: { key: "kids", label, note }, delta: F.kids$ };
+        const out = [{ c, opt: { key: "kids", label, note }, delta: F.kids$ }];
+        const co = F.kids && COLLEGE_OPTS.find((o) => o[0] === F.college);
+        if (co) out.push({ c: { id: "college", emoji: "🎓", title: "Kids' college" }, opt: { key: co[0], label: co[1], note: co[2] }, delta: F.college$ });
+        return out;
       }
       const key = ch[c.id], opt = c.options.find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
-    });
+    }).flat();
     const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: `Your pay goes up ${RAISE * 100}% a year, about the rate of inflation, so you invest a little more each year.` }, delta: L8.base - L8.flat, auto: true };
     const total = L8.flat + raiseItem.delta + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, ...items], total };
@@ -352,7 +367,7 @@
     const res = lifeResult(), L = res ? res.L : null;
     const ch = S.choices || {}, key = ch[c.id], lock = S.locked, dis = lock ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}"><strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
+    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
     let body = "";
     if (c.kids) {
       const n = ch.kids == null ? "" : String(ch.kids), F = L ? L.fam : null;
@@ -363,6 +378,13 @@
         const sp = ch.spouse || "work";
         body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
+      if (F && F.kids) {
+        const cl = ch.college, it = res.items.find((x) => x.c.id === "college");
+        const p = Math.round(L.fam.pmt529(F.kAges[0]) || (4 * COLLEGE.full * Math.pow(1 + RAISE, Math.max(0, F.kAges[0] - 18))) / L.ann(18));
+        body += `<p class="lc-q"><strong>Will you save for your ${F.kids === 1 ? "child's" : "kids'"} college, or will ${F.kids === 1 ? "they" : "your kids"} take out student loans?</strong> Many parents save in a <strong>529 college savings plan</strong>, which grows tax-free when it's used for college. ${cl === "tuition" ? "Paying tuition only" : "Paying for all of it"} for child 1 means saving about <strong>${L.m(cl === "tuition" ? p * COLLEGE.tuition / COLLEGE.full : p)} a month</strong> from birth to age 18, since college prices go up too.</p>`;
+        body += `<div class="lc-options">${COLLEGE_OPTS.map(([k, t]) => `<label class="lc-opt${cl === k ? " picked" : ""}"><input type="radio" name="lcs-college" value="${k}"${cl === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+        body += it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see what it does to your net worth on Retirement Day.</p>`;
+      }
     } else {
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
@@ -655,7 +677,7 @@
       save(); refreshChoices();
       return;
     }
-    if (t.name === "lcs-spouse") { S.choices = Object.assign({}, S.choices || {}, { spouse: t.value }); save(); refreshChoices(); return; }
+    if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); refreshChoices(); return; }
     if (t.dataset && t.dataset.lc) {
       const c = Object.assign({}, S.choices || {});
       if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
