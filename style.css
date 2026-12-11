@@ -598,3 +598,8 @@ html { scroll-padding-top: 190px; }
 /* creator credit */
 .made-by { margin: 4px 0 0; font-size: .9rem; font-weight: 600; color: var(--gold); }
 @media print { .made-by, .footer { display: none !important; } }
+
+/* calculator + rounding note on calculation questions */
+.calc-note { margin: 10px 0 0 44px; font-size: .92rem; color: #3b4a5f; background: #fff8e6; border-left: 4px solid var(--gold); padding: 6px 10px; border-radius: 6px; }
+@media (max-width: 640px) { .calc-note { margin-left: 0; } }
+@media print { .calc-note { display: none; } }
