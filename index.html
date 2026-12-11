@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <header class="masthead">
@@ -36,21 +36,26 @@
     <h3>Step 2: When do you want to retire?</h3>
     <div id="retireGrid" class="retire-grid" role="group" aria-label="Retirement age"></div>
     <p id="retireNote" class="muted small retire-note"></p>
-    <h3>Step 3: How this final works</h3>
+    <h3>Step 3: Read the rules</h3>
+    <p class="muted small">Read every rule before you start. You must accept them to take the final.</p>
+    <div class="rules-box">
     <ul class="rules">
-      <li><strong>7 chapters, <span id="qCount">32</span> questions, <span id="ptsTotal">100</span> points.</strong> 20 multiple choice (2 points each), 11 calculations (5 points each), and a budget plan that pays off your student loans (5 points).</li>
-      <li>It should take about <strong><span id="minutesText">50</span> minutes</strong> to complete. Watch your progress on the journey map at the top.</li>
-      <li>You may use a calculator and the <strong>📐 Formula sheet</strong> button. Each calculation problem tells you what to round to (usually the nearest hundredth), and answers within 0.01 count as correct.</li>
+      <li><strong>What's on it:</strong> 7 chapters, <span id="qCount">32</span> questions, <span id="ptsTotal">100</span> points. 20 multiple choice (2 points each), 11 calculations (5 points each), and a budget plan (5 points). Every question is a money decision on your journey to becoming a multimillionaire.</li>
+      <li><strong>Time:</strong> It should take about <strong><span id="minutesText">50</span> minutes</strong>. Watch your progress on the journey map at the top.</li>
+      <li><strong>Allowed help:</strong> a calculator, the <strong>📐 Formula sheet</strong> button, and the <strong>📐 Show formula</strong> buttons. <strong>Not allowed:</strong> other people, phones, notes, or other websites. Do your own work.</li>
+      <li><strong>Rounding:</strong> Each calculation tells you what to round to (usually the nearest hundredth). Answers within 0.01 count as correct, so small rounding differences won't cost you.</li>
       <li class="check-note"><strong>Check button:</strong> <span id="checkWhich"></span> Right on your first check = full points. <span id="halfNote"></span> You don't have to check — unchecked answers are graded when you submit.</li>
-      <li class="leave-rule">⚠️ <strong>Stay on this exam.</strong> The exam runs in <strong>full screen</strong>. Opening a <strong>new tab</strong> or <strong>new window</strong>, switching to another app, or leaving full screen is recorded, and <strong><span class="leavePts">2</span> points come off your score each time</strong> (up to <span class="leaveMax">20</span> points). Don't press <kbd>Esc</kbd>: it leaves full screen. Use the ✕ buttons to close pop-ups.</li>
-      <li>Earn a <strong>badge</strong> for every chapter where you score 80% or better. 🏅</li>
-      <li>Your answers save automatically, and you can <strong>change any answer</strong> until you submit — all answers are graded when you submit. When you reach retirement, click <strong>Submit &amp; print</strong> and save it as a PDF to turn it in.</li>
+      <li class="leave-rule">⚠️ <strong>Stay on this exam.</strong> The exam runs in <strong>full screen</strong>. Opening a <strong>new tab</strong> or <strong>new window</strong>, switching to another app, minimizing, leaving full screen, or refreshing the page is recorded with how long you were away, and <strong><span class="leavePts">2</span> points come off your score each time</strong> (up to <span class="leaveMax">20</span> points). Your teacher sees every time you left. Don't press <kbd>Esc</kbd>: it leaves full screen. Use the ✕ buttons to close pop-ups.</li>
+      <li><strong>Saving and changing answers:</strong> Your answers save automatically, and you can change any answer until you submit. All answers are graded when you submit.</li>
+      <li><strong>Submitting:</strong> When you reach retirement, click <strong>Submit &amp; print</strong>. After you submit, your answers are <strong>final</strong> and can't be changed. Your printout (or PDF) goes to your teacher.</li>
+      <li><strong>Badges:</strong> Earn a badge for every chapter where you score 80% or better. 🏅</li>
     </ul>
+    </div>
+    <label class="ack"><input type="checkbox" id="ackLeave"> I have read all of the rules above, and <strong>I understand and accept them</strong>. I know that leaving the exam (a new tab, new window, another app, or leaving full screen) costs <span class="leavePts">2</span> points each time.</label>
     <h3>Step 4: Your class period</h3>
     <div class="name-field">
       <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
     </div>
-    <label class="ack"><input type="checkbox" id="ackLeave"> I understand: if I open a new tab or new window, switch to another app, or leave full screen, I lose <span class="leavePts">2</span> points each time.</label>
     <p id="startMsg" class="msg error" hidden></p>
     <div class="actions">
       <button id="startBtn" class="btn primary big-btn" type="button">Start my journey →</button>
@@ -173,7 +178,7 @@
     </div>
   </div>
 <script src="config.js?v=11"></script>
-<script src="questions.js?v=17"></script>
-<script src="app.js?v=19"></script>
+<script src="questions.js?v=18"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
