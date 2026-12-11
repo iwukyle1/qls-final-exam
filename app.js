@@ -279,6 +279,20 @@
     const open = openFormulas.has(q.id);
     return `<div class="formula-help no-print"><button class="btn small-btn formula-q-btn" type="button" data-formula="${q.id}" aria-expanded="${open}">📐 ${open ? "Hide formula" : "Show formula"}</button><p class="formula-line" id="fm-${q.id}"${open ? "" : " hidden"}>${q.formulaHelp}</p></div>`;
   }
+  // reminder of the student's own answer to the earlier question a linked question builds on (uses: "<id>")
+  function prevNoteInner(q) {
+    const p = Q.find((x) => x.id === q.uses);
+    if (!p) return "";
+    const a = S.answers[p.id], has = a != null && String(a).trim() !== "", st = status(p);
+    const num = has ? parseNum(a) : NaN;
+    const val = !has ? "" : p.unit === "$" && !isNaN(num) ? money(num) : `${esc(String(a).trim())}${p.unit === "%" ? "%" : ""}`;
+    const tag = !has ? "you haven't answered it yet" : st === "right" ? "✓ checked and correct" : st === "out" ? "✗ marked incorrect" : st === "retry" ? "✗ not correct yet, so fix it before you use it" : "not checked yet, so check it before you use it";
+    return `📎 <strong>Your answer to question ${p.n}:</strong> ${val ? `<span class="prev-val">${val}</span> ` : ""}<span class="prev-tag">(${tag})</span> <a href="#q-${p.id}">Go to question ${p.n}</a>`;
+  }
+  const prevNote = (q) => (q.uses ? `<p class="prev-ans no-print" id="prev-${q.id}">${prevNoteInner(q)}</p>` : "");
+  function refreshPrev(id) {
+    Q.filter((x) => x.uses === id).forEach((x) => { const el = $("prev-" + x.id); if (el) el.innerHTML = prevNoteInner(x); });
+  }
   // calculator + rounding instructions shown on every calculation question
   function calcNote(q) {
     const d = q.decimals;
@@ -300,7 +314,7 @@
     } else {
       const pre = q.unit === "$" ? `<span class="unit">$</span>` : "";
       const post = q.unit === "%" ? `<span class="unit">%</span>` : "";
-      body = `${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${formulaHelp(q)}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
+      body = `${prevNote(q)}${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${formulaHelp(q)}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
     }
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
@@ -445,9 +459,8 @@
       $("badges").innerHTML = G.secs.map((s) => { const got = s.got / s.pts >= 0.8; return `<div class="badge${got ? " got" : ""}"><span class="badge-emoji">${got ? s.emoji : "🔒"}</span><b>${esc(s.badge)}</b><span>${got ? "Earned!" : `${ptsTxt(s.got)}/${s.pts} — need 80%`}</span></div>`; }).join("");
       const fq = Q.find((q) => q.finale);
       const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : null;
-      const bn = bq && bv.loan > 0 ? payoffMonths(bq.debt, bq.rate, bv.loan) : null;
-      const debtLine = bn ? ` You paid off your ${money0(bq.debt)} in student loans in ${yrsMos(bn)}.` : "";
-      if (fq) $("finaleLine").innerHTML = `You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18.${debtLine} By investing ${money(fq.finale.D).replace(/\.00$/, "")} a month from age ${fq.finale.age}, you retired at ${retireAge()} with about <strong>${money(Math.round(fq.answer)).replace(/\.00$/, "")}</strong>${fq.answer >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : " — a millionaire! 🎉"}`;
+      void bv;
+      if (fq) $("finaleLine").innerHTML = finaleHTML(fq);
       $("finaleKicker").textContent = `🏖️ Age ${retireAge()} · Retirement Day`;
       $("keyNote").hidden = !CFG.showKeyAfterSubmit;
       renderFuture();
@@ -455,6 +468,25 @@
     renderPrintSheet();
   }
   // update a question's color, Check button, and message without redrawing its inputs
+  // Retirement Day summary: the student's path to net worth, and the steps that make anyone a multimillionaire
+  function finaleHTML(fq) {
+    const f = fq.finale, R = retireAge(), FV = fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
+    const i = 0.08 / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
+    let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added ${d0(f.match)}, and you never stopped until age ${R}.</p>`;
+    h += `<p class="finale-net">Your net worth on Retirement Day: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
+    const goal = 2e6, y = f.years;
+    const needS = Math.ceil(goal / (1.5 * ann(y)) / 10) * 10;
+    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (1.5 * f.S * ann(a - f.free) >= goal) { ageNeed = a; break; }
+    const startNow = f.S > f.P ? 1.5 * (f.S - f.P) * ann(R - f.start) - 1.5 * (f.S - f.P) * ann(R - f.free) : 0; // investing what's left during payoff
+    const steps = FV >= goal
+      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always take your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
+      : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With the 50% match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
+         ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
+         f.S > f.P ? `<strong>Start investing while you pay off your loans.</strong> The ${d0(f.S - f.P)} a month left after your loan payment, plus the match, would add about ${d0(startNow)} more by age ${R}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
+         `Keep fees low with an index fund, always take the full employer match, and never stop investing.`];
+    h += `<div class="finale-steps"><p><strong>${FV >= goal ? "The steps that got you there:" : "How you could still become a multimillionaire:"}</strong></p><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
+    return h;
+  }
   function refreshFoot(id) {
     const q = Q.find((x) => x.id === id), el = $("q-" + id);
     if (!q || !el || S.locked) return;
@@ -478,7 +510,7 @@
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (!S || S.locked) return;
-    if (t.classList.contains("ans")) { S.answers[t.dataset.q] = t.value; save(); renderBar(); refreshFoot(t.dataset.q); }
+    if (t.classList.contains("ans")) { S.answers[t.dataset.q] = t.value; save(); renderBar(); refreshFoot(t.dataset.q); refreshPrev(t.dataset.q); }
     if (t.classList.contains("bud-in")) {
       const id = t.dataset.q, q = Q.find((x) => x.id === id);
       S.answers[id] = Object.assign({}, S.answers[id] || {}, { [t.dataset.k]: t.value });
@@ -540,6 +572,7 @@
     S.checks[id] = checksOf(q).concat([{ val: q.type === "budget" ? Object.assign({}, raw) : raw, ok, at: Date.now() }]);
     save();
     refreshQ(id);
+    refreshPrev(id);
     if (ok) { toast(CHEERS[Math.floor(Math.random() * CHEERS.length)]); confetti($("q-" + id), 26); }
   }
 
@@ -712,13 +745,14 @@
   // ---------- multimillionaire calculator (after submitting) ----------
   function fv(P, rPct, years) { const i = rPct / 100 / 12, k = 12 * years; return i ? P * ((Math.pow(1 + i, k) - 1) / i) : P * k; }
   function renderFuture() {
-    const f = Object.assign({ monthly: 500, age: 22, rate: 8, retire: retireAge() }, S.fut || {});
+    const fq = Q.find((q) => q.finale), base = fq ? { monthly: Math.round(fq.finale.M), age: fq.finale.free } : { monthly: 500, age: 22 };
+    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 8, retire: retireAge() }, S.fut || {});
     const wrap = $("futureWrap");
     if (!wrap.dataset.ready) {
       wrap.innerHTML = `<h3>🚀 Your multimillionaire plan</h3>
         <p>Mr. Stern and your teacher want you to become a <strong>multimillionaire</strong> when you retire. Play with the numbers to see how you can get there. Remember Warren Buffett's advice: start early, keep fees low with an index fund, and be patient.</p>
         <div class="fut-inputs">
-          <label>I'll invest each month ($)<input id="futMonthly" type="number" min="0" step="25"></label>
+          <label>Invested each month, with any employer match ($)<input id="futMonthly" type="number" min="0" step="25"></label>
           <label>Starting at age<input id="futAge" type="number" min="16" max="66" step="1"></label>
           <label>Retiring at age<input id="futRetire" type="number" min="50" max="75" step="1"></label>
           <label>Average yearly return (%)<input id="futRate" type="number" min="0" max="15" step="0.5"></label>
@@ -735,7 +769,8 @@
     drawFuture();
   }
   function drawFuture() {
-    const f = Object.assign({ monthly: 500, age: 22, rate: 8, retire: retireAge() }, S.fut || {});
+    const fq = Q.find((q) => q.finale), base = fq ? { monthly: Math.round(fq.finale.M), age: fq.finale.free } : { monthly: 500, age: 22 };
+    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 8, retire: retireAge() }, S.fut || {});
     const years = Math.max(1, f.retire - f.age);
     const total = fv(f.monthly, f.rate, years), put = f.monthly * 12 * years;
     const i = f.rate / 1200, k = 12 * years;
@@ -759,10 +794,10 @@
       <path class="put" d="${line(putPts)}"/><path class="bal" d="${line(pts)}"/></svg>`;
     $("futOut").innerHTML = `<div class="fut-result">
         <div class="tile mine"><span class="label">At age ${f.retire} you'd have</span><span class="amt">${money(Math.round(total)).replace(/\.00$/, "")}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building!"}</p></div>
-        <div class="tile"><span class="label">Money you put in</span><span class="amt">${money(put).replace(/\.00$/, "")}</span><p>Growth from compounding: ${money(Math.round(Math.max(0, total - put))).replace(/\.00$/, "")}</p></div>
+        <div class="tile"><span class="label">Money invested (you + match)</span><span class="amt">${money(put).replace(/\.00$/, "")}</span><p>Growth from compounding: ${money(Math.round(Math.max(0, total - put))).replace(/\.00$/, "")}</p></div>
         <div class="tile"><span class="label">Each month to reach $2 million</span><span class="amt">${money(Math.ceil(need)).replace(/\.00$/, "")}</span><p>starting at age ${f.age}</p></div>
       </div>
-      <p class="legend"><span class="key bal"></span>401k balance <span class="key put"></span>Money you put in</p>${svg}
+      <p class="legend"><span class="key bal"></span>401k balance <span class="key put"></span>Money invested</p>${svg}
       ${years > 10 ? `<p class="small">⏰ <strong>Why start early?</strong> If you waited 10 years and started at age ${f.age + 10}, the same ${money(f.monthly).replace(/\.00$/, "")} a month would grow to only <strong>${money(Math.round(waitTen)).replace(/\.00$/, "")}</strong>.</p>` : ""}`;
   }
 
