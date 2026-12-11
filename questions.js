@@ -1,7 +1,7 @@
 /* =====================================================================
    THE MULTIMILLIONAIRE JOURNEY — Transitional Math QLS Final Exam
    ---------------------------------------------------------------------
-   7 chapters of a student's financial life, age 18 → 67.
+   7 chapters of a student's financial life, age 18 → the retirement age they choose (60–71).
    20 multiple choice questions (2 points each)  = 40 points
    11 calculation questions      (5 points each)  = 55 points
     1 budget plan with student loans             =  5 points
@@ -14,6 +14,7 @@
      R.pick([..]) R.int(lo, hi) R.step(lo, hi, step) R.money(x) R.fmt(x, d)
      R.job   the career the student picked, like "electrician apprentice" (R.aJob = "an electrician apprentice")
      R.wage  that career's starting hourly pay
+     R.retireAge  the retirement age the student chose (60–71)
      R.fin   { debt, rate, payment, salary, takeHome, pathLabel } once fully trained
    and returns { prompt, answer, unit, decimals, tol, work: [...], diag(v) }.
    In chapter stories, {job} and {aJob} are replaced by the student's starting job,
@@ -124,9 +125,16 @@ window.EXAM_SECTIONS = [
   { id: "data", age: 24, emoji: "📈", title: "Level Up With Data", short: "Data", badge: "Data Detective",
     story: "You got promoted! Your boss picked you because you can read data and make smart decisions about pay, people, and money. Time to prove it." },
   { id: "invest", age: 25, emoji: "🌱", title: "Start Investing", short: "Invest", badge: "Smart Investor",
-    story: "You sign up for your company's 401k. Your money is about to start working for <em>you</em>. Compounding is your superpower." },
+    story: "You sign up for your company's 401k. Before you choose your investments, you study the advice of the late <strong>Warren Buffett</strong> (1930–2026), one of the greatest investors of all time. Your money is about to start working for <em>you</em>.",
+    // Warren Buffett's advice (sources: Berkshire Hathaway shareholder letters 1988, 2013, 2017)
+    tips: [
+      ["🗓️", "Start early", "Buffett bought his first stock when he was 11 years old. The earlier you start, the more years compounding has to work."],
+      ["📈", "Buy the whole market, cheaply", "In his 2013 letter, Buffett wrote that his wife's inheritance should go 90% into a very low-cost S&P 500 index fund and 10% into short-term government bonds. He said most people don't need to pick individual stocks."],
+      ["💸", "Watch out for fees", "In 2007, Buffett bet $1 million that a low-cost S&P 500 index fund would beat a group of hedge funds (which charge high fees) over 10 years. From 2008 to 2017 the index fund gained 125.8%. The best hedge-fund group gained 87.7%. Buffett won, and the money went to charity."],
+      ["⏳", "Be patient", "“Our favorite holding period is forever,” Buffett wrote in 1988. Buy good investments and hold them for a long time instead of trying to time the market."],
+    ] },
   { id: "retire", age: 67, emoji: "🏖️", title: "Retirement Day", short: "Retire", badge: "Multimillionaire",
-    story: "Fast-forward to your retirement party. Everyone you love is there. One question left: <strong>did you reach Mr. Stern's goal and become a multimillionaire?</strong>" },
+    story: "Fast-forward to your retirement party at age {retireAge}. Everyone you love is there. One question left: <strong>did you reach Mr. Stern's goal and become a multimillionaire?</strong>" },
 ];
 
 (function () {
@@ -484,7 +492,7 @@ window.EXAM_SECTIONS = [
       explain: "Growing 6% a year means multiplying by 1.06 each year — a constant growth factor, so it's exponential. Adding $10 each month is linear." },
 
     { id: "i5", section: "invest", type: "mc", points: 2,
-      prompt: "Why is an <strong>S&P 500 index fund</strong> usually less risky than putting all your 401k money into one company's stock?",
+      prompt: "Warren Buffett told the trustee of his wife's inheritance to put 90% of it in a low-cost <strong>S&P 500 index fund</strong>. Why is an S&P 500 index fund usually less risky than putting all your 401k money into one company's stock?",
       choices: [
         "It spreads your money across about 500 companies, so one company doing badly doesn't sink you (diversification)",
         "Index funds are guaranteed to never lose money",
@@ -495,7 +503,7 @@ window.EXAM_SECTIONS = [
       explain: "An index fund owns many companies at once. That's diversification: losses in some companies are balanced by gains in others." },
 
     { id: "i6", section: "invest", type: "mc", points: 2,
-      prompt: "Your 401k offers Fund A, an actively managed fund with a <strong>2% yearly fee</strong>, and Fund B, an index fund with a <strong>0.05% fee</strong>. Over 40 years, what does Fund A's higher fee do?",
+      prompt: "Warren Buffett won a $1 million bet that a low-cost S&P 500 index fund would beat a group of high-fee hedge funds over 10 years. Your 401k offers Fund A, an actively managed fund with a <strong>2% yearly fee</strong>, and Fund B, an S&P 500 index fund with a <strong>0.05% fee</strong>. Over 40 years, what does Fund A's higher fee do?",
       choices: [
         "It lowers the growth factor every single year, which can cost hundreds of thousands of dollars by retirement",
         "It costs exactly 2% of your money one time",
@@ -503,7 +511,7 @@ window.EXAM_SECTIONS = [
         "Fund A will definitely earn more because you pay more",
       ],
       hint: "A 7% return with a 2% fee means a growth factor of 1.05 instead of about 1.07 — every year.",
-      explain: "Fees are taken every year, so they shrink the growth factor (1.07 → 1.05). Over 40 years of compounding, that becomes huge. Most pros don't beat the market anyway!" },
+      explain: "Fees are taken every year, so they shrink the growth factor (1.07 → 1.05). Over 40 years of compounding, that becomes huge. That's exactly why Buffett's low-cost index fund beat the hedge funds." },
 
     { id: "i7", section: "invest", type: "num", points: 5,
       gen(R) {
@@ -526,21 +534,22 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    /* ===================== Chapter 7 · Age 67 · Retirement ===================== */
+    /* ===================== Chapter 7 · Retirement (age the student chose) ===================== */
     { id: "i8", section: "retire", type: "num", points: 5, big: true,
       gen(R) {
         const D = R.pick([500, 550, 600, 650, 700]);
         const age = R.pick([20, 22, 23, 25]);
-        const years = 67 - age, n = 12, r = 0.08, k = n * years, i = r / n;
+        const retire = R.retireAge || 67;
+        const years = retire - age, n = 12, r = 0.08, k = n * years, i = r / n;
         const FV = D * ((Math.pow(1 + i, k) - 1) / i);
         const put = D * 12 * years;
         return {
-          prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age 67</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day? Round to the nearest dollar. <span class="muted">(Answers within 2% count as correct.)</span>`,
+          prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day? Round to the nearest dollar. <span class="muted">(Answers within 2% count as correct.)</span>`,
           answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, finale: { D, age, years, put },
           formula: "FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)",
-          work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = ${R.money(D)} per month, r = 0.08, n = 12, t = 67 − ${age} = ${years} years, so nt = ${k}`,
+          work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = ${R.money(D)} per month, r = 0.08, n = 12, t = ${retire} − ${age} = ${years} years, so nt = ${k}`,
             `r/n = 0.08 ÷ 12 = 0.006667`, `FV = ${R.money(D)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667`, `FV ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
-            `You only put in ${R.money(put).replace(".00", "")} of your own money — compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : "🎉 You're a millionaire — invest a little more each month to become a multimillionaire!"}`],
+            `You only put in ${R.money(put).replace(".00", "")} of your own money — compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : (FV >= 1e6 ? "🎉 You're a millionaire — invest a little more each month, or work a few more years, to become a multimillionaire!" : "Retiring this early means fewer years of compounding. Invest more each month or work a few more years to become a multimillionaire!")}`],
           diag(v) {
             if (near(v, put, 1)) return "That's just the money you put in, with no growth. Use the Future Value formula so the 8% compounding is included.";
             if (near(v, D * Math.pow(1 + i, k), D * Math.pow(1 + i, k) * 0.01)) return "That's what ONE deposit grows to. Use the Future Value of a Periodic Deposit formula, which adds up every monthly deposit.";
