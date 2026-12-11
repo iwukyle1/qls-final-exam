@@ -1,6 +1,6 @@
 # The Multimillionaire Journey — Transitional Math QLS Final Exam
 
-An interactive, self-grading final exam for Transitional Math QLS at Argo Community High School (Summit, IL).
+An interactive, self-grading final exam for Transitional Math QLS (Illinois). Any teacher at any school is welcome to use it.
 Created by Kyle Stern.
 
 Students live out the steps to becoming a multimillionaire, from graduation to retirement day.
