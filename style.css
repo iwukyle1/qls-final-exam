@@ -622,3 +622,16 @@ html { scroll-padding-top: 190px; }
 .finale-steps { text-align: left; max-width: 640px; margin: 12px auto 0; background: rgba(255,255,255,.12); border-radius: 10px; padding: 10px 16px; }
 .finale-steps ol { margin: 6px 0 0; padding-left: 22px; }
 .finale-steps li { margin: 4px 0; }
+
+/* Retirement Day box on the last question */
+.rd-box { margin: 12px 0 0 44px; padding: 12px 16px; border: 2px solid var(--gold); border-radius: 10px; background: #fffaf0; }
+.rd-head { font-weight: 700; font-size: 1.05rem; margin-bottom: 6px; }
+.rd-table { width: 100%; border-collapse: collapse; }
+.rd-table td { padding: 5px 6px; border-bottom: 1px solid #f0e2c0; vertical-align: top; }
+.rd-table td:first-child { color: #4a5a6e; width: 46%; }
+.rd-big { font-size: 1.25rem; }
+.rd-steps-head { margin: 10px 0 4px; }
+.rd-steps { margin: 0; padding-left: 22px; }
+.rd-steps li { margin: 3px 0; }
+.rd-locked { margin: 0; color: #6b5a2e; }
+@media (max-width: 640px) { .rd-box { margin-left: 0; } }
