@@ -11,6 +11,9 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 - **Budget plan with student loans (5 pts):** students give every dollar of their take-home pay a job, pay at least the 10-year loan payment, cover minimum needs (rent $1,000, food $350, transportation $250, phone $80), and save at least 10%. Points: balanced budget 2, loan payment 1, needs 1, savings 1. A live counter shows money left to assign and when they'd be debt-free. Minimums are in `EXAM_BUDGET_RULES`.
 - Correct checks trigger a cheer and a burst of money confetti. Chapters turn green on the map as they're finished.
 - **Badges:** a chapter badge for 80% or better (Paycheck Pro, Budget Boss, Tax Pro, Credit Champion, Data Detective, Smart Investor, Multimillionaire).
+- **Retirement age:** students choose when they'll retire (60–71). It sets the Retirement Day chapter, their final 401k calculation, and the finale.
+- **Warren Buffett's advice** in the investing chapter (start early, low-cost S&P 500 index fund, watch fees, be patient), from his Berkshire Hathaway shareholder letters (1988, 2013, 2017). Two investing questions use his 90/10 advice and his $1 million bet against hedge funds.
+- **No student names are collected.** Answers save automatically in the browser, and students can change any answer until they submit (graded on the answer showing at submission; a wrong check still lowers that question to half credit).
 - **Retirement Day finale** after submitting: their story recap, badges, grade, and a multimillionaire calculator.
 - **Every student gets different numbers** on the calculation questions, and the multiple-choice answers are shuffled. The printout shows a *version code*.
 - **Check button** on each question: right on the 1st check = full points; right on the 2nd check = half points. Unchecked answers are graded at submission.
