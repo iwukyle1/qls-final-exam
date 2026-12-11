@@ -541,15 +541,17 @@ window.EXAM_SECTIONS = [
       formulaHelp: "Total money invested = amount going in each month × 12 × years<br>Growth from compounding = net worth − total money invested",
       gen(R) {
         // builds on question b6 (the 20% for savings & debt). For 10 years it pays the student loans
-        // (any extra comes out of wants); once debt-free, the student invests the full 20% and the
-        // employer matches 50 cents per dollar. With no debt, the 401(k) is the net worth.
+        // (any extra comes out of wants); once debt-free, the student invests the full 20%, and the
+        // employer matches dollar-for-dollar on the first 4% of salary (the typical maximum match in
+        // Vanguard's How America Saves). With no debt, the 401(k) is the net worth.
         // The Retirement Day box (reveal) opens once question b6 is checked; the student then finds
         // how much of that net worth came from compound growth.
         const pq = R.prev.b6, S = pq.monthly, F = R.fin;
         const P = F.payment, start = F.startAge, free = start + 10;
         const retire = R.retireAge || 67;
         const extra = Math.max(0, Math.round((P - S) * 100) / 100);
-        const M = Math.round(S * 1.5 * 100) / 100, match = Math.round(S * 0.5 * 100) / 100;
+        const E = Math.round(F.salary * 0.04 / 12 * 100) / 100; // employer match: 4% of salary
+        const M = Math.round((S + E) * 100) / 100;
         const years = retire - free, i = 0.08 / 12;
         const ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
         const FV = Math.round(M * ann(years));
@@ -557,34 +559,44 @@ window.EXAM_SECTIONS = [
         const growth = Math.round((FV - put) * 100) / 100;
         const d0 = (x) => R.money(Math.round(x)).replace(".00", "");
         const goal = 2e6, multi = FV >= goal;
-        const needS = Math.ceil(goal / (1.5 * ann(years)) / 10) * 10;
-        let ageNeed = null; for (let a = retire + 1; a <= 80; a++) if (1.5 * S * ann(a - free) >= goal) { ageNeed = a; break; }
-        const early = S > P ? 1.5 * (S - P) * (ann(retire - start) - ann(retire - free)) : 0;
+        const needS = Math.ceil((goal / ann(years) - E) / 10) * 10;
+        let ageNeed = null; for (let a = retire + 1; a <= 80; a++) if (M * ann(a - free) >= goal) { ageNeed = a; break; }
+        const left = Math.max(0, S - P), early = (left + Math.min(left, E)) * (ann(retire - start) - ann(retire - free));
         const steps = multi
           ? [`Train for your career and pay off your student loans (you're debt-free at ${free}).`,
              `Invest 20% of your take-home pay every month in a low-cost S&P 500 index fund.`,
-             `Always take your full employer 401(k) match. It's free money.`,
+             `Always put in enough to get your full employer 401(k) match. It's free money.`,
              `Never stop investing, and let compounding do the work until you retire.`]
-          : [`<strong>Invest ${d0(needS)} a month instead of ${d0(S)}</strong> once your loans are paid off. With the 50% match, that gets you to ${d0(goal)} by age ${retire}. Spending less on wants is how you find the extra money.`,
+          : [`<strong>Invest ${d0(needS)} a month instead of ${d0(S)}</strong> once your loans are paid off. With your employer's ${d0(E)} match, that gets you to ${d0(goal)} by age ${retire}. Spending less on wants is how you find the extra money.`,
              ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(S)} a month and retire at <strong>${ageNeed}</strong> instead of ${retire}.` : `<strong>Or work longer:</strong> every extra year adds more than the year before.`,
-             S > P ? `<strong>Start investing while you pay off your loans.</strong> Investing the ${d0(S - P)} a month left after your loan payment, plus the match, would add about ${d0(early)} by age ${retire}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
-             `Keep fees low with an index fund, always take the full employer match, and never stop investing.`];
+             left > 0 ? `<strong>Start investing while you pay off your loans.</strong> Investing the ${d0(left)} a month left after your loan payment, plus your employer's match, would add about ${d0(early)} by age ${retire}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
+             `<strong>Invest more every time you get a raise.</strong> This plan assumes your pay never goes up, so raises are your easiest path to more.`];
+        const assumptions = [
+          `<strong>Your pay:</strong> you earn about ${d0(F.salary)} a year (${d0(F.takeHome)} a month after taxes) for your whole career, with <em>no raises</em>. Real pay usually rises, so this is a cautious guess.`,
+          `<strong>Student loans:</strong> about ${d0(F.debt)}, the typical amount for your path, on the standard 10-year federal plan at ${F.rate}% (this year's federal rate for ${F.rate > 7 ? "graduate" : "undergraduate"} loans): ${R.money(P)} a month.`,
+          `<strong>Employer match:</strong> your employer adds dollar-for-dollar up to 4% of your salary (${R.money(E)} a month), a typical 401(k) match. You get it only if you put in at least that much.`,
+          `<strong>Growth:</strong> 8% a year, compounded monthly. The S&P 500 has averaged about 10% a year since 1928, so 8% is a cautious estimate. Real years go up and down, and some years lose money.`,
+          `<strong>Fees:</strong> a low-cost S&P 500 index fund, so fees are tiny and left out.`,
+          `<strong>Inflation:</strong> prices rise over time, so ${d0(FV)} in the future will buy less than it would today. That's one more reason to invest more as your pay grows.`,
+          `<strong>Taxes:</strong> a traditional 401(k) is taxed when you take money out in retirement, so you'll keep a little less than the total.`,
+          `<strong>Not counted:</strong> Social Security, a home you own, and anything you save outside your 401(k). These would add to your net worth.`];
         const reveal = `<div class="rd-head">🏖️ Your Retirement Day at age ${retire}</div>
           <table class="rd-table"><tbody>
-            <tr><td>Going into your 401(k) each month</td><td><strong>${R.money(M)}</strong> (you ${R.money(S)} + employer ${R.money(match)})</td></tr>
+            <tr><td>Going into your 401(k) each month</td><td><strong>${R.money(M)}</strong> (you ${R.money(S)} + employer match ${R.money(E)})</td></tr>
             <tr><td>Years you invest</td><td><strong>${years} years</strong> (age ${free} to ${retire})</td></tr>
             <tr><td>Your net worth (401(k) with $0 debt)</td><td><strong class="rd-big">${d0(FV)}</strong>${multi ? " 🎉 multimillionaire!" : ""}</td></tr>
           </tbody></table>
           <p class="rd-steps-head"><strong>${multi ? "You did it! The steps that made you a multimillionaire:" : "You're not a multimillionaire yet. Steps that would get you there:"}</strong></p>
-          <ol class="rd-steps">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>`;
+          <ol class="rd-steps">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>
+          <details class="rd-assume" open><summary>The assumptions behind these numbers</summary><ul>${assumptions.map((x) => `<li>${x}</li>`).join("")}</ul></details>`;
         const loanLine = extra > 0
           ? `Your loan payment of <strong>${R.money(P)}</strong> a month is more than your 20%, so the extra <strong>${R.money(extra)}</strong> came out of your wants: less money for fun for those 10 years, but it got you out of debt.`
           : `Your loan payment of <strong>${R.money(P)}</strong> a month came out of that 20%, and the rest went to your emergency fund and other savings goals. Paying off debt meant less money for wants for a while.`;
         return {
-          prompt: `Here's how it all adds up. For the first <strong>10 years</strong> after your training (age ${start} to ${free}), your 20% from <strong>question ${pq.n}</strong> paid off your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans. ${loanLine} Then you invested your <strong>full 20% every month</strong> in an S&P 500 index fund in your 401(k), your <strong>employer added a 50% match</strong>, and it grew about <strong>8% a year</strong> until you retired. Your Retirement Day numbers are in the box below.<br><br><strong>Question:</strong> How much of your net worth came from <strong>compound growth</strong>, money you never put in? First find the total money invested (the amount going in each month × 12 × the years you invest), then subtract it from your net worth.`,
+          prompt: `Here's how it all adds up. For the first <strong>10 years</strong> after your training (age ${start} to ${free}), your 20% from <strong>question ${pq.n}</strong> paid off your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans. ${loanLine} Then you invested your <strong>full 20% every month</strong> in an S&P 500 index fund in your 401(k), your <strong>employer added a match</strong>, and it grew about <strong>8% a year</strong> until you retired. Your Retirement Day numbers, and the assumptions behind them, are in the box below.<br><br><strong>Question:</strong> How much of your net worth came from <strong>compound growth</strong>, money you never put in? First find the total money invested (the amount going in each month × 12 × the years you invest), then subtract it from your net worth.`,
           reveal, revealLocked: `🔒 Check your answer to <strong>question ${pq.n}</strong> to open your Retirement Day numbers.`,
           answer: growth, unit: "$", decimals: 0, tol: 1, tolNote: "Answers within $1 count as correct.",
-          finale: { S, P, M, match, start, free, years, put, debt: F.debt, extra, FV },
+          finale: { S, P, M, match: E, E, start, free, years, put, debt: F.debt, extra, FV },
           work: [`Total money invested: ${R.money(M)} × 12 × ${years} = ${R.money(put)}`,
             `Growth from compounding: ${d0(FV)} − ${R.money(put)} = <strong>${R.money(growth)}</strong>`,
             `Your own money was only ${R.money(S * 12 * years)}. Your employer's match and compounding did the rest${multi ? ", and made you a multimillionaire! 🎉" : ". Follow the steps in the box to become a multimillionaire."}`],
