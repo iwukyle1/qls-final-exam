@@ -267,6 +267,15 @@
     observeChapters();
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
+  // calculator + rounding instructions shown on every calculation question
+  function calcNote(q) {
+    const d = q.decimals;
+    const round = d === 2 ? (q.unit === "$" ? "Round to the nearest hundredth (the nearest cent)." : q.unit === "%" ? "Round to the nearest hundredth of a percent." : "Round to the nearest hundredth.")
+      : d === 0 ? (q.unit === "$" ? "Round to the nearest dollar." : "Round to the nearest whole number.") : `Round to ${d} decimal place${d === 1 ? "" : "s"}.`;
+    const within = q.tolNote ? q.tolNote : q.tol >= 1 ? `Answers within ${money(q.tol).replace(/\.00$/, "")} count as correct.`
+      : q.tol < 0.5 ? `Answers within ${q.unit === "$" ? "$0.01" : "0.01"} count as correct, so small rounding differences won't be marked wrong.` : "";
+    return `<p class="calc-note">🧮 You may use a calculator. ${round} ${within}</p>`;
+  }
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
     const lock = S.locked;
@@ -279,7 +288,7 @@
     } else {
       const pre = q.unit === "$" ? `<span class="unit">$</span>` : "";
       const post = q.unit === "%" ? `<span class="unit">%</span>` : "";
-      body = `${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
+      body = `${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
     }
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
