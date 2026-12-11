@@ -15,7 +15,7 @@ window.EXAM_CONFIG = {
   //                   right on the 2nd check = secondTryCredit × points.
   //   maxChecks: 1  → one check per question (no second try).
   //   maxChecks: 0  → no check buttons at all (a regular test).
-  maxChecks: 2,
+  maxChecks: 0,
   secondTryCredit: 0.5,
 
   showFormulaSheet: true,     // 📐 Formula sheet button
