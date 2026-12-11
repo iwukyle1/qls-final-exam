@@ -276,12 +276,49 @@
       const pts = qs.reduce((s, q) => s + q.points, 0);
       html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
-      html += qs.map(renderQ).join("");
+      html += qs.map((q) => renderQ(q) + CHOICES.filter((c) => c.after === q.id).map(choiceCard).join("")).join("");
       html += `</section>`;
     });
     $("exam").innerHTML = html;
     observeChapters();
   }
+  // ---------- life choices (choose your own adventure; never graded) ----------
+  const CHOICES = window.EXAM_CHOICES || [];
+  function lifePlan(rate) {
+    const fq = Q.find((q) => q.finale); if (!fq) return null;
+    const f = fq.finale, F = window.EXAM_FINANCE(careerOf()), R = retireAge();
+    const i = rate / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0), grow = (y) => Math.pow(1 + i, 12 * Math.max(0, y));
+    const stream = (amt, a, b) => { a = Math.max(a, 0); b = Math.min(b, R); return b > a ? amt * ann(b - a) * grow(R - b) : 0; };
+    const E = f.E != null ? f.E : f.match;
+    const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
+      raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
+    L.bal = (age) => (age > L.free ? L.M * ann(Math.min(age, R) - L.free) : 0);
+    L.base = stream(L.M, L.free, R);
+    return L;
+  }
+  function lifeResult() {
+    const L8 = lifePlan(0.08); if (!L8) return null;
+    const managed = (S.choices || {}).lc_fund === "managed";
+    const L = managed ? lifePlan(0.07) : L8;
+    L.feeCost = L.base - L8.base; // negative: what the 1% fee costs on the base plan
+    const items = CHOICES.map((c) => {
+      const key = (S.choices || {})[c.id], opt = c.options.find((o) => o.key === key);
+      return { c, opt, delta: opt ? opt.eff(L) : 0 };
+    });
+    const total = L8.base + items.reduce((t, x) => t + x.delta, 0);
+    return { L, L8, items, total };
+  }
+  function choiceCard(c) {
+    const L = lifeResult() ? lifeResult().L : null;
+    const key = (S.choices || {})[c.id], lock = S.locked;
+    const res = lifeResult(), item = res && res.items.find((x) => x.c.id === c.id);
+    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}"><strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see what it does to your net worth on Retirement Day.</p>`;
+    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>doesn't affect your score</strong>, only your Retirement Day net worth</p>
+      <h3>${c.emoji} ${esc(c.title)}</h3><p class="lc-story">${L ? c.story(L) : ""}</p>
+      <div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${lock ? " disabled" : ""}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>
+      <div id="lce-${c.id}">${effect}</div></div>`;
+  }
+  function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
   // "Show formula" button on calculation questions (the formula stays open once shown)
   const openFormulas = new Set();
@@ -412,6 +449,8 @@
     renderGradeBox(G, $("psGrade"), sub);
     if (sub) {
       const got = G.secs.filter((x) => x.got / x.pts >= 0.8);
+      const LR = lifeResult();
+      if (LR && LR.items.some((x) => x.opt)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (not graded):</strong> ${LR.items.filter((x) => x.opt).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(LR.total)).replace(/\.00$/, "")}</strong></p>`);
       $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Badges earned (${got.length} of ${G.secs.length}):</strong> ${got.length ? got.map((x) => `${x.emoji} ${esc(x.badge)}`).join(" · ") : "none yet"}</p>`);
     }
   }
@@ -496,11 +535,17 @@
   // update a question's color, Check button, and message without redrawing its inputs
   // Retirement Day summary: the student's path to net worth, and the steps that make anyone a multimillionaire
   function finaleHTML(fq) {
-    const f = fq.finale, R = retireAge(), FV = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
+    let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
+    const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
     const E = f.E != null ? f.E : f.match, Mo = f.S + E;
     const i = 0.08 / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
-    h += `<p class="finale-net">Your net worth on Retirement Day: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
+    const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt) : [];
+    if (LR && chosen.length) {
+      h += `<p>Your plan alone would give you <strong>${d0(FV)}</strong>. Then your life choices changed it:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
+      FV = Math.max(0, LR.total);
+    }
+    h += `<p class="finale-net">Your net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
     const goal = 2e6, y = f.years;
     const needS = Math.ceil((goal / ann(y) - E) / 10) * 10;
     let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
@@ -550,6 +595,11 @@
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (!S || S.locked) return;
+    if (t.type === "radio" && t.name.startsWith("lc-")) {
+      S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(3)]: t.value });
+      save(); refreshChoices();
+      return;
+    }
     if (t.type === "radio" && t.name.startsWith("q-")) {
       const id = t.name.slice(2);
       S.answers[id] = Number(t.value);
