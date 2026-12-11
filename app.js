@@ -481,22 +481,24 @@
   // Retirement Day summary: the student's path to net worth, and the steps that make anyone a multimillionaire
   function finaleHTML(fq) {
     const f = fq.finale, R = retireAge(), FV = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
+    const E = f.E != null ? f.E : f.match, Mo = f.S + E;
     const i = 0.08 / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
-    let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added ${d0(f.match)}, and you never stopped until age ${R}.</p>`;
+    let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     h += `<p class="finale-net">Your net worth on Retirement Day: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
     const goal = 2e6, y = f.years;
-    const needS = Math.ceil(goal / (1.5 * ann(y)) / 10) * 10;
-    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (1.5 * f.S * ann(a - f.free) >= goal) { ageNeed = a; break; }
-    const startNow = f.S > f.P ? 1.5 * (f.S - f.P) * ann(R - f.start) - 1.5 * (f.S - f.P) * ann(R - f.free) : 0; // investing what's left during payoff
+    const needS = Math.ceil((goal / ann(y) - E) / 10) * 10;
+    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
+    const left = Math.max(0, f.S - f.P), startNow = (left + Math.min(left, E)) * (ann(R - f.start) - ann(R - f.free));
     const steps = FV >= goal
-      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always take your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
-      : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With the 50% match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
+      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always put in enough to get your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
+      : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With your employer's match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
          ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
-         f.S > f.P ? `<strong>Start investing while you pay off your loans.</strong> The ${d0(f.S - f.P)} a month left after your loan payment, plus the match, would add about ${d0(startNow)} more by age ${R}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
-         `Keep fees low with an index fund, always take the full employer match, and never stop investing.`];
+         left > 0 ? `<strong>Start investing while you pay off your loans.</strong> The ${d0(left)} a month left after your loan payment, plus your employer's match, would add about ${d0(startNow)} more by age ${R}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
+         `<strong>Invest more every time you get a raise.</strong> This plan assumes your pay never goes up.`];
     h += `<div class="finale-steps"><p><strong>${FV >= goal ? "The steps that got you there:" : "How you could still become a multimillionaire:"}</strong></p><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
     return h;
   }
+
   function refreshFoot(id) {
     const q = Q.find((x) => x.id === id), el = $("q-" + id);
     if (!q || !el || S.locked) return;
