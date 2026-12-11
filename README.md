@@ -9,15 +9,14 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 - **7 chapters on a journey map:** 💼 First Paycheck (age 18, 12 pts) · 🏠 Plan Your Budget & Your Debt (19, 17) · 🧾 Tax Season (20, 11) · 🚗 First Car & Credit (21, 18) · 📈 Level Up With Data (24, 20) · 🌱 Start Investing (25, 17) · 🏖️ Retirement Day (67, 5).
 - **32 questions, 100 points:** 20 multiple choice (2 pts each) + 11 calculations (5 pts each) + a budget plan (5 pts), built for about 50 minutes.
 - **Budget plan with student loans (5 pts):** students give every dollar of their take-home pay a job, pay at least the 10-year loan payment, cover minimum needs (rent $1,000, food $350, transportation $250, phone $80), and save at least 10%. Points: balanced budget 2, loan payment 1, needs 1, savings 1. A live counter shows money left to assign and when they'd be debt-free. Minimums are in `EXAM_BUDGET_RULES`.
-- Correct checks trigger a cheer and a burst of money confetti. Chapters turn green on the map as they're finished.
+- Chapters turn green on the map as they're finished.
 - **Badges:** a chapter badge for 80% or better (Paycheck Pro, Budget Boss, Tax Pro, Credit Champion, Data Detective, Smart Investor, Multimillionaire).
 - **Retirement age:** students choose when they'll retire (60–71). It sets the Retirement Day chapter, their final 401k calculation, and the finale.
 - **Warren Buffett's advice** in the investing chapter (start early, low-cost S&P 500 index fund, watch fees, be patient), from his Berkshire Hathaway shareholder letters (1988, 2013, 2017). Two investing questions use his 90/10 advice and his $1 million bet against hedge funds.
-- **No student names are collected.** Answers save automatically in the browser, and students can change any answer until they submit (graded on the answer showing at submission; a wrong check still lowers that question to half credit).
+- **No student names are collected.** Answers save automatically in the browser, and students can change any answer until they submit (graded on the answer showing at submission).
 - **Retirement Day finale** after submitting: their story recap, badges, grade, and a multimillionaire calculator.
 - **Every student gets different numbers** on the calculation questions, and the multiple-choice answers are shuffled. The printout shows a *version code*.
-- **Check button** on each question: right on the 1st check = full points; right on the 2nd check = half points. Unchecked answers are graded at submission.
-- Mistake-specific hints after a wrong check (for example, "change 7.65% to 0.0765 first").
+- **No Check button** (`maxChecks: 0`): it works like a regular test, and every answer is graded when the student submits.
 - Progress bar, formula sheet, autosave, and save codes to switch devices. (No timer.)
 - **Submit & print** grades and locks the exam and opens the print window (students choose *Save as PDF*). The printout has the grade by part and every answer with ✓/✗.
 - After submitting, students see the answer key with worked solutions and a "multimillionaire plan" calculator.
@@ -30,7 +29,7 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 
 ## Teacher settings (`config.js`)
 - `examMinutes` — the "should take about __ minutes" number on the start page (there is no timer).
-- `maxChecks` — `2` (default), `1`, or `0` to turn the Check buttons off for a traditional test.
+- `maxChecks` — `0` (default, no Check buttons), or `1`/`2` to turn Check buttons back on.
 - `secondTryCredit` — credit for a correct 2nd check (default `0.5`).
 - `showKeyAfterSubmit` — show correct answers + work on screen after submitting. Set to `false` if later periods might see a classmate's screen.
 - `printKey` — also print the correct answers on the PDF (default `false`).
