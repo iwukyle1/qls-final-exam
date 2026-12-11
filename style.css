@@ -559,3 +559,22 @@ html { scroll-padding-top: 190px; }
 .custom-career #customWage { width: 120px; }
 .custom-career p { flex-basis: 100%; margin: 0; }
 .custom-career .estimate { font-size: 1rem; margin: 2px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
+
+/* budget plan */
+.career-debt { grid-column: 2; font-size: .78rem; color: #8a5a00; }
+.bud-rules { margin: 8px 0 4px; padding-left: 22px; }
+.bud-rules li { margin-bottom: 4px; }
+.bud { margin: 10px 0 0 44px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; }
+.bud-table { border-collapse: collapse; }
+.bud-table th { text-align: left; font-weight: 600; padding: 4px 12px 4px 0; white-space: nowrap; }
+.bud-table td { padding: 3px 0; }
+.bud-in { width: 120px; font: inherit; padding: 6px 8px; border: 2px solid #b8c3d6; border-radius: 7px; margin-left: 3px; }
+.bud-in:focus { outline: none; border-color: var(--brand); }
+.bud-in:disabled { color: var(--ink); background: #f7f9fc; }
+.bud-side { flex: 1 1 240px; display: grid; gap: 10px; }
+.bud-left { padding: 12px 14px; border-radius: 10px; background: #fff4d6; border: 2px solid #e0a400; font-size: 1.05rem; }
+.bud-left b { font-size: 1.4rem; display: block; }
+.bud-left.zero { background: var(--accent-soft); border-color: var(--accent); }
+.bud-left.over { background: var(--bad-soft); border-color: var(--bad); }
+.bud-payoff { padding: 10px 12px; border-radius: 10px; background: #eef4ff; border: 1px solid #c9d8f5; font-size: .92rem; }
+@media (max-width: 640px) { .bud { margin-left: 0; } }
