@@ -341,7 +341,7 @@
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
     const checkBtn = !S.locked && maxChecksOf(q) > 0 && (st === "open" || st === "retry")
       ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again (½ credit)" : "Check"}</button>` : "";
-    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${q.prompt}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
+    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${q.prompt}${q.goal ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
   }
   function feedback(q, st) {
     const c = checksOf(q);
@@ -743,7 +743,7 @@
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
     }
-    if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Check the box to show you understand the full screen and new tab rules."; return; }
+    if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 3, then check the box to show you understand and accept them."; return; }
     if (needFS()) goFS();
     S.period = $("periodIn").value;
     S.started = Date.now();
@@ -912,8 +912,7 @@
     setInterval(tick, 1000);
     document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(CFG.leavePenalty || 0)));
     document.querySelectorAll(".leaveMax").forEach((el) => (el.textContent = ptsTxt(CFG.maxLeavePenalty || 0)));
-    document.querySelectorAll(".leave-rule, .ack").forEach((el) => (el.hidden = !CFG.leavePenalty));
-    if (!CFG.leavePenalty) $("ackLeave").checked = true;
+    document.querySelectorAll(".leave-rule").forEach((el) => (el.hidden = !CFG.leavePenalty));
     { const l = S.leaves && S.leaves[S.leaves.length - 1]; if (l && !l.back) { l.back = Date.now(); save(); } }
     renderLeaveNote();
     // came back to an exam in progress (reload): ask for full screen again before continuing
