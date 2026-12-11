@@ -641,7 +641,7 @@ window.EXAM_CHOICES = [
         note: "Two incomes being invested, and $24,200 more left to grow for decades." },
     ] },
   { id: "lc_kids", after: "c7", emoji: "👶", title: "Will you have kids?", kids: true,
-    story: (L) => `Raising a child costs about <strong>$16,900 a year</strong> on average until age 18. This exam assumes most of that comes out of your needs and wants, and that each child cuts <strong>$250 a month</strong> from what you invest until the child turns 18. If no parent stays home, child care for ages 0 to 4 cuts another <strong>$500 a month</strong> for each child. Like your pay, these costs go up 3% a year.`,
+    story: (L) => `Raising a child costs about <strong>$16,900 a year</strong> on average until age 18. This exam assumes most of that comes out of your needs and wants, and that each child cuts <strong>$250 a month</strong> from what you invest until the child turns 18. If no parent stays home, child care for ages 0 to 4 cuts another <strong>$500 a month</strong> for each child. Like your pay, these costs go up 3% a year. If you have kids, you'll also decide whether to save for their college.`,
     options: [] },
   { id: "lc_car", after: "c3", emoji: "🚗", title: "Celebrate being debt-free?",
     story: (L) => `At <strong>age ${L.free}</strong> your student loans are paid off! Your old car still runs. Do you treat yourself?`,
