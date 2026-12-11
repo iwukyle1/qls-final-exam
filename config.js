@@ -22,6 +22,13 @@ window.EXAM_CONFIG = {
   showKeyAfterSubmit: true,   // after submitting, show the correct answers + work on screen
   printKey: false,            // also put the correct answers on the printout / PDF
 
+  // Staying on the exam: students must stay in full screen and may not open another
+  // tab or window. Each time they leave (new tab, new window, another app, or exiting
+  // full screen), it's recorded and points come off their score.
+  leavePenalty: 2,            // points taken off each time a student leaves the exam
+  maxLeavePenalty: 20,        // the most that can be taken off in total
+  requireFullscreen: true,    // ask for full screen (skipped on devices that can't do it)
+
   // Typed in the "Teacher reset" box at the bottom of the page to erase a
   // student's exam on that computer (for example, if they need to retake it).
   teacherPin: "3376",
