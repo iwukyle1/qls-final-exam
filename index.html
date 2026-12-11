@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header class="masthead">
@@ -42,6 +42,7 @@
       <li>It should take about <strong><span id="minutesText">50</span> minutes</strong> to complete. Watch your progress on the journey map at the top.</li>
       <li>You may use a calculator and the <strong>📐 Formula sheet</strong> button. Each calculation problem tells you what to round to (usually the nearest hundredth), and answers within 0.01 count as correct.</li>
       <li class="check-note"><strong>Check button:</strong> <span id="checkWhich"></span> Right on your first check = full points. <span id="halfNote"></span> You don't have to check — unchecked answers are graded when you submit.</li>
+      <li class="leave-rule">⚠️ <strong>Stay on this exam.</strong> The exam runs in <strong>full screen</strong>. Opening a <strong>new tab</strong> or <strong>new window</strong>, switching to another app, or leaving full screen is recorded, and <strong><span class="leavePts">2</span> points come off your score each time</strong> (up to <span class="leaveMax">20</span> points). Don't press <kbd>Esc</kbd>: it leaves full screen. Use the ✕ buttons to close pop-ups.</li>
       <li>Earn a <strong>badge</strong> for every chapter where you score 80% or better. 🏅</li>
       <li>Your answers save automatically, and you can <strong>change any answer</strong> until you submit — all answers are graded when you submit. When you reach retirement, click <strong>Submit &amp; print</strong> and save it as a PDF to turn it in.</li>
     </ul>
@@ -49,6 +50,7 @@
     <div class="name-field">
       <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
     </div>
+    <label class="ack"><input type="checkbox" id="ackLeave"> I understand: if I open a new tab or new window, switch to another app, or leave full screen, I lose <span class="leavePts">2</span> points each time.</label>
     <p id="startMsg" class="msg error" hidden></p>
     <div class="actions">
       <button id="startBtn" class="btn primary big-btn" type="button">Start my journey →</button>
@@ -61,6 +63,7 @@
     <div class="budget-row">
       <div><span class="label">Answered</span><span id="answeredCount" class="amt">0 / 35</span></div>
       <div class="bar-right">
+        <span id="leaveNote" class="leave-note" hidden></span>
         <span id="savedNote" class="saved-note" title="Your work is saved in this browser automatically.">✓ Saved</span>
         <button id="saveCodeBtn" class="btn small-btn" type="button">💾 Save code</button>
         <button id="barSubmit" class="btn primary small-btn" type="button">Submit</button>
@@ -161,8 +164,16 @@
     </details>
   </div>
 </footer>
-<script src="config.js?v=10"></script>
+  <!-- shown when a student leaves the exam (new tab, new window, other app, or full screen exit) -->
+  <div id="leaveOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle">
+      <h2 id="leaveTitle">⚠️ Stay on your exam</h2>
+      <p id="leaveText"></p>
+      <button id="leaveBack" class="btn primary big-btn" type="button">Return to full screen and keep going</button>
+    </div>
+  </div>
+<script src="config.js?v=11"></script>
 <script src="questions.js?v=17"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
