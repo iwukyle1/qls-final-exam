@@ -7,8 +7,7 @@ window.EXAM_CONFIG = {
   course: "Transitional Math QLS Final Exam · Argo Community High School",
   teacher: "Mr. Stern",
 
-  // Countdown shown at the top of the page. It only warns students;
-  // it never submits the exam for them.
+  // "It should take about __ minutes" on the start page (there is no timer).
   examMinutes: 50,
 
   // "Check" button on each question:
