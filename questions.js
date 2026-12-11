@@ -611,3 +611,60 @@ window.EXAM_SECTIONS = [
       } },
   ];
 })();
+
+/* =====================================================================
+   Life choices — choose-your-own-adventure decisions. They are NOT graded.
+   Each option changes the student's net worth on Retirement Day.
+   L (the plan) gives: S = monthly 20%, P = loan payment, E = employer match,
+   start = age training ends, free = age debt-free, R = retirement age,
+   raise = monthly raise after taxes, raiseAge, and stream(amount, fromAge, toAge)
+   = what a monthly amount from fromAge to toAge is worth at retirement.
+   ===================================================================== */
+window.EXAM_CHOICES = [
+  { id: "lc_match", after: "d2", emoji: "🤝", title: "Free money while you pay off loans?",
+    story: (L) => `Your employer matches your 401(k) from your first day of work, up to <strong>${L.m(L.E)} a month</strong>. Your 20% is going to your student loans for the next 10 years. Do you put in enough to get the full match anyway, even though it means <strong>${L.m(L.E)} less for wants</strong> each month?`,
+    options: [
+      { key: "yes", label: `Yes. Put in enough to get the full match now, and spend less on wants.`, eff: (L) => L.stream(2 * L.E, L.start, L.free),
+        note: "Smart. A match is an instant 100% return on your money, and it gets 10 extra years to grow." },
+      { key: "no", label: "No. Wait until my loans are paid off.", eff: () => 0,
+        note: "You'll still get the match later, but you'll miss 10 years of free money and growth." },
+    ] },
+  { id: "lc_car", after: "c3", emoji: "🚗", title: "Celebrate being debt-free?",
+    story: (L) => `At <strong>age ${L.free}</strong> your student loans are paid off! Your old car still runs. Do you treat yourself?`,
+    options: [
+      { key: "new", label: "Buy a brand-new $38,000 car. The payment is about $450 a month for 6 years, so I invest $450 less each month.", eff: (L) => -L.stream(450, L.free, L.free + 6),
+        note: "A new car loses value fast. Those 6 years of smaller investing cost you much more than $450 a month by retirement." },
+      { key: "used", label: "Keep driving my reliable used car and keep investing my full 20%.", eff: () => 0,
+        note: "Your plan stays on track." },
+      { key: "bus", label: "Sell the car, take the bus and bike for 6 years, and invest the $200 a month I save.", eff: (L) => L.stream(200, L.free, L.free + 6),
+        note: "Small savings invested early grow into a lot of money." },
+    ] },
+  { id: "lc_raise", after: "s7", emoji: "💼", title: "You got a raise!",
+    story: (L) => `At <strong>age ${L.raiseAge}</strong> your boss gives you a raise: <strong>${L.m(L.raise)} more a month</strong> after taxes. What do you do with it?`,
+    options: [
+      { key: "all", label: "Invest all of it in my 401(k).", eff: (L) => L.stream(L.raise, L.raiseAge, L.R),
+        note: "You never got used to spending it, and it grows for decades." },
+      { key: "half", label: "Invest half and enjoy half.", eff: (L) => L.stream(L.raise / 2, L.raiseAge, L.R),
+        note: "A balanced choice: some fun now, more money later." },
+      { key: "spend", label: "Spend it all on a nicer apartment.", eff: () => 0,
+        note: "Lifestyle creep: your spending grew, but your future didn't." },
+    ] },
+  { id: "lc_fund", after: "i6", emoji: "📊", title: "Pick your 401(k) fund",
+    story: () => `Your 401(k) offers two choices. A <strong>low-cost S&P 500 index fund</strong> charges 0.04% a year. A <strong>managed fund</strong> with a friendly advisor charges 1% a year, which lowers your growth from about 8% to about 7%.`,
+    options: [
+      { key: "index", label: "The low-cost S&P 500 index fund (Warren Buffett's advice).", eff: () => 0,
+        note: "Low fees mean more of the growth stays yours." },
+      { key: "managed", label: "The managed fund with the advisor.", eff: (L) => L.feeCost,
+        note: "A 1% fee sounds small, but it takes a share of your money every year for decades." },
+    ] },
+  { id: "lc_crash", after: "i7", emoji: "📉", title: "The market crashes",
+    story: () => `When you're <strong>45</strong>, the stock market drops <strong>30%</strong> in a few months. The news is scary, and your 401(k) balance falls. What do you do?`,
+    options: [
+      { key: "stay", label: "Keep investing every month, as planned.", eff: () => 0,
+        note: "Markets have always recovered over time, and you kept buying while prices were low." },
+      { key: "pause", label: "Stop investing for 2 years until things calm down.", eff: (L) => -L.stream(L.M, 45, 47),
+        note: "You missed buying while prices were low." },
+      { key: "sell", label: "Sell everything, and buy back in 2 years after the market recovers.", eff: (L) => -0.3 * L.bal(45) * L.grow(L.R - 45),
+        note: "Selling locked in the 30% loss, and you missed the recovery." },
+    ] },
+];
