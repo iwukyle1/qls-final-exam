@@ -149,13 +149,14 @@ window.EXAM_SECTIONS = [
       hint: "Which pay is left after taxes and other deductions come out?",
       explain: "Net pay is what's left after taxes and deductions — the money you can actually spend, save, and invest." },
 
-    { id: "b5", section: "job", type: "num", points: 5,
+    { id: "b5", section: "job", type: "num", points: 5, checks: 2,
       gen(R) {
         const h = R.int(18, 28), w = R.wage;
         const pay = h * w * 2;
         return {
           prompt: `As ${R.aJob}, you work <strong>${h} hours per week</strong> at <strong>${R.money(w)} per hour</strong>. You get paid <strong>every 2 weeks</strong>. What is your <strong>gross pay</strong> on one paycheck?`,
-          answer: pay, unit: "$", decimals: 2, tol: 0.011,
+          answer: pay, unit: "$", decimals: 2, tol: 0.011, gross: pay,
+          checkWhy: "The next question uses this answer, so check it before you move on.",
           work: [`One week: ${h} hours × ${R.money(w)} = ${R.money(h * w)}`, `Two weeks: ${R.money(h * w)} × 2 = <strong>${R.money(pay)}</strong>`],
           diag(v) {
             if (near(v, h * w)) return "That's one week of pay. You get paid every 2 weeks.";
@@ -166,15 +167,14 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "t5", section: "job", type: "num", points: 5,
+    { id: "t5", section: "job", type: "num", points: 5, checks: 2,
       gen(R) {
-        const h = R.int(30, 56), w = R.wage;
-        const gross = h * w;
+        const pq = R.prev.b5, gross = pq.gross;
         const tax = gross * 0.0765;
         return {
-          prompt: `On your next paycheck you worked <strong>${h} hours</strong> in the 2 weeks at <strong>${R.money(w)} per hour</strong>. Employees pay <strong>7.65%</strong> of their pay in payroll (FICA) taxes: 6.2% for Social Security and 1.45% for Medicare. How much is taken out of this paycheck for payroll taxes?`,
+          prompt: `Use your <strong>gross pay from question ${pq.n}</strong> (that same paycheck). Employees pay <strong>7.65%</strong> of their pay in payroll (FICA) taxes: 6.2% for Social Security and 1.45% for Medicare. How much is taken out of this paycheck for payroll taxes?`,
           answer: tax, unit: "$", decimals: 2, tol: 0.011,
-          work: [`Gross pay: ${h} × ${R.money(w)} = ${R.money(gross)}`, `Payroll tax: 7.65% = 0.0765`, `${R.money(gross)} × 0.0765 = <strong>${R.money(tax)}</strong>`],
+          work: [`Gross pay from question ${pq.n}: ${R.money(gross)}`, `Payroll tax: 7.65% = 0.0765`, `${R.money(gross)} × 0.0765 = <strong>${R.money(tax)}</strong>`],
           diag(v) {
             if (near(v, gross * 7.65, 0.5)) return "Change the percent to a decimal first: 7.65% = 0.0765.";
             if (near(v, gross * 0.765)) return "7.65% as a decimal is 0.0765 (move the decimal 2 places left).";
@@ -183,7 +183,7 @@ window.EXAM_SECTIONS = [
             if (near(v, gross * 0.153)) return "15.3% includes your employer's share. The question asks what comes out of YOUR paycheck: 7.65%.";
             if (near(v, gross - tax)) return "That's your pay after the tax. The question asks for the tax amount.";
             if (near(v, gross)) return "That's your gross pay. Now find 7.65% of it.";
-            return "Find gross pay (hours × rate), then multiply by 0.0765.";
+            return `Multiply your gross pay from question ${pq.n} by 0.0765. If question ${pq.n} isn't marked correct yet, fix it first.`;
           },
         };
       } },
