@@ -28,17 +28,17 @@
 // Federal rates for 2026-27: undergraduate 6.52%, graduate 8.07%. Standard plan = 10 years.
 // Apprenticeships are usually paid, so their debt is a small estimate for related classes and tools.
 window.EXAM_PATHS = {
-  apprentice: { label: "a paid apprenticeship plus a few community college classes", debt: 5000, rate: 6.52 },
-  somecc:     { label: "a year of community college classes", debt: 5000, rate: 6.52 },
-  cert:       { label: "a certificate program", debt: 15000, rate: 6.52 },
-  assoc:      { label: "an associate degree (2 years of community college)", debt: 15000, rate: 6.52 },
-  bach:       { label: "a bachelor's degree (community college, then a university)", debt: 29500, rate: 6.52 },
-  master:     { label: "a bachelor's degree plus a master's degree", debt: 82000, rate: 8.07 },
-  law:        { label: "a bachelor's degree plus 3 years of law school", debt: 130000, rate: 8.07 },
-  pharm:      { label: "pharmacy school", debt: 171000, rate: 8.07 },
-  vet:        { label: "a bachelor's degree plus 4 years of veterinary school", debt: 212500, rate: 8.07 },
-  med:        { label: "a bachelor's degree, 4 years of medical school, and residency", debt: 215000, rate: 8.07 },
-  dent:       { label: "a bachelor's degree plus 4 years of dental school", debt: 297800, rate: 8.07 },
+  apprentice: { label: "a paid apprenticeship plus a few community college classes", debt: 5000, rate: 6.52, startAge: 22 },
+  somecc:     { label: "a year of community college classes", debt: 5000, rate: 6.52, startAge: 19 },
+  cert:       { label: "a certificate program", debt: 15000, rate: 6.52, startAge: 20 },
+  assoc:      { label: "an associate degree (2 years of community college)", debt: 15000, rate: 6.52, startAge: 20 },
+  bach:       { label: "a bachelor's degree (community college, then a university)", debt: 29500, rate: 6.52, startAge: 22 },
+  master:     { label: "a bachelor's degree plus a master's degree", debt: 82000, rate: 8.07, startAge: 24 },
+  law:        { label: "a bachelor's degree plus 3 years of law school", debt: 130000, rate: 8.07, startAge: 25 },
+  pharm:      { label: "pharmacy school", debt: 171000, rate: 8.07, startAge: 26 },
+  vet:        { label: "a bachelor's degree plus 4 years of veterinary school", debt: 212500, rate: 8.07, startAge: 26 },
+  med:        { label: "a bachelor's degree, 4 years of medical school, and residency", debt: 215000, rate: 8.07, startAge: 29 },
+  dent:       { label: "a bachelor's degree plus 4 years of dental school", debt: 297800, rate: 8.07, startAge: 26 },
 };
 
 // Careers students choose at the start.
@@ -108,7 +108,7 @@ window.EXAM_FINANCE = function (c) {
   const payment = Math.round(((p.debt * i) / (1 - Math.pow(1 + i, -n))) * 100) / 100;
   const f = c.salary <= 60000 ? 0.78 : c.salary <= 120000 ? 0.74 : 0.68;
   const takeHome = Math.round((c.salary * f) / 12 / 10) * 10;
-  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: c.salary, takeHome };
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: c.salary, takeHome, startAge: p.startAge || 22 };
 };
 // Budget minimums for needs (Chicago area, sharing an apartment) and the savings goal.
 window.EXAM_BUDGET_RULES = { rent: 1000, food: 350, transport: 250, phone: 80, saveShare: 0.10 };
@@ -167,7 +167,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "t5", section: "job", type: "num", points: 5, checks: 2, formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: 7.65% = 0.0765)",
+    { id: "t5", section: "job", type: "num", points: 5, checks: 2, uses: "b5", formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: 7.65% = 0.0765)",
       gen(R) {
         const pq = R.prev.b5, gross = pq.gross;
         const tax = gross * 0.0765;
@@ -195,13 +195,14 @@ window.EXAM_SECTIONS = [
       hint: "Needs are things you must pay for to live and work.",
       explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
 
-    { id: "b6", section: "budget", type: "num", points: 5, formulaHelp: "50/30/20 budget: needs = 50%, wants = 30%, savings &amp; debt = 20% of take-home pay",
+    { id: "b6", section: "budget", type: "num", points: 5, checks: 2, formulaHelp: "50/30/20 budget: needs = 50%, wants = 30%, savings &amp; debt = 20% of take-home pay",
       gen(R) {
         const M = R.fin.takeHome;
         const save = M * 0.2;
         return {
           prompt: `Once you're fully trained, your <strong>take-home pay is ${R.money(M)} per month</strong>. Using a <strong>50/30/20 budget</strong>, how many dollars should go toward <strong>savings and paying off debt</strong> each month?`,
-          answer: save, unit: "$", decimals: 2, tol: 0.011,
+          answer: save, unit: "$", decimals: 2, tol: 0.011, monthly: save,
+          checkWhy: "Your retirement question at the end uses this answer, so check it before you move on.",
           work: ["50/30/20: 50% needs, 30% wants, 20% savings, investing & extra debt payments", `20% of ${R.money(M)} = 0.20 × ${R.money(M)} = <strong>${R.money(save)}</strong>`],
           diag(v) {
             if (near(v, M * 0.5)) return "That's the 50% for needs. Savings and investing is the 20%.";
@@ -535,19 +536,21 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 7 · Retirement (age the student chose) ===================== */
-    { id: "i8", section: "retire", type: "num", points: 5, big: true,
+    { id: "i8", section: "retire", type: "num", points: 5, big: true, checks: 2, uses: "b6",
       gen(R) {
-        const D = R.pick([500, 550, 600, 650, 700]);
-        const age = R.pick([20, 22, 23, 25]);
+        // builds on question b6: the student invests their 50/30/20 savings every month,
+        // starting when their training is done (the age depends on the career's path)
+        const pq = R.prev.b6, D = pq.monthly;
+        const age = R.fin.startAge;
         const retire = R.retireAge || 67;
         const years = retire - age, n = 12, r = 0.08, k = n * years, i = r / n;
         const FV = D * ((Math.pow(1 + i, k) - 1) / i);
         const put = D * 12 * years;
         return {
-          prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day?`,
+          prompt: `Here's how it all adds up. In <strong>question ${pq.n}</strong> you found how much of your take-home pay goes to <strong>savings</strong> each month in a 50/30/20 budget. You finished your training at <strong>age ${age}</strong> and started investing that amount <strong>every month</strong> in an S&P 500 index fund, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401(k) worth on retirement day? Use your answer from question ${pq.n} as the monthly deposit.`,
           answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, tolNote: "Answers within 2% count as correct.", finale: { D, age, years, put },
           formulaHelp: "Future value of a periodic deposit: FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)<br>(P = deposit each month, r = 0.08, n = 12, t = years)",
-          work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = ${R.money(D)} per month, r = 0.08, n = 12, t = ${retire} − ${age} = ${years} years, so nt = ${k}`,
+          work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = your monthly savings from question ${pq.n} = ${R.money(D)}, r = 0.08, n = 12, t = ${retire} − ${age} = ${years} years, so nt = ${k}`,
             `r/n = 0.08 ÷ 12 = 0.006667`, `FV = ${R.money(D)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667`, `FV ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
             `You only put in ${R.money(put).replace(".00", "")} of your own money — compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : (FV >= 1e6 ? "🎉 You're a millionaire — invest a little more each month, or work a few more years, to become a multimillionaire!" : "Retiring this early means fewer years of compounding. Invest more each month or work a few more years to become a multimillionaire!")}`],
           diag(v) {
