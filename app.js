@@ -49,7 +49,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, fin: window.EXAM_FINANCE(career),
+      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, fin: window.EXAM_FINANCE(career), retireAge: retireAge(),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -76,7 +76,8 @@
     }
   }
   const newSeed = () => (Math.floor(Math.random() * 2 ** 31) ^ Date.now()) >>> 0;
-  const fresh = () => ({ v: 1, seed: newSeed(), name: "", period: "", career: null, started: null, answers: {}, checks: {}, locked: false, final: null });
+  const retireAge = () => (S && S.retireAge) || 67;
+  const fresh = () => ({ v: 1, seed: newSeed(), name: "", period: "", career: null, retireAge: null, started: null, answers: {}, checks: {}, locked: false, final: null });
   const versionCode = () => S.seed.toString(36).toUpperCase().padStart(6, "0").slice(-6);
 
   // Remember every check and every submitted exam in this browser, so loading an old
@@ -101,7 +102,7 @@
   function rememberLock() {
     try {
       const all = JSON.parse(localStorage.getItem(LOCKS) || "{}");
-      all[S.seed] = { final: S.final, answers: S.answers, checks: S.checks, name: S.name, period: S.period };
+      all[S.seed] = { final: S.final, answers: S.answers, checks: S.checks, period: S.period };
       localStorage.setItem(LOCKS, JSON.stringify(all));
     } catch (e) { /* blocked */ }
   }
@@ -128,6 +129,7 @@
 
   // ---------- build this student's version of the exam ----------
   function build() {
+    const rs = SECTIONS.find((x) => x.id === "retire"); if (rs) rs.age = retireAge();
     Q = QDEFS.map((d, n) => {
       const rand = mulberry(S.seed ^ hash(d.id));
       const q = Object.assign({ n: n + 1 }, d);
@@ -207,24 +209,23 @@
   const checksOf = (q) => S.checks[q.id] || [];
   // points a question earns right now (used for the grade)
   function earned(q) {
-    const c = checksOf(q), full = q.points, half = q.points * CFG.secondTryCredit;
-    const nowRight = isRight(q, S.answers[q.id]);
-    if (q.type === "budget") {
-      if (c.length && c[0].ok) return full;
-      const parts = budParts(q, S.answers[q.id]);
-      return c.length ? parts * CFG.secondTryCredit : parts;
-    }
-    if (c.length && c[0].ok) return full;
-    if (c.length >= 2) return c[1].ok ? half : 0;
-    if (c.length === 1) return nowRight ? (CFG.maxChecks >= 2 ? half : 0) : 0;
-    return nowRight ? full : 0;
+    // Graded on the answer showing now. A wrong check before getting it right lowers the most it can earn.
+    const mult = creditMult(q);
+    if (q.type === "budget") return budParts(q, S.answers[q.id]) * mult;
+    return isRight(q, S.answers[q.id]) ? q.points * mult : 0;
   }
   // "right" = locked correct, "out" = no more tries, "retry" = wrong once, "open"
+  function creditMult(q) {
+    const c = checksOf(q), firstOk = c.findIndex((x) => x.ok);
+    const wrongBefore = firstOk < 0 ? c.length : firstOk;
+    return wrongBefore === 0 ? 1 : CFG.maxChecks >= 2 ? CFG.secondTryCredit : 0;
+  }
+  // "right" = checked correct and unchanged, "out" = no checks left, "retry" = wrong check, "open"
   function status(q) {
     const c = checksOf(q);
-    if (c.some((x) => x.ok)) return "right";
+    if (c.some((x) => x.ok) && isRight(q, S.answers[q.id])) return "right";
     if (c.length && c.length >= CFG.maxChecks) return "out";
-    if (c.length) return "retry";
+    if (c.some((x) => !x.ok)) return "retry";
     return "open";
   }
   const answered = (q) => {
@@ -258,16 +259,17 @@
       const qs = Q.filter((q) => q.section === sec.id);
       const pts = qs.reduce((s, q) => s + q.points, 0);
       html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
+      if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
       html += qs.map(renderQ).join("");
       html += `</section>`;
     });
     $("exam").innerHTML = html;
     observeChapters();
   }
-  const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
+  const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
-    const lock = S.locked || st === "right" || st === "out";
+    const lock = S.locked;
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
@@ -293,8 +295,8 @@
       if (q.type === "budget") return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
       return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
     }
-    if (st === "right") return `<span class="mark ok">✓ Correct${c.length > 1 && !c[0].ok ? ` on your 2nd try — ${half} of ${q.points} points` : ` — ${q.points} of ${q.points} points`}</span>`;
-    if (st === "out") return `<span class="mark no">✗ Not correct, and you're out of checks for this question.</span> <span class="muted small">You'll see the answer after you submit.</span>`;
+    if (st === "right") return `<span class="mark ok">✓ Correct${creditMult(q) < 1 ? ` on your 2nd try — ${half} of ${q.points} points` : ` — ${q.points} of ${q.points} points`}</span>`;
+    if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
     if (st === "retry") {
       const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
       return `<span class="mark no">✗ Not quite.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer and check again for ${half} of ${q.points} points.</span>`;
@@ -334,7 +336,7 @@
   function renderPrintSheet() {
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Name:</strong> ${esc(S.name) || "________________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>`;
+    let h = `<div class="ps-head"><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
     h += `<div class="grade-box" id="psGrade"></div>`;
     SECTIONS.forEach((sec, si) => {
@@ -404,8 +406,9 @@
     $("formulaBtn").hidden = !CFG.showFormulaSheet;
     document.querySelectorAll(".check-note").forEach((el) => (el.hidden = CFG.maxChecks === 0));
     $("halfNote").textContent = CFG.maxChecks >= 2 ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
-    $("studentLine").textContent = started ? `${S.name}${S.period ? " · Period " + S.period : ""} · ${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
+    $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
     renderCareers();
+    renderRetire();
     if (!started) return;
     renderExam();
     renderBar();
@@ -417,11 +420,22 @@
       const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : null;
       const bn = bq && bv.loan > 0 ? payoffMonths(bq.debt, bq.rate, bv.loan) : null;
       const debtLine = bn ? ` You paid off your ${money0(bq.debt)} in student loans in ${yrsMos(bn)}.` : "";
-      if (fq) $("finaleLine").innerHTML = `You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18.${debtLine} By investing ${money(fq.finale.D).replace(/\.00$/, "")} a month from age ${fq.finale.age}, you retired at 67 with about <strong>${money(Math.round(fq.answer)).replace(/\.00$/, "")}</strong>${fq.answer >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : " — a millionaire! 🎉"}`;
+      if (fq) $("finaleLine").innerHTML = `You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18.${debtLine} By investing ${money(fq.finale.D).replace(/\.00$/, "")} a month from age ${fq.finale.age}, you retired at ${retireAge()} with about <strong>${money(Math.round(fq.answer)).replace(/\.00$/, "")}</strong>${fq.answer >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : " — a millionaire! 🎉"}`;
+      $("finaleKicker").textContent = `🏖️ Age ${retireAge()} · Retirement Day`;
       $("keyNote").hidden = !CFG.showKeyAfterSubmit;
       renderFuture();
     }
     renderPrintSheet();
+  }
+  // update a question's color, Check button, and message without redrawing its inputs
+  function refreshFoot(id) {
+    const q = Q.find((x) => x.id === id), el = $("q-" + id);
+    if (!q || !el || S.locked) return;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = renderQ(q);
+    const fresh = wrap.firstChild;
+    el.className = fresh.className;
+    el.querySelector(".q-foot").replaceWith(fresh.querySelector(".q-foot"));
   }
   function refreshQ(id) {
     const q = Q.find((x) => x.id === id);
@@ -437,12 +451,13 @@
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (!S || S.locked) return;
-    if (t.classList.contains("ans")) { S.answers[t.dataset.q] = t.value; save(); renderBar(); }
+    if (t.classList.contains("ans")) { S.answers[t.dataset.q] = t.value; save(); renderBar(); refreshFoot(t.dataset.q); }
     if (t.classList.contains("bud-in")) {
       const id = t.dataset.q, q = Q.find((x) => x.id === id);
       S.answers[id] = Object.assign({}, S.answers[id] || {}, { [t.dataset.k]: t.value });
       save(); renderBar();
       const live = $("budlive-" + id); if (live && q) live.innerHTML = budgetLive(q);
+      refreshFoot(id);
     }
   });
   document.addEventListener("change", (e) => {
@@ -454,6 +469,7 @@
       save();
       t.closest(".choices").querySelectorAll(".choice").forEach((l) => l.classList.toggle("picked", l.contains(t)));
       renderBar();
+      refreshFoot(id);
     }
   });
   document.addEventListener("keydown", (e) => {
@@ -553,16 +569,26 @@
     save(); showEstimate();
   });
 
+  // retirement age picker
+  function renderRetire() {
+    const pick = S.retireAge;
+    $("retireGrid").innerHTML = Array.from({ length: 12 }, (_, k) => 60 + k).map((a) => `<button type="button" class="retire-age${pick === a ? " picked" : ""}" data-retire="${a}">${a}</button>`).join("");
+    $("retireNote").innerHTML = pick ? `You'll retire at <strong>${pick}</strong> — that's ${pick - 18} years after you graduate. ${pick < 67 ? "Retiring early is a great goal, but it means fewer years of saving and compounding." : pick > 67 ? "Working longer gives compounding more time to grow your money." : "67 is the full retirement age for Social Security."}` : "Pick an age. You can retire as early as 60 or as late as 71.";
+  }
+  $("retireGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-retire]");
+    if (!b || S.started) return;
+    S.retireAge = Number(b.dataset.retire); save(); renderRetire();
+  });
+
   // start
   $("startBtn").addEventListener("click", () => {
-    const name = $("nameIn").value.trim();
-    if (name.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type your first and last name to start."; $("nameIn").focus(); return; }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
+    if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (60–71)."; return; }
     if (S.career === "custom") {
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
     }
-    S.name = name;
     S.period = $("periodIn").value;
     S.started = Date.now();
     build();
@@ -651,29 +677,31 @@
   // ---------- multimillionaire calculator (after submitting) ----------
   function fv(P, rPct, years) { const i = rPct / 100 / 12, k = 12 * years; return i ? P * ((Math.pow(1 + i, k) - 1) / i) : P * k; }
   function renderFuture() {
-    const f = Object.assign({ monthly: 500, age: 22, rate: 8 }, S.fut || {});
+    const f = Object.assign({ monthly: 500, age: 22, rate: 8, retire: retireAge() }, S.fut || {});
     const wrap = $("futureWrap");
     if (!wrap.dataset.ready) {
       wrap.innerHTML = `<h3>🚀 Your multimillionaire plan</h3>
-        <p>Mr. Stern's goal is for you to retire a <strong>multimillionaire</strong>. Play with the numbers to see how you can get there.</p>
+        <p>Mr. Stern's goal is for you to retire a <strong>multimillionaire</strong>. Play with the numbers to see how you can get there. Remember Warren Buffett's advice: start early, keep fees low with an index fund, and be patient.</p>
         <div class="fut-inputs">
           <label>I'll invest each month ($)<input id="futMonthly" type="number" min="0" step="25"></label>
           <label>Starting at age<input id="futAge" type="number" min="16" max="66" step="1"></label>
+          <label>Retiring at age<input id="futRetire" type="number" min="50" max="75" step="1"></label>
           <label>Average yearly return (%)<input id="futRate" type="number" min="0" max="15" step="0.5"></label>
         </div>
         <div id="futOut"></div>`;
       wrap.dataset.ready = "1";
-      $("futMonthly").value = f.monthly; $("futAge").value = f.age; $("futRate").value = f.rate;
+      $("futMonthly").value = f.monthly; $("futAge").value = f.age; $("futRetire").value = f.retire; $("futRate").value = f.rate;
       wrap.addEventListener("input", () => {
-        S.fut = { monthly: Math.max(0, +$("futMonthly").value || 0), age: Math.min(66, Math.max(16, +$("futAge").value || 22)), rate: Math.max(0, Math.min(15, +$("futRate").value || 0)) };
+        const retire = Math.min(75, Math.max(50, +$("futRetire").value || retireAge()));
+        S.fut = { monthly: Math.max(0, +$("futMonthly").value || 0), age: Math.min(retire - 1, Math.max(16, +$("futAge").value || 22)), retire, rate: Math.max(0, Math.min(15, +$("futRate").value || 0)) };
         save(); drawFuture();
       });
     }
     drawFuture();
   }
   function drawFuture() {
-    const f = Object.assign({ monthly: 500, age: 22, rate: 8 }, S.fut || {});
-    const years = 67 - f.age;
+    const f = Object.assign({ monthly: 500, age: 22, rate: 8, retire: retireAge() }, S.fut || {});
+    const years = Math.max(1, f.retire - f.age);
     const total = fv(f.monthly, f.rate, years), put = f.monthly * 12 * years;
     const i = f.rate / 1200, k = 12 * years;
     const need = i ? 2e6 / ((Math.pow(1 + i, k) - 1) / i) : 2e6 / k;
@@ -687,7 +715,7 @@
     const Y = (v) => padT + (1 - v / maxV) * (H - padT - padB);
     const line = (arr) => arr.map((v, y) => `${y ? "L" : "M"}${X(y).toFixed(1)},${Y(v).toFixed(1)}`).join("");
     const ticks = [0, 1e6, 2e6, 3e6, 4e6, 5e6, 6e6, 8e6, 10e6].filter((v) => v <= maxV);
-    const ageTicks = []; for (let a = Math.ceil(f.age / 10) * 10; a <= 67; a += 10) ageTicks.push(a);
+    const ageTicks = []; for (let a = Math.ceil(f.age / 10) * 10; a <= f.retire; a += 10) ageTicks.push(a);
     const svg = `<svg class="fut-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="401k balance by age">
       ${ticks.map((v) => `<line class="grid" x1="${padL}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${padL - 8}" y="${Y(v) + 4}" text-anchor="end">${v ? "$" + v / 1e6 + "M" : "$0"}</text>`).join("")}
       <line class="goal" x1="${padL}" x2="${W - 10}" y1="${Y(2e6)}" y2="${Y(2e6)}"/><text class="goal-t" x="${W - 12}" y="${Y(2e6) - 5}" text-anchor="end">Multimillionaire: $2M</text>
@@ -695,7 +723,7 @@
       <path class="area" d="${line(pts)}L${X(years)},${Y(0)}L${X(0)},${Y(0)}Z"/>
       <path class="put" d="${line(putPts)}"/><path class="bal" d="${line(pts)}"/></svg>`;
     $("futOut").innerHTML = `<div class="fut-result">
-        <div class="tile mine"><span class="label">At age 67 you'd have</span><span class="amt">${money(Math.round(total)).replace(/\.00$/, "")}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building!"}</p></div>
+        <div class="tile mine"><span class="label">At age ${f.retire} you'd have</span><span class="amt">${money(Math.round(total)).replace(/\.00$/, "")}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building!"}</p></div>
         <div class="tile"><span class="label">Money you put in</span><span class="amt">${money(put).replace(/\.00$/, "")}</span><p>Growth from compounding: ${money(Math.round(Math.max(0, total - put))).replace(/\.00$/, "")}</p></div>
         <div class="tile"><span class="label">Each month to reach $2 million</span><span class="amt">${money(Math.ceil(need)).replace(/\.00$/, "")}</span><p>starting at age ${f.age}</p></div>
       </div>
@@ -716,7 +744,7 @@
     $("qCount").textContent = Q.length;
     renderCareers();
     $("ptsTotal").textContent = TOTAL();
-    if (S.name) $("nameIn").value = S.name;
+    if (S.period) $("periodIn").value = S.period;
     save();
     render();
     setInterval(tick, 1000);
