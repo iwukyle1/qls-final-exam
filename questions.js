@@ -134,7 +134,7 @@ window.EXAM_SECTIONS = [
       ["⏳", "Be patient", "“Our favorite holding period is forever,” Buffett wrote in 1988. Buy good investments and hold them for a long time instead of trying to time the market."],
     ] },
   { id: "retire", age: 67, emoji: "🏖️", title: "Retirement Day", short: "Retire", badge: "Multimillionaire",
-    story: "Fast-forward to your retirement party at age {retireAge}. Everyone you love is there. One question left: <strong>did you reach Mr. Stern's goal and become a multimillionaire?</strong>" },
+    story: "Fast-forward to your retirement party at age {retireAge}. Everyone you love is there. One question left: <strong>did you reach the goal Mr. Stern, your teacher, set for you and become a multimillionaire?</strong>" },
 ];
 
 (function () {
