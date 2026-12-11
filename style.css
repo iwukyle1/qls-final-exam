@@ -673,3 +673,8 @@ html { scroll-padding-top: 190px; }
 .lc-table td { padding: 5px 8px; border-bottom: 1px solid #eadfc0; vertical-align: top; }
 .lc-table td.num { white-space: nowrap; text-align: right; }
 .lc-table td.up { color: #1f7a3a; font-weight: 700; } .lc-table td.down { color: #b3261e; font-weight: 700; }
+.lc-fields { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 10px 0 4px; }
+.lc-fields label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lc-fields input, .lc-fields select { font: inherit; padding: 5px 8px; border: 2px solid #d9cff5; border-radius: 8px; background: #fff; }
+.lc-fields input { width: 4.5em; }
+.lc-q { margin: 12px 0 6px; }
