@@ -143,13 +143,13 @@ window.EXAM_SECTIONS = [
 
   window.EXAM_QUESTIONS = [
     /* ===================== Chapter 1 · Age 18 · First Paycheck ===================== */
-    { id: "b1", section: "job", type: "mc", points: 2,
+    { id: "b1", section: "job", type: "mc", points: 2, goal: "Budgeting with your take-home pay keeps you from spending money you never actually get, so there's money left to invest.",
       prompt: "Your first pay stub shows two amounts. Which one is your <strong>“take-home pay”</strong> — the one you should use to make a budget?",
       choices: ["Net pay", "Gross pay", "Your hourly wage", "Your yearly salary"],
       hint: "Which pay is left after taxes and other deductions come out?",
       explain: "Net pay is what's left after taxes and deductions — the money you can actually spend, save, and invest." },
 
-    { id: "b5", section: "job", type: "num", points: 5, checks: 2, formulaHelp: "Gross pay = hours per week × pay per hour × number of weeks",
+    { id: "b5", section: "job", type: "num", points: 5, goal: "Every dollar you will ever invest starts as a paycheck. Knowing exactly what you earn is step one.", checks: 2, formulaHelp: "Gross pay = hours per week × pay per hour × number of weeks",
       gen(R) {
         const h = R.int(18, 28), w = R.wage;
         const pay = h * w * 2;
@@ -167,7 +167,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "t5", section: "job", type: "num", points: 5, checks: 2, uses: "b5", formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: 7.65% = 0.0765)",
+    { id: "t5", section: "job", type: "num", points: 5, goal: "Payroll taxes come out before you see your pay. Planning with your real pay tells you how much you can invest.", checks: 2, uses: "b5", formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: 7.65% = 0.0765)",
       gen(R) {
         const pq = R.prev.b5, gross = pq.gross;
         const tax = gross * 0.0765;
@@ -189,13 +189,13 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 2 · Age 19 · Budget ===================== */
-    { id: "b3", section: "budget", type: "mc", points: 2,
+    { id: "b3", section: "budget", type: "mc", points: 2, goal: "Covering needs first and keeping wants in check is what frees up the 20% that can make you a multimillionaire.",
       prompt: "You decide to use a <strong>50/30/20 budget</strong>. Which of your expenses belongs in the <strong>50% (needs)</strong> category?",
       choices: ["Your share of the rent", "A streaming subscription", "Concert tickets", "New name-brand shoes"],
       hint: "Needs are things you must pay for to live and work.",
       explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
 
-    { id: "b6", section: "budget", type: "num", points: 5, checks: 2, formulaHelp: "50/30/20 budget: needs = 50%, wants = 30%, savings &amp; debt = 20% of take-home pay",
+    { id: "b6", section: "budget", type: "num", points: 5, goal: "This 20% pays off your debt and then builds your 401(k). It's the engine of your multimillionaire plan, and your retirement question uses it.", checks: 2, formulaHelp: "50/30/20 budget: needs = 50%, wants = 30%, savings &amp; debt = 20% of take-home pay",
       gen(R) {
         const M = R.fin.takeHome;
         const save = M * 0.2;
@@ -213,7 +213,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "d1", section: "budget", type: "num", points: 5, formulaHelp: "Total paid = monthly payment × number of payments (10 years = 120 payments)<br>Interest = total paid − amount borrowed",
+    { id: "d1", section: "budget", type: "num", points: 5, goal: "Every dollar of interest is a dollar you can't invest. Seeing the total interest shows why paying off debt matters.", formulaHelp: "Total paid = monthly payment × number of payments (10 years = 120 payments)<br>Interest = total paid − amount borrowed",
       gen(R) {
         const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100, interest = total - F.debt;
         return {
@@ -231,7 +231,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "d2", section: "budget", type: "budget", points: 5, big: true,
+    { id: "d2", section: "budget", type: "budget", points: 5, goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
       gen(R) {
         const F = R.fin, B = window.EXAM_BUDGET_RULES;
         const saveMin = Math.ceil(F.takeHome * B.saveShare);
@@ -250,13 +250,13 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 3 · Age 20 · Taxes ===================== */
-    { id: "t1", section: "taxes", type: "mc", points: 2,
+    { id: "t1", section: "taxes", type: "mc", points: 2, goal: "With brackets, earning more always leaves you more money to invest, so raises and better careers are always worth it.",
       prompt: "The federal income tax uses tax brackets, so people with higher incomes pay a higher percent of their income. What kind of tax is this?",
       choices: ["Progressive", "Regressive", "Proportional (flat)", "Sales tax"],
       hint: "Which kind of tax rate goes up as income goes up?",
       explain: "A progressive tax takes a larger percent from higher incomes. A regressive tax takes a larger percent from lower incomes, and a proportional tax takes the same percent from everyone." },
 
-    { id: "t2", section: "taxes", type: "mc", points: 2,
+    { id: "t2", section: "taxes", type: "mc", points: 2, goal: "Turning down a raise to “avoid a higher bracket” throws away money you could invest. A raise always means more take-home pay.",
       prompt: "Your coworker turned down a raise because it would “put him in a higher tax bracket.” Which statement about <strong>marginal tax rates</strong> is true?",
       choices: [
         "Income is split into brackets and each part is taxed at its own bracket's rate, so a raise never lowers your take-home pay",
@@ -267,7 +267,7 @@ window.EXAM_SECTIONS = [
       hint: "Think of filling up the first “bucket” at the lowest rate, then the next bucket at the next rate…",
       explain: "Only the dollars inside each bracket are taxed at that bracket's rate. Your coworker should have taken the raise!" },
 
-    { id: "t4", section: "taxes", type: "mc", points: 2,
+    { id: "t4", section: "taxes", type: "mc", points: 2, goal: "Choosing the deduction that saves you the most tax leaves more money for your future.",
       prompt: "Your itemized deductions add up to <strong>$9,800</strong>. The standard deduction for a single filer is <strong>more than $15,000</strong>. What should you do?",
       choices: [
         "Take the standard deduction, because it is larger",
@@ -278,7 +278,7 @@ window.EXAM_SECTIONS = [
       hint: "You pick ONE: the standard deduction or itemized deductions. Which lowers your taxable income more?",
       explain: "You choose the larger one. The standard deduction (over $15,000) is bigger than $9,800, so it lowers your taxable income more." },
 
-    { id: "t6", section: "taxes", type: "num", points: 5, formulaHelp: "Total cost = price × (1 + tax rate), with the tax rate as a decimal",
+    { id: "t6", section: "taxes", type: "num", points: 5, goal: "Small wants add up. Knowing the real cost with tax helps you decide if a purchase is worth more than investing that money.", formulaHelp: "Total cost = price × (1 + tax rate), with the tax rate as a decimal",
       gen(R) {
         const P = R.pick([59.99, 79.99, 89.95, 99.55, 119.99, 129.5, 149.99]);
         const rate = 10.25;
@@ -297,13 +297,13 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 4 · Age 21 · Car & Credit ===================== */
-    { id: "c1", section: "credit", type: "mc", points: 2,
+    { id: "c1", section: "credit", type: "mc", points: 2, goal: "Comparing loans by principal, rate and term keeps you from overpaying for a car, money that could be growing in your 401(k).",
       prompt: "The car loan paperwork lists three basic parts of the loan. What are they?",
       choices: ["Principal, interest rate, and term", "Principal, credit score, and cosigner", "Mortgage, auto loan, and student loan", "Down payment, fees, and taxes"],
       hint: "How much you borrow, what it costs per year, and how long you have to pay it back.",
       explain: "Principal = amount borrowed, interest rate = the cost of borrowing, term = how long you have to repay." },
 
-    { id: "c2", section: "credit", type: "mc", points: 2,
+    { id: "c2", section: "credit", type: "mc", points: 2, goal: "Missing payments on a secured loan can cost you the car and hurt your credit, which makes every future loan cost more.",
       prompt: "Your car loan is a <strong>secured loan</strong>. Why is that less risky for the lender?",
       choices: [
         "The lender can take the collateral (your car) if you don't repay",
@@ -314,7 +314,7 @@ window.EXAM_SECTIONS = [
       hint: "What is the loan “secured” by?",
       explain: "A secured loan is backed by collateral. If the borrower doesn't pay, the lender can take the collateral — for example, repossess the car." },
 
-    { id: "c3", section: "credit", type: "mc", points: 2,
+    { id: "c3", section: "credit", type: "mc", points: 2, goal: "Comparing APRs, not just interest rates, finds the cheapest loan, so less of your money goes to interest.",
       prompt: "The dealer offers a 6.9% interest rate, but the paperwork shows a 7.3% <strong>APR</strong>. Why is the APR different?",
       choices: [
         "APR includes the interest rate plus fees, so it shows the full yearly cost of borrowing",
@@ -325,7 +325,7 @@ window.EXAM_SECTIONS = [
       hint: "Think about loans that have an origination fee.",
       explain: "APR adds fees (like origination fees) to the interest rate, so it is usually a bit higher and shows the true yearly cost." },
 
-    { id: "c5", section: "credit", type: "mc", points: 2,
+    { id: "c5", section: "credit", type: "mc", points: 2, goal: "Compound interest builds wealth when you invest and drains it when you carry debt. Multimillionaires stay on the investing side.",
       prompt: "Compound interest earns “interest on interest.” When do you <strong>want</strong> compound interest?",
       choices: [
         "When you are investing — but not when you are borrowing",
@@ -336,7 +336,7 @@ window.EXAM_SECTIONS = [
       hint: "Compounding makes balances grow faster. Do you want money you OWE or money you OWN to grow faster?",
       explain: "Compounding makes balances grow faster. That's great for your investments, but it makes debts like credit cards grow faster too." },
 
-    { id: "c6", section: "credit", type: "num", points: 5, formulaHelp: "Simple interest: I = P × r × t (P = amount borrowed, r = rate as a decimal, t = years)",
+    { id: "c6", section: "credit", type: "num", points: 5, goal: "Interest is the price of borrowing. The less you pay in interest, the more you can invest.", formulaHelp: "Simple interest: I = P × r × t (P = amount borrowed, r = rate as a decimal, t = years)",
       gen(R) {
         const P = R.step(4000, 12000, 500), rate = R.step(4.5, 9.5, 0.1), t = R.int(2, 5);
         const I = P * (rate / 100) * t;
@@ -353,7 +353,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "c7", section: "credit", type: "num", points: 5, formulaHelp: "Compound interest: A = P(1 + r/n)<sup>nt</sup> (r = rate as a decimal, n = 12 for monthly, t = years)",
+    { id: "c7", section: "credit", type: "num", points: 5, goal: "Interest that piles up while you're in school means more debt later and less money to invest.", formulaHelp: "Compound interest: A = P(1 + r/n)<sup>nt</sup> (r = rate as a decimal, n = 12 for monthly, t = years)",
       gen(R) {
         const P = R.step(6000, 15000, 1000), rate = R.pick([3.6, 4.2, 4.5, 4.8, 5.4, 6]), t = R.int(3, 5);
         const A = P * Math.pow(1 + rate / 100 / 12, 12 * t);
@@ -374,13 +374,13 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 5 · Age 24 · Data ===================== */
-    { id: "s1", section: "data", type: "mc", points: 2,
-      prompt: "Your company's HR survey collects these facts about each employee. Which variable is <strong>quantitative</strong>?",
-      choices: ["Number of years worked at the company", "Employee ID number", "Department", "Favorite lunch spot"],
-      hint: "A quantitative variable is a number where it makes sense to find an average. Does an “average employee ID number” make sense?",
-      explain: "You can find the average number of years worked, so it is quantitative. An ID number is a number, but an average ID means nothing, so it's categorical." },
+    { id: "s1", section: "data", type: "mc", points: 2, goal: "Comparing jobs by the numbers helps you choose a career that can make you a multimillionaire.",
+      prompt: "You're comparing job offers in a spreadsheet to pick the one that builds wealth fastest. Which column is a <strong>quantitative</strong> variable?",
+      choices: ["Starting salary", "Office zip code", "Company name", "Job title"],
+      hint: "A quantitative variable is a number where it makes sense to find an average. Does an “average zip code” make sense?",
+      explain: "You can find the average starting salary, so it is quantitative. A zip code is written with digits, but an average zip code means nothing, so it's categorical." },
 
-    { id: "s2", section: "data", type: "mc", points: 2,
+    { id: "s2", section: "data", type: "mc", points: 2, goal: "Following “gurus” instead of evidence is how people lose money. Smart investors check whether results could just be luck.",
       prompt: "A social media “stock guru” says he can predict whether the market goes up or down each day. He was right on <strong>8 of 12 days</strong>. A simulation of someone <em>just guessing</em> gives a <strong>p-value of about 0.19</strong>. What should you conclude?",
       choices: [
         "Getting 8 or more right just by guessing is not unusual, so this is NOT convincing evidence he can predict the market",
@@ -391,13 +391,13 @@ window.EXAM_SECTIONS = [
       hint: "A p-value is only “small” (convincing) if it's less than about 0.05. Is 0.19 small?",
       explain: "A p-value of 0.19 means a guesser gets 8 or more right about 19% of the time — that happens a lot. No convincing evidence. (And remember: nobody can reliably time the market!)" },
 
-    { id: "s4", section: "data", type: "mc", points: 2,
-      prompt: "Your commute to work is approximately <strong>Normal</strong> with a mean of <strong>30 minutes</strong> and a standard deviation of <strong>5 minutes</strong>. About what percent of your commutes take between <strong>20 and 40 minutes</strong>?",
+    { id: "s4", section: "data", type: "mc", points: 2, goal: "Knowing your normal range of spending lets you budget with confidence and invest the rest.",
+      prompt: "You track your monthly grocery spending so you can budget and invest the rest. It is approximately <strong>Normal</strong> with a mean of <strong>$400</strong> and a standard deviation of <strong>$50</strong>. About what percent of months do you spend between <strong>$300 and $500</strong>?",
       choices: ["95%", "68%", "99.7%", "50%"],
-      hint: "How many standard deviations away from the mean are 20 and 40? Use the 68–95–99.7 rule.",
-      explain: "20 and 40 are each 10 minutes = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean." },
+      hint: "How many standard deviations away from the mean are $300 and $500? Use the 68–95–99.7 rule.",
+      explain: "$300 and $500 are each $100 = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean, so a $500 grocery line covers almost every month." },
 
-    { id: "s5", section: "data", type: "mc", points: 2,
+    { id: "s5", section: "data", type: "mc", points: 2, goal: "Daily spending habits and savings go together. Small choices change how much you can invest.",
       prompt: "For 20 cities, the correlation between the number of fast-food restaurants per 10,000 people and average household savings is <strong>r = −0.66</strong>. Which statement is correct?",
       choices: [
         "There is a moderate, negative, linear association, but it does not prove fast food causes lower savings",
@@ -408,7 +408,7 @@ window.EXAM_SECTIONS = [
       hint: "The sign of r gives the direction, the size gives the strength. And correlation is not causation.",
       explain: "r is negative and about 0.66 in size, so the association is moderate and negative. Correlation alone never proves that one variable causes the other." },
 
-    { id: "s6", section: "data", type: "mc", points: 2,
+    { id: "s6", section: "data", type: "mc", points: 2, goal: "Experience raises your pay, and more pay means more to invest. The slope shows what each year of experience is worth.",
       prompt: "At your company, salary is predicted from years of experience with <strong>ŷ = 38,000 + 2,150x</strong>, where x = years of experience and ŷ = predicted salary in dollars. What does the <strong>slope</strong> mean?",
       choices: [
         "For each additional year of experience, predicted salary increases by about $2,150",
@@ -419,7 +419,7 @@ window.EXAM_SECTIONS = [
       hint: "Slope = change in the response variable (y) for each 1-unit increase in the explanatory variable (x). Use the word “predicted.”",
       explain: "The slope 2,150 means the model predicts about $2,150 more salary, on average, for each additional year of experience." },
 
-    { id: "s7", section: "data", type: "num", points: 5, formulaHelp: "Residual = actual value − predicted value (ŷ)",
+    { id: "s7", section: "data", type: "num", points: 5, goal: "Earning less than the model predicts is evidence for asking for a raise, and a raise means more to invest.", formulaHelp: "Residual = actual value − predicted value (ŷ)",
       gen(R) {
         const x = R.int(2, 9);
         const pred = 38000 + 2150 * x;
@@ -439,7 +439,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "s8", section: "data", type: "num", points: 5, formulaHelp: "z-score: z = (your score − mean) ÷ standard deviation",
+    { id: "s8", section: "data", type: "num", points: 5, goal: "Scoring well above average can earn you a raise. More income means more money to invest.", formulaHelp: "z-score: z = (your score − mean) ÷ standard deviation",
       gen(R) {
         const mean = 80, sd = 8;
         let x = R.int(84, 99);
@@ -459,7 +459,7 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 6 · Age 25 · Investing ===================== */
-    { id: "i1", section: "invest", type: "mc", points: 2,
+    { id: "i1", section: "invest", type: "mc", points: 2, goal: "Saving keeps money safe; investing makes it grow. Multimillionaires invest.",
       prompt: "Your friend says, “Why invest? I just keep my money in savings.” Which statement describes <strong>investing</strong> rather than saving?",
       choices: [
         "It uses assets like stocks and bonds, goes up and down with the market, and aims for higher long-term growth",
@@ -470,30 +470,30 @@ window.EXAM_SECTIONS = [
       hint: "Saving = safe and short-term. Investing = some risk, long-term, higher average returns.",
       explain: "Investing uses stocks, bonds, and funds. Values go up and down, but over long periods investing has grown much faster than savings." },
 
-    { id: "i2", section: "invest", type: "mc", points: 2,
+    { id: "i2", section: "invest", type: "mc", points: 2, goal: "Money that grows slower than inflation loses buying power. Investing is how you beat inflation over time.",
       prompt: "Your friend's savings account earns <strong>1%</strong> a year and inflation is <strong>2%</strong> a year. In the future, your friend's money will…",
       choices: ["buy less than it does today", "buy more than it does today", "buy exactly the same amount", "double every year"],
       hint: "Are prices going up faster or slower than the account?",
       explain: "Prices rise 2% a year but the money only grows 1%, so it loses purchasing power. That's why you invest to beat inflation." },
 
-    { id: "i3", section: "invest", type: "mc", points: 2,
+    { id: "i3", section: "invest", type: "mc", points: 2, goal: "The growth factor shows how fast your money multiplies. Steady growth over many years is how hundreds become millions.",
       prompt: "Your 401k balance is $500.00, $530.00, $561.80, $595.51 in years 0, 1, 2, 3. What is the <strong>growth factor</strong>?",
       choices: ["1.06", "0.06", "6", "30"],
       hint: "The growth factor is what you MULTIPLY by each year: divide one year's balance by the year before.",
       explain: "530 ÷ 500 = 1.06, and 561.80 ÷ 530 = 1.06. The growth factor is 1.06, which means a 6% annual return." },
 
-    { id: "i4", section: "invest", type: "mc", points: 2,
-      prompt: "Which of these grows <strong>exponentially</strong>?",
+    { id: "i4", section: "invest", type: "mc", points: 2, goal: "Only exponential growth can turn monthly deposits into millions. Put your retirement money where it compounds.",
+      prompt: "You're deciding where to put money for retirement. Which choice grows <strong>exponentially</strong>?",
       choices: [
-        "$75 invested in a fund that averages 6% returns per year",
+        "$75 invested in an index fund that averages 6% returns per year",
         "$10 in a jar, adding $10 more every month",
         "$75 in a checking account with no interest",
-        "Getting paid $3,000 per day for a month",
+        "A side job that pays $3,000 per month",
       ],
       hint: "Exponential growth multiplies by the same factor each time. Linear growth adds the same amount each time.",
       explain: "Growing 6% a year means multiplying by 1.06 each year — a constant growth factor, so it's exponential. Adding $10 each month is linear." },
 
-    { id: "i5", section: "invest", type: "mc", points: 2,
+    { id: "i5", section: "invest", type: "mc", points: 2, goal: "An index fund spreads your money over hundreds of companies, so one company failing can't wipe out your retirement.",
       prompt: "Warren Buffett told the trustee of his wife's inheritance to put 90% of it in a low-cost <strong>S&P 500 index fund</strong>. Why is an S&P 500 index fund usually less risky than putting all your 401k money into one company's stock?",
       choices: [
         "It spreads your money across about 500 companies, so one company doing badly doesn't sink you (diversification)",
@@ -504,7 +504,7 @@ window.EXAM_SECTIONS = [
       hint: "Remember the jelly beans: choosing 1 bean vs. choosing 50.",
       explain: "An index fund owns many companies at once. That's diversification: losses in some companies are balanced by gains in others." },
 
-    { id: "i6", section: "invest", type: "mc", points: 2,
+    { id: "i6", section: "invest", type: "mc", points: 2, goal: "Low fees can mean hundreds of thousands of dollars more on retirement day.",
       prompt: "Warren Buffett won a $1 million bet that a low-cost S&P 500 index fund would beat a group of high-fee hedge funds over 10 years. Your 401k offers Fund A, an actively managed fund with a <strong>2% yearly fee</strong>, and Fund B, an S&P 500 index fund with a <strong>0.05% fee</strong>. Over 40 years, what does Fund A's higher fee do?",
       choices: [
         "It lowers the growth factor every single year, which can cost hundreds of thousands of dollars by retirement",
@@ -515,7 +515,7 @@ window.EXAM_SECTIONS = [
       hint: "A 7% return with a 2% fee means a growth factor of 1.05 instead of about 1.07 — every year.",
       explain: "Fees are taken every year, so they shrink the growth factor (1.07 → 1.05). Over 40 years of compounding, that becomes huge. That's exactly why Buffett's low-cost index fund beat the hedge funds." },
 
-    { id: "i7", section: "invest", type: "num", points: 5, formulaHelp: "ROI = (current value − amount paid) ÷ amount paid × 100",
+    { id: "i7", section: "invest", type: "num", points: 5, goal: "ROI tells you whether a decision is growing your wealth or losing money.", formulaHelp: "ROI = (current value − amount paid) ÷ amount paid × 100",
       gen(R) {
         const C = R.pick([1200, 1500, 1850, 2000, 2400, 2750, 3000]);
         let pct = R.step(-25, 140, 0.5); if (Math.abs(pct) < 5) pct = 18.5;
@@ -537,7 +537,7 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 7 · Retirement (age the student chose) ===================== */
-    { id: "i8", section: "retire", type: "num", points: 5, big: true, checks: 2, uses: "b6",
+    { id: "i8", section: "retire", type: "num", points: 5, goal: "This is where all of your decisions add up: paying off debt, investing every month, taking the match, and staying invested.", big: true, checks: 2, uses: "b6",
       formulaHelp: "Total money invested = amount going in each month × 12 × years<br>Growth from compounding = net worth − total money invested",
       gen(R) {
         // builds on question b6 (the 20% for savings & debt). For 10 years it pays the student loans
