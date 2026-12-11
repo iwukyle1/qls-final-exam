@@ -681,7 +681,7 @@
     const wrap = $("futureWrap");
     if (!wrap.dataset.ready) {
       wrap.innerHTML = `<h3>🚀 Your multimillionaire plan</h3>
-        <p>Mr. Stern's goal is for you to retire a <strong>multimillionaire</strong>. Play with the numbers to see how you can get there. Remember Warren Buffett's advice: start early, keep fees low with an index fund, and be patient.</p>
+        <p>Mr. Stern, your teacher, wants you to become a <strong>multimillionaire</strong> when you retire. Play with the numbers to see how you can get there. Remember Warren Buffett's advice: start early, keep fees low with an index fund, and be patient.</p>
         <div class="fut-inputs">
           <label>I'll invest each month ($)<input id="futMonthly" type="number" min="0" step="25"></label>
           <label>Starting at age<input id="futAge" type="number" min="16" max="66" step="1"></label>
