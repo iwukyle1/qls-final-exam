@@ -11,7 +11,7 @@
   function estimate(title) {
     const r = GUESS.find((g) => g.match.test(title)) || FALLBACK;
     const same = r.startAs.toLowerCase().replace(/ (apprentice|trainee)$/, "") === title.toLowerCase().replace(/ (apprentice|trainee)$/, "");
-    return { startAs: same ? undefined : r.startAs, wage: r.wage };
+    return { startAs: same ? undefined : r.startAs, wage: r.wage, path: r.path, salary: r.salary };
   }
   function careerOf() {
     if (S && S.career === "custom" && S.custom && S.custom.title) return Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title));
@@ -43,10 +43,13 @@
   // "a" or "an" (also handles acronyms like "an NBA player", "an IT tech")
   const article = (w) => { const f = (w.match(/^\S+/) || [""])[0]; return (f.length > 1 && f === f.toUpperCase() && /[A-Z]/.test(f)) ? (/^[AEFHILMNORSX]/.test(f) ? "an" : "a") : (/^[aeiou]/i.test(f) ? "an" : "a"); };
   const aJob = (c) => article(jobOf(c)) + " " + jobOf(c);
+  const titleLower = (c) => c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()));
+  const aCareer = (c) => article(c.title) + " " + titleLower(c);
+  const money0 = (x) => money(x).replace(/\.00$/, "");
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage,
+      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, fin: window.EXAM_FINANCE(career),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -153,6 +156,7 @@
   function isRight(q, a) {
     if (a == null || a === "") return false;
     if (q.type === "mc") return Number(a) === 0;
+    if (q.type === "budget") return budParts(q, a) === q.points;
     const v = parseNum(a);
     if (isNaN(v)) return false;
     return Math.abs(v - q.answer) <= q.tol + 1e-9 || Math.abs(v - roundTo(q.answer, q.decimals)) <= q.tol + 1e-9;
@@ -166,11 +170,50 @@
     if (dec >= q.decimals) return false;
     return Math.abs(Math.abs(v) - Math.abs(roundTo(q.answer, dec))) < 1e-9 && Math.sign(v || 1) === Math.sign(q.answer || 1);
   }
+  // ---------- budget plan ----------
+  const BUD = [
+    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation"], ["phone", "📱 Phone & internet"],
+    ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["fun", "🎉 Wants & fun"],
+  ];
+  const budVals = (a) => { const o = {}; BUD.forEach(([k]) => { const v = parseNum(a && a[k]); o[k] = isNaN(v) ? 0 : v; }); return o; };
+  const budTotal = (v) => Math.round(BUD.reduce((t, [k]) => t + v[k], 0) * 100) / 100;
+  function budRules(q, a) {
+    const v = budVals(a), m = q.mins;
+    return [
+      { pts: 2, ok: Math.abs(budTotal(v) - q.takeHome) < 0.01, text: `Every dollar has a job (total = ${money(q.takeHome)})`,
+        miss: () => { const left = Math.round((q.takeHome - budTotal(v)) * 100) / 100; return left > 0 ? `You still have ${money(left)} without a job. Add it to a category.` : `You budgeted ${money(-left)} more than you take home. Cut some spending.`; } },
+      { pts: 1, ok: v.loan >= q.payment - 0.005, text: `Student loan payment is at least ${money(q.payment)}`, miss: () => `Your loan payment must be at least ${money(q.payment)}.` },
+      { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.phone >= m.phone, text: "Needs meet the minimums",
+        miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["phone", "phone & internet"]].filter(([k]) => v[k] < m[k]).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
+      { pts: 1, ok: v.save >= q.saveMin - 0.005, text: `Savings & investing is at least ${money(q.saveMin)}`, miss: () => `Pay your future self: savings & investing must be at least ${money(q.saveMin)}.` },
+    ];
+  }
+  const budParts = (q, a) => budRules(q, a).reduce((t, r) => t + (r.ok ? r.pts : 0), 0);
+  // months to pay off a loan with a monthly payment (null if the payment never pays it off)
+  function payoffMonths(debt, ratePct, pay) {
+    const i = ratePct / 1200;
+    if (pay <= debt * i) return null;
+    return Math.ceil(-Math.log(1 - (debt * i) / pay) / Math.log(1 + i) - 0.05);
+  }
+  const yrsMos = (n) => { const y = Math.floor(n / 12), m = n % 12; return [y ? `${y} year${y === 1 ? "" : "s"}` : "", m ? `${m} month${m === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ") || "0 months"; };
+  function budgetLive(q) {
+    const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
+    const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
+    const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
+    return `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` +
+      (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
+  }
+
   const checksOf = (q) => S.checks[q.id] || [];
   // points a question earns right now (used for the grade)
   function earned(q) {
     const c = checksOf(q), full = q.points, half = q.points * CFG.secondTryCredit;
     const nowRight = isRight(q, S.answers[q.id]);
+    if (q.type === "budget") {
+      if (c.length && c[0].ok) return full;
+      const parts = budParts(q, S.answers[q.id]);
+      return c.length ? parts * CFG.secondTryCredit : parts;
+    }
     if (c.length && c[0].ok) return full;
     if (c.length >= 2) return c[1].ok ? half : 0;
     if (c.length === 1) return nowRight ? (CFG.maxChecks >= 2 ? half : 0) : 0;
@@ -184,15 +227,25 @@
     if (c.length) return "retry";
     return "open";
   }
-  const answered = (q) => { const a = S.answers[q.id]; return a != null && String(a).trim() !== ""; };
+  const answered = (q) => {
+    const a = S.answers[q.id];
+    if (q.type === "budget") return !!a && BUD.some(([k]) => a[k] != null && String(a[k]).trim() !== "");
+    return a != null && String(a).trim() !== "";
+  };
 
   // ---------- rendering ----------
   function shownAnswer(q, a) {
+    if (q.type === "budget") {
+      if (!answered(q)) return "<em>(blank)</em>";
+      const v = budVals(a);
+      return BUD.map(([k, n]) => `${n.replace(/^\S+ /, "")} ${money(v[k])}`).join(" · ") + ` (total ${money(budTotal(v))})`;
+    }
     if (a == null || String(a).trim() === "") return "<em>(blank)</em>";
     if (q.type === "mc") { const pos = q.order.indexOf(Number(a)); return `${LETTERS[pos]}. ${q.choices[Number(a)]}`; }
     return esc(a);
   }
   function correctShown(q) {
+    if (q.type === "budget") return "Any budget that follows all four rules (there are many right answers).";
     if (q.type === "mc") { const pos = q.order.indexOf(0); return `${LETTERS[pos]}. ${q.choices[0]}`; }
     const r = roundTo(q.answer, q.decimals);
     return q.unit === "$" ? (q.decimals ? money(r) : money(r).replace(/\.00$/, "")) : q.unit === "%" ? fmt(r, q.decimals) + "%" : fmt(r, q.decimals);
@@ -211,12 +264,15 @@
     $("exam").innerHTML = html;
     observeChapters();
   }
-  const story = (t) => t.replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf())));
+  const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
     const lock = S.locked || st === "right" || st === "out";
     let body = "";
-    if (q.type === "mc") {
+    if (q.type === "budget") {
+      const v = a || {};
+      body = `<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>`;
+    } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
       const pre = q.unit === "$" ? `<span class="unit">$</span>` : "";
@@ -234,17 +290,25 @@
     const half = ptsTxt(q.points * CFG.secondTryCredit);
     if (S.locked) {
       const e = earned(q);
+      if (q.type === "budget") return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
       return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
     }
     if (st === "right") return `<span class="mark ok">✓ Correct${c.length > 1 && !c[0].ok ? ` on your 2nd try — ${half} of ${q.points} points` : ` — ${q.points} of ${q.points} points`}</span>`;
     if (st === "out") return `<span class="mark no">✗ Not correct, and you're out of checks for this question.</span> <span class="muted small">You'll see the answer after you submit.</span>`;
     if (st === "retry") {
-      const tip = q.type === "mc" ? q.hint : (q.diag(parseNum(c[0].val)) || "");
+      const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
       return `<span class="mark no">✗ Not quite.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer and check again for ${half} of ${q.points} points.</span>`;
     }
     return "";
   }
   function keyBlock(q) {
+    if (q.type === "budget") {
+      const rules = budRules(q, S.answers[q.id]);
+      const m = q.mins, fixed = m.rent + m.food + m.transport + m.phone + q.payment + q.saveMin;
+      const fun = Math.round((q.takeHome - fixed) * 100) / 100;
+      return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
+        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, phone ${money(m.phone)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
+    }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
   }
@@ -350,7 +414,10 @@
       renderGradeBox(G, $("doneGrade"), true);
       $("badges").innerHTML = G.secs.map((s) => { const got = s.got / s.pts >= 0.8; return `<div class="badge${got ? " got" : ""}"><span class="badge-emoji">${got ? s.emoji : "🔒"}</span><b>${esc(s.badge)}</b><span>${got ? "Earned!" : `${ptsTxt(s.got)}/${s.pts} — need 80%`}</span></div>`; }).join("");
       const fq = Q.find((q) => q.finale);
-      if (fq) $("finaleLine").innerHTML = `You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. By investing ${money(fq.finale.D).replace(/\.00$/, "")} a month from age ${fq.finale.age}, you retired at 67 with about <strong>${money(Math.round(fq.answer)).replace(/\.00$/, "")}</strong>${fq.answer >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : " — a millionaire! 🎉"}`;
+      const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : null;
+      const bn = bq && bv.loan > 0 ? payoffMonths(bq.debt, bq.rate, bv.loan) : null;
+      const debtLine = bn ? ` You paid off your ${money0(bq.debt)} in student loans in ${yrsMos(bn)}.` : "";
+      if (fq) $("finaleLine").innerHTML = `You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18.${debtLine} By investing ${money(fq.finale.D).replace(/\.00$/, "")} a month from age ${fq.finale.age}, you retired at 67 with about <strong>${money(Math.round(fq.answer)).replace(/\.00$/, "")}</strong>${fq.answer >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : " — a millionaire! 🎉"}`;
       $("keyNote").hidden = !CFG.showKeyAfterSubmit;
       renderFuture();
     }
@@ -371,6 +438,12 @@
     const t = e.target;
     if (!S || S.locked) return;
     if (t.classList.contains("ans")) { S.answers[t.dataset.q] = t.value; save(); renderBar(); }
+    if (t.classList.contains("bud-in")) {
+      const id = t.dataset.q, q = Q.find((x) => x.id === id);
+      S.answers[id] = Object.assign({}, S.answers[id] || {}, { [t.dataset.k]: t.value });
+      save(); renderBar();
+      const live = $("budlive-" + id); if (live && q) live.innerHTML = budgetLive(q);
+    }
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
@@ -384,7 +457,7 @@
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target.classList && e.target.classList.contains("ans")) {
+    if (e.key === "Enter" && e.target.classList && (e.target.classList.contains("ans") || e.target.classList.contains("bud-in"))) {
       const b = document.querySelector(`[data-check="${e.target.dataset.q}"]`);
       if (b) b.click();
     }
@@ -401,6 +474,10 @@
     const raw = S.answers[id];
     const fb = $("fb-" + id);
     if (!answered(q)) { fb.innerHTML = `<span class="mark no">Answer the question first, then check.</span>`; return; }
+    if (q.type === "budget") {
+      const bad = BUD.filter(([k]) => raw[k] != null && String(raw[k]).trim() !== "" && isNaN(parseNum(raw[k])));
+      if (bad.length) { fb.innerHTML = `<span class="mark no">Type just numbers in your budget (like <code>1200</code>).</span> <span class="muted small">(This didn't use up a check.)</span>`; return; }
+    }
     if (q.type === "num") {
       if (isNaN(parseNum(raw))) { fb.innerHTML = `<span class="mark no">Type just a number, like <code>${q.unit === "$" ? "1234.56" : q.unit === "%" ? "12.34" : "-3.25"}</code>.</span> <span class="muted small">(This didn't use up a check.)</span>`; return; }
       if (!isRight(q, raw) && roundedTooMuch(q, raw)) {
@@ -409,7 +486,7 @@
       }
     }
     const ok = isRight(q, raw);
-    S.checks[id] = checksOf(q).concat([{ val: raw, ok, at: Date.now() }]);
+    S.checks[id] = checksOf(q).concat([{ val: q.type === "budget" ? Object.assign({}, raw) : raw, ok, at: Date.now() }]);
     save();
     refreshQ(id);
     if (ok) { toast(CHEERS[Math.floor(Math.random() * CHEERS.length)]); confetti($("q-" + id), 26); }
@@ -450,7 +527,7 @@
   // career picker
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">${c.startAs ? `start as ${esc(aJob(c))}: ` : "starts at "}${money(c.wage)}/hour</span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">${c.startAs ? `start as ${esc(aJob(c))}: ` : "starts at "}${money(c.wage)}/hour</span><span class="career-debt">🎓 typical student debt: ${money0(window.EXAM_FINANCE(c).debt)}</span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">type it — we'll estimate your pay</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     if (document.activeElement !== $("customTitle")) $("customTitle").value = cu.title || "";
@@ -466,7 +543,8 @@
     const t = (S.custom && S.custom.title) || "";
     if (t.length < 2) { $("customEstimate").innerHTML = "Type a career to see your estimated starting job and pay."; return; }
     const c = careerOf();
-    $("customEstimate").innerHTML = `💵 <strong>Estimated start:</strong> ${esc(aJob(c))}${esc(goalOf(c))} — <strong>${money(c.wage)}/hour</strong>`;
+    const F = window.EXAM_FINANCE(c);
+    $("customEstimate").innerHTML = `💵 <strong>Estimated start:</strong> ${esc(aJob(c))}${esc(goalOf(c))} — <strong>${money(c.wage)}/hour</strong><br>🎓 <strong>Training:</strong> ${esc(F.pathLabel)} — typical student debt about <strong>${money0(F.debt)}</strong>`;
   }
   $("customTitle").addEventListener("input", () => {
     if (S.started) return;
