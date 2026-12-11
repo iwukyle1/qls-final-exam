@@ -594,3 +594,7 @@ html { scroll-padding-top: 190px; }
 .tip-ic { font-size: 1.5rem; line-height: 1; }
 .tip-card b { color: var(--brand); }
 .tip-card p { margin: 3px 0 0; font-size: .9rem; }
+
+/* creator credit */
+.made-by { margin: 4px 0 0; font-size: .9rem; font-weight: 600; color: var(--gold); }
+@media print { .made-by { color: var(--ink); } }
