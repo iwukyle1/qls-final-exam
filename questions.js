@@ -2,8 +2,9 @@
    THE MULTIMILLIONAIRE JOURNEY — Transitional Math QLS Final Exam
    ---------------------------------------------------------------------
    7 chapters of a student's financial life, age 18 → 67.
-   25 multiple choice questions (2 points each)  = 50 points
-   10 calculation questions      (5 points each)  = 50 points
+   20 multiple choice questions (2 points each)  = 40 points
+   11 calculation questions      (5 points each)  = 55 points
+    1 budget plan with student loans             =  5 points
    Total                                          = 100 points
 
    Multiple choice: the FIRST choice listed is always the correct one.
@@ -13,69 +14,109 @@
      R.pick([..]) R.int(lo, hi) R.step(lo, hi, step) R.money(x) R.fmt(x, d)
      R.job   the career the student picked, like "electrician apprentice" (R.aJob = "an electrician apprentice")
      R.wage  that career's starting hourly pay
+     R.fin   { debt, rate, payment, salary, takeHome, pathLabel } once fully trained
    and returns { prompt, answer, unit, decimals, tol, work: [...], diag(v) }.
    In chapter stories, {job} and {aJob} are replaced by the student's starting job,
    and {goal} by ", on your way to becoming a teacher" when they start as something else.
    ===================================================================== */
 
-// Careers students choose at the start (starting pay used in the exam's math).
+// Training paths: typical student debt when you finish, and the federal loan rate.
+// Sources (Dec 2026): College Board / U.S. News (bachelor's ≈ $29,500), Minnesota OHE (associate ≈ $15,000),
+// AAMC class of 2025 (medical median $215,000), ABA/NerdWallet (law ≈ $130,000), ADEA class of 2025
+// (dental $297,800), AVMA 2025 (vet ≈ $212,500), pharmacy ≈ $171,000, master's ≈ $82,000.
+// Federal rates for 2026-27: undergraduate 6.52%, graduate 8.07%. Standard plan = 10 years.
+// Apprenticeships are usually paid, so their debt is a small estimate for related classes and tools.
+window.EXAM_PATHS = {
+  apprentice: { label: "a paid apprenticeship plus a few community college classes", debt: 5000, rate: 6.52 },
+  somecc:     { label: "a year of community college classes", debt: 5000, rate: 6.52 },
+  cert:       { label: "a certificate program", debt: 15000, rate: 6.52 },
+  assoc:      { label: "an associate degree (2 years of community college)", debt: 15000, rate: 6.52 },
+  bach:       { label: "a bachelor's degree (community college, then a university)", debt: 29500, rate: 6.52 },
+  master:     { label: "a bachelor's degree plus a master's degree", debt: 82000, rate: 8.07 },
+  law:        { label: "a bachelor's degree plus 3 years of law school", debt: 130000, rate: 8.07 },
+  pharm:      { label: "pharmacy school", debt: 171000, rate: 8.07 },
+  vet:        { label: "a bachelor's degree plus 4 years of veterinary school", debt: 212500, rate: 8.07 },
+  med:        { label: "a bachelor's degree, 4 years of medical school, and residency", debt: 215000, rate: 8.07 },
+  dent:       { label: "a bachelor's degree plus 4 years of dental school", debt: 297800, rate: 8.07 },
+};
+
+// Careers students choose at the start.
+//   wage   = starting hourly pay at 18 (used in Chapter 1)
+//   path   = training path (above), which sets the student debt
+//   salary = estimated yearly pay once fully trained (classroom estimate, used in the budget)
+//   startAs (optional) = the job they start with at 18 while working toward the career
 window.EXAM_CAREERS = [
-  // startAs (optional): the job they start with at 18 while working toward the career
-  { id: "elec", emoji: "⚡", title: "Electrician apprentice", wage: 20.0 },
-  { id: "carp", emoji: "🪚", title: "Carpenter", startAs: "carpenter apprentice", wage: 21.0 },
-  { id: "hvac", emoji: "🔧", title: "HVAC technician trainee", wage: 19.75 },
-  { id: "police", emoji: "🚓", title: "Police officer", startAs: "community service officer", wage: 19.5 },
-  { id: "teach", emoji: "🍎", title: "Teacher", startAs: "classroom aide", wage: 17.5 },
-  { id: "med", emoji: "🩺", title: "Medical assistant", wage: 18.5 },
-  { id: "it", emoji: "💻", title: "IT help desk technician", wage: 19.25 },
-  { id: "cosmo", emoji: "💇", title: "Cosmetologist", wage: 17.0 },
-  { id: "biz", emoji: "🛍️", title: "Retail assistant manager", wage: 18.0 },
+  { id: "elec", emoji: "⚡", title: "Electrician apprentice", wage: 20.0, path: "apprentice", salary: 70000 },
+  { id: "carp", emoji: "🪚", title: "Carpenter", startAs: "carpenter apprentice", wage: 21.0, path: "apprentice", salary: 65000 },
+  { id: "hvac", emoji: "🔧", title: "HVAC technician trainee", wage: 19.75, path: "cert", salary: 58000 },
+  { id: "police", emoji: "🚓", title: "Police officer", startAs: "community service officer", wage: 19.5, path: "assoc", salary: 65000 },
+  { id: "teach", emoji: "🍎", title: "Teacher", startAs: "classroom aide", wage: 17.5, path: "bach", salary: 50000 },
+  { id: "med", emoji: "🩺", title: "Medical assistant", wage: 18.5, path: "cert", salary: 42000 },
+  { id: "it", emoji: "💻", title: "IT help desk technician", wage: 19.25, path: "assoc", salary: 52000 },
+  { id: "cosmo", emoji: "💇", title: "Cosmetologist", wage: 17.0, path: "cert", salary: 38000 },
+  { id: "biz", emoji: "🛍️", title: "Retail assistant manager", wage: 18.0, path: "somecc", salary: 45000 },
 ];
-// "My own career": students type a career and the site estimates their starting job and pay
-// from the first rule whose keywords match. These are classroom estimates for an
-// 18-year-old in the Chicago area — edit them any time. (Illinois minimum wage is $15.)
+// "My own career": students type a career and the site estimates their starting job, pay,
+// training path, and salary from the first rule whose keywords match. Classroom estimates
+// for the Chicago area — edit them any time. (Illinois minimum wage is $15.)
 window.EXAM_PAY_GUESS = [
-  { match: /nurs/i, startAs: "certified nursing assistant (CNA)", wage: 18.5 },
-  { match: /doctor|physician|surgeon|pediatric|dermatolog|psychiatr|medic(al|ine)|hospital/i, startAs: "hospital patient care tech", wage: 17.5 },
-  { match: /\bdent|orthodont/i, startAs: "dental office assistant", wage: 17.5 },
-  { match: /pharm/i, startAs: "pharmacy technician", wage: 17.5 },
-  { match: /\bvet|animal|zoo/i, startAs: "veterinary assistant", wage: 16.5 },
-  { match: /physical therap|occupational therap|athletic train|personal train|kinesi/i, startAs: "physical therapy aide", wage: 16.5 },
-  { match: /fire ?fight|paramedic|\bemt\b/i, startAs: "EMT", wage: 19.0 },
-  { match: /police|sheriff|detective|law enforcement|\bcop\b|state trooper|\bfbi\b|\bcia\b/i, startAs: "community service officer", wage: 19.5 },
-  { match: /lawyer|attorney|judge|paralegal|legal/i, startAs: "law office assistant", wage: 17.0 },
-  { match: /teach|educat|professor|daycare|child ?care|preschool/i, startAs: "classroom aide", wage: 17.5 },
-  { match: /coach/i, startAs: "assistant youth coach", wage: 16.0 },
-  { match: /psycholog|therap|counsel|social work/i, startAs: "youth program aide", wage: 16.5 },
-  { match: /software|program|developer|coder|coding|computer|cyber|data|\bit\b|tech support|web/i, startAs: "IT support technician", wage: 19.0 },
-  { match: /engineer/i, startAs: "manufacturing technician", wage: 19.0 },
-  { match: /architect|draft/i, startAs: "drafting assistant", wage: 17.5 },
-  { match: /account|financ|bank|\binvest(or|ing|ment)|actuar|economi|stock/i, startAs: "bank teller", wage: 17.5 },
-  { match: /real estate|realtor|property/i, startAs: "leasing assistant", wage: 16.5 },
-  { match: /business|entrepreneur|\bceo\b|own (my|a)|manag|market/i, startAs: "retail shift lead", wage: 17.0 },
-  { match: /chef|cook|culinar|bak|restaurant|food/i, startAs: "line cook", wage: 16.5 },
-  { match: /barber|hair|stylist|nail|makeup|esthetic|cosmet|beauty/i, startAs: "salon assistant", wage: 16.0 },
-  { match: /mechanic|\bauto|diesel/i, startAs: "auto technician apprentice", wage: 18.5 },
-  { match: /weld/i, startAs: "welder apprentice", wage: 20.0 },
-  { match: /plumb|pipefit|steamfit/i, startAs: "plumber apprentice", wage: 21.0 },
-  { match: /electric|lineman|lineworker/i, startAs: "electrician apprentice", wage: 20.0 },
-  { match: /hvac|heating|refrigerat/i, startAs: "HVAC technician trainee", wage: 19.75 },
-  { match: /carpent|construct|roof|mason|brick|iron ?work|laborer|operat(ing|or) engineer|crane/i, startAs: "construction apprentice", wage: 21.0 },
-  { match: /truck|cdl|driver|delivery|uber|lyft/i, startAs: "delivery driver", wage: 18.0 },
-  { match: /pilot|flight|aviation|airline/i, startAs: "airport ramp agent", wage: 18.0 },
-  { match: /warehouse|logistic|amazon|forklift/i, startAs: "warehouse associate", wage: 18.5 },
-  { match: /athlete|nba|nfl|wnba|mlb|soccer|basketball|football|baseball|sports?\b/i, startAs: "sports facility staff member", wage: 15.5 },
-  { match: /music|singer|rapper|\bdj\b|artist|actor|actress|influencer|youtub|stream|content|photograph|video|design|tattoo|fashion|model/i, startAs: "part-time creative assistant", wage: 15.5 },
-  { match: /game|gaming|esport/i, startAs: "game store associate", wage: 15.5 },
-  { match: /retail|sales|store|cashier/i, startAs: "retail sales associate", wage: 16.0 },
+  { match: /hygien/i, startAs: "dental office assistant", wage: 17.5, path: "assoc", salary: 80000 },
+  { match: /pharm(acy)? tech/i, startAs: "pharmacy technician trainee", wage: 17.0, path: "cert", salary: 40000 },
+  { match: /nurs/i, startAs: "certified nursing assistant (CNA)", wage: 18.5, path: "assoc", salary: 75000 },
+  { match: /doctor|physician|surgeon|pediatric|dermatolog|psychiatr|medic(al|ine)|hospital/i, startAs: "hospital patient care tech", wage: 17.5, path: "med", salary: 250000 },
+  { match: /\bdent|orthodont/i, startAs: "dental office assistant", wage: 17.5, path: "dent", salary: 160000 },
+  { match: /pharm/i, startAs: "pharmacy technician", wage: 17.5, path: "pharm", salary: 120000 },
+  { match: /\bvet|animal|zoo/i, startAs: "veterinary assistant", wage: 16.5, path: "vet", salary: 110000 },
+  { match: /physical therap|occupational therap|athletic train|personal train|kinesi/i, startAs: "physical therapy aide", wage: 16.5, path: "master", salary: 75000 },
+  { match: /fire ?fight|paramedic|\bemt\b/i, startAs: "EMT", wage: 19.0, path: "assoc", salary: 65000 },
+  { match: /police|sheriff|detective|law enforcement|\bcop\b|state trooper|\bfbi\b|\bcia\b/i, startAs: "community service officer", wage: 19.5, path: "assoc", salary: 65000 },
+  { match: /lawyer|attorney|judge/i, startAs: "law office assistant", wage: 17.0, path: "law", salary: 85000 },
+  { match: /paralegal|legal/i, startAs: "law office assistant", wage: 17.0, path: "assoc", salary: 55000 },
+  { match: /teach|educat|professor|daycare|child ?care|preschool/i, startAs: "classroom aide", wage: 17.5, path: "bach", salary: 50000 },
+  { match: /coach/i, startAs: "assistant youth coach", wage: 16.0, path: "bach", salary: 48000 },
+  { match: /psycholog|therap|counsel|social work/i, startAs: "youth program aide", wage: 16.5, path: "master", salary: 55000 },
+  { match: /software|program|developer|coder|coding|computer|cyber|data|\bit\b|tech support|web/i, startAs: "IT support technician", wage: 19.0, path: "bach", salary: 80000 },
+  { match: /engineer/i, startAs: "manufacturing technician", wage: 19.0, path: "bach", salary: 75000 },
+  { match: /architect|draft/i, startAs: "drafting assistant", wage: 17.5, path: "master", salary: 65000 },
+  { match: /account|financ|bank|\binvest(or|ing|ment)|actuar|economi|stock/i, startAs: "bank teller", wage: 17.5, path: "bach", salary: 62000 },
+  { match: /real estate|realtor|property/i, startAs: "leasing assistant", wage: 16.5, path: "cert", salary: 50000 },
+  { match: /business|entrepreneur|\bceo\b|own (my|a)|manag|market/i, startAs: "retail shift lead", wage: 17.0, path: "bach", salary: 58000 },
+  { match: /chef|cook|culinar|bak|restaurant|food/i, startAs: "line cook", wage: 16.5, path: "cert", salary: 42000 },
+  { match: /barber|hair|stylist|nail|makeup|esthetic|cosmet|beauty/i, startAs: "salon assistant", wage: 16.0, path: "cert", salary: 38000 },
+  { match: /mechanic|\bauto|diesel/i, startAs: "auto technician apprentice", wage: 18.5, path: "cert", salary: 52000 },
+  { match: /weld/i, startAs: "welder apprentice", wage: 20.0, path: "apprentice", salary: 55000 },
+  { match: /plumb|pipefit|steamfit/i, startAs: "plumber apprentice", wage: 21.0, path: "apprentice", salary: 70000 },
+  { match: /electric|lineman|lineworker/i, startAs: "electrician apprentice", wage: 20.0, path: "apprentice", salary: 70000 },
+  { match: /hvac|heating|refrigerat/i, startAs: "HVAC technician trainee", wage: 19.75, path: "cert", salary: 58000 },
+  { match: /carpent|construct|roof|mason|brick|iron ?work|laborer|operat(ing|or) engineer|crane/i, startAs: "construction apprentice", wage: 21.0, path: "apprentice", salary: 65000 },
+  { match: /truck|cdl|driver|delivery|uber|lyft/i, startAs: "delivery driver", wage: 18.0, path: "cert", salary: 55000 },
+  { match: /pilot|flight|aviation|airline/i, startAs: "airport ramp agent", wage: 18.0, path: "bach", salary: 70000 },
+  { match: /warehouse|logistic|amazon|forklift/i, startAs: "warehouse associate", wage: 18.5, path: "somecc", salary: 45000 },
+  { match: /athlete|nba|nfl|wnba|mlb|soccer|basketball|football|baseball|sports?\b/i, startAs: "sports facility staff member", wage: 15.5, path: "bach", salary: 45000 },
+  { match: /music|singer|rapper|\bdj\b|artist|actor|actress|influencer|youtub|stream|content|photograph|video|design|tattoo|fashion|model/i, startAs: "part-time creative assistant", wage: 15.5, path: "assoc", salary: 42000 },
+  { match: /game|gaming|esport/i, startAs: "game store associate", wage: 15.5, path: "bach", salary: 60000 },
+  { match: /retail|sales|store|cashier/i, startAs: "retail sales associate", wage: 16.0, path: "somecc", salary: 42000 },
 ];
-window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0 };
+window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "bach", salary: 50000 };
+
+// Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
+// and estimated monthly take-home pay (after federal, Illinois, and FICA taxes — a rough estimate).
+window.EXAM_FINANCE = function (c) {
+  const p = window.EXAM_PATHS[c.path] || window.EXAM_PATHS.bach;
+  const i = p.rate / 100 / 12, n = 120;
+  const payment = Math.round(((p.debt * i) / (1 - Math.pow(1 + i, -n))) * 100) / 100;
+  const f = c.salary <= 60000 ? 0.78 : c.salary <= 120000 ? 0.74 : 0.68;
+  const takeHome = Math.round((c.salary * f) / 12 / 10) * 10;
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: c.salary, takeHome };
+};
+// Budget minimums for needs (Chicago area, sharing an apartment) and the savings goal.
+window.EXAM_BUDGET_RULES = { rent: 1000, food: 350, transport: 250, phone: 80, saveShare: 0.10 };
 
 window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
     story: "You just graduated from high school! You got hired as <strong>{aJob}</strong>{goal}, and you're taking classes at community college. Payday is here — let's see what you really take home." },
-  { id: "budget", age: 19, emoji: "🏠", title: "Build Your Budget", short: "Budget", badge: "Budget Boss",
-    story: "You moved into your first apartment with a roommate. Money is coming in, and bills are coming too. Every dollar needs a plan — and some of those dollars are going to make you rich." },
+  { id: "budget", age: 19, emoji: "🏠", title: "Plan Your Budget & Your Debt", short: "Budget", badge: "Budget Boss",
+    story: "Time to plan ahead. To become {aCareer}, you'll go through <strong>{path}</strong>. Students on that path typically finish with about <strong>{debt}</strong> in student loans. When you're fully trained, you'll earn about <strong>{salary} a year</strong> — about <strong>{takeHome} a month</strong> after taxes. Can you pay back your loans <em>and</em> stay on track to be a multimillionaire?" },
   { id: "taxes", age: 20, emoji: "🧾", title: "Tax Season", short: "Taxes", badge: "Tax Pro",
     story: "It's April and you're filing your own taxes for the first time. Knowing how taxes work means you keep more of what you earn." },
   { id: "credit", age: 21, emoji: "🚗", title: "Your First Car & Credit", short: "Credit", badge: "Credit Champion",
@@ -140,48 +181,61 @@ window.EXAM_SECTIONS = [
       } },
 
     /* ===================== Chapter 2 · Age 19 · Budget ===================== */
-    { id: "b2", section: "budget", type: "mc", points: 2,
-      prompt: "Your roommate swears by a <strong>zero-based budget</strong>. What is the main idea?",
-      choices: [
-        "Every dollar of income is given a job, so income − planned spending and saving = $0",
-        "You try to spend $0 on wants",
-        "You keep $0 in your savings account",
-        "You only use cash, never a card",
-      ],
-      hint: "The “zero” is what's left over after you plan every dollar.",
-      explain: "In a zero-based budget, every dollar is assigned to a category (bills, wants, savings, investing) until there is $0 left to assign." },
-
     { id: "b3", section: "budget", type: "mc", points: 2,
       prompt: "You decide to use a <strong>50/30/20 budget</strong>. Which of your expenses belongs in the <strong>50% (needs)</strong> category?",
       choices: ["Your share of the rent", "A streaming subscription", "Concert tickets", "New name-brand shoes"],
       hint: "Needs are things you must pay for to live and work.",
       explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
 
-    { id: "b4", section: "budget", type: "mc", points: 2,
-      prompt: "This month you planned all your bills and still have <strong>$125 left over</strong>. In a zero-based budget, what should you do with it?",
-      choices: [
-        "Give it a job — like putting it toward savings or investing",
-        "Leave it in your account without a plan",
-        "Nothing — zero-based budgets only track expenses",
-        "Spend it, so your bank account ends the month at $0",
-      ],
-      hint: "In a zero-based budget, every dollar needs a job.",
-      explain: "Every dollar gets a job. Sending extra money to savings or investing is exactly how future multimillionaires are made!" },
-
     { id: "b6", section: "budget", type: "num", points: 5,
       gen(R) {
-        const M = R.step(1500, 2800, 50);
+        const M = R.fin.takeHome;
         const save = M * 0.2;
         return {
-          prompt: `Your <strong>take-home pay is ${R.money(M)} per month</strong>. Using a <strong>50/30/20 budget</strong>, how many dollars should go toward <strong>savings and investing</strong> each month?`,
+          prompt: `Once you're fully trained, your <strong>take-home pay is ${R.money(M)} per month</strong>. Using a <strong>50/30/20 budget</strong>, how many dollars should go toward <strong>savings and paying off debt</strong> each month?`,
           answer: save, unit: "$", decimals: 2, tol: 0.011,
-          work: ["50/30/20: 50% needs, 30% wants, 20% savings & investing", `20% of ${R.money(M)} = 0.20 × ${R.money(M)} = <strong>${R.money(save)}</strong>`],
+          work: ["50/30/20: 50% needs, 30% wants, 20% savings, investing & extra debt payments", `20% of ${R.money(M)} = 0.20 × ${R.money(M)} = <strong>${R.money(save)}</strong>`],
           diag(v) {
             if (near(v, M * 0.5)) return "That's the 50% for needs. Savings and investing is the 20%.";
             if (near(v, M * 0.3)) return "That's the 30% for wants. Savings and investing is the 20%.";
             if (near(v, 20)) return "The answer should be in dollars: 20% of your take-home pay.";
             return "Multiply your take-home pay by 20% (0.20).";
           },
+        };
+      } },
+
+    { id: "d1", section: "budget", type: "num", points: 5,
+      gen(R) {
+        const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100, interest = total - F.debt;
+        return {
+          prompt: `Your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans has an interest rate of <strong>${R.fmt(F.rate, 2)}%</strong>. On the standard <strong>10-year plan</strong>, your payment is <strong>${R.money(P)} per month</strong>. If you make every payment for 10 years, how much <strong>interest</strong> will you pay in total? Round to the nearest cent. <span class="muted">(Answers within $1 count as correct.)</span>`,
+          answer: interest, unit: "$", decimals: 2, tol: 1.0,
+          work: ["10 years × 12 payments = 120 payments", `Total paid: ${R.money(P)} × 120 = ${R.money(total)}`, `Interest = total paid − amount borrowed = ${R.money(total)} − ${R.money(F.debt)} = <strong>${R.money(interest)}</strong>`,
+            "Paying extra each month pays the loan off sooner and cuts the interest."],
+          diag(v) {
+            if (near(v, total, 1)) return "That's the total you pay back. Interest is the part above what you borrowed: total paid − amount borrowed.";
+            if (near(v, P * 10 - F.debt, 1) || near(v, P * 10, 1)) return "There are 12 payments a year: 10 years = 120 payments.";
+            if (near(v, P * 120 + F.debt, 1)) return "Subtract the amount you borrowed from the total you paid.";
+            if (near(v, P * 12, 1)) return "That's one year of payments. The plan lasts 10 years.";
+            return "Find the total paid (payment × 120), then subtract the amount you borrowed.";
+          },
+        };
+      } },
+
+    { id: "d2", section: "budget", type: "budget", points: 5, big: true,
+      gen(R) {
+        const F = R.fin, B = window.EXAM_BUDGET_RULES;
+        const saveMin = Math.ceil(F.takeHome * B.saveShare);
+        return {
+          prompt: `<strong>Build your monthly budget</strong> for when you're fully trained. Your take-home pay is <strong>${R.money(F.takeHome)}</strong> a month. Give every dollar a job so your budget follows <strong>all four rules</strong>:
+            <ol class="bud-rules">
+              <li><strong>Every dollar has a job:</strong> your categories add up to exactly ${R.money(F.takeHome)} (a zero-based budget).</li>
+              <li><strong>Pay your loans:</strong> a student loan payment of at least ${R.money(F.payment)}. You can pay extra to be debt-free sooner!</li>
+              <li><strong>Cover your needs:</strong> rent &amp; utilities at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.</li>
+              <li><strong>Pay your future self:</strong> savings &amp; investing of at least ${R.money(saveMin)} (10% of take-home) — the multimillionaire habit.</li>
+            </ol>`,
+          takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
+          mins: { rent: B.rent, food: B.food, transport: B.transport, phone: B.phone },
         };
       } },
 
@@ -202,17 +256,6 @@ window.EXAM_SECTIONS = [
       ],
       hint: "Think of filling up the first “bucket” at the lowest rate, then the next bucket at the next rate…",
       explain: "Only the dollars inside each bracket are taxed at that bracket's rate. Your coworker should have taken the raise!" },
-
-    { id: "t3", section: "taxes", type: "mc", points: 2,
-      prompt: "A tax <strong>deduction</strong>…",
-      choices: [
-        "lowers the tax you owe by lowering your taxable income",
-        "raises the tax you owe by raising your taxable income",
-        "is extra money your employer adds to your paycheck",
-        "is the same thing as sales tax",
-      ],
-      hint: "Deductions are subtracted from your income before your tax is calculated.",
-      explain: "A deduction is subtracted from your income, so less income gets taxed and you owe less." },
 
     { id: "t4", section: "taxes", type: "mc", points: 2,
       prompt: "Your itemized deductions add up to <strong>$9,800</strong>. The standard deduction for a single filer is <strong>more than $15,000</strong>. What should you do?",
@@ -271,12 +314,6 @@ window.EXAM_SECTIONS = [
       ],
       hint: "Think about loans that have an origination fee.",
       explain: "APR adds fees (like origination fees) to the interest rate, so it is usually a bit higher and shows the true yearly cost." },
-
-    { id: "c4", section: "credit", type: "mc", points: 2,
-      prompt: "The <strong>higher</strong> your credit score is, the ________ the APR lenders usually offer you.",
-      choices: ["lower", "higher", "same — credit scores don't affect APR", "more random"],
-      hint: "Lenders charge less to borrowers they trust to pay them back.",
-      explain: "A higher credit score shows you are lower risk, so lenders offer you a lower APR. Paying on time can save you thousands." },
 
     { id: "c5", section: "credit", type: "mc", points: 2,
       prompt: "Compound interest earns “interest on interest.” When do you <strong>want</strong> compound interest?",
@@ -343,17 +380,6 @@ window.EXAM_SECTIONS = [
       ],
       hint: "A p-value is only “small” (convincing) if it's less than about 0.05. Is 0.19 small?",
       explain: "A p-value of 0.19 means a guesser gets 8 or more right about 19% of the time — that happens a lot. No convincing evidence. (And remember: nobody can reliably time the market!)" },
-
-    { id: "s3", section: "data", type: "mc", points: 2,
-      prompt: "Your new salary is at the <strong>75th percentile</strong> of new hires at your company. What does that mean?",
-      choices: [
-        "75% of new hires earn less than or equal to your salary",
-        "You earn 75% of the top salary",
-        "You earn $75,000",
-        "You earn 75% more than the average new hire",
-      ],
-      hint: "A percentile tells you the percent of values at or below a value.",
-      explain: "The pth percentile is the value with p% of the data at or below it. So 75% of new hires earn your salary or less." },
 
     { id: "s4", section: "data", type: "mc", points: 2,
       prompt: "Your commute to work is approximately <strong>Normal</strong> with a mean of <strong>30 minutes</strong> and a standard deviation of <strong>5 minutes</strong>. About what percent of your commutes take between <strong>20 and 40 minutes</strong>?",
