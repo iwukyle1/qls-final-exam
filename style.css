@@ -578,3 +578,19 @@ html { scroll-padding-top: 190px; }
 .bud-left.over { background: var(--bad-soft); border-color: var(--bad); }
 .bud-payoff { padding: 10px 12px; border-radius: 10px; background: #eef4ff; border: 1px solid #c9d8f5; font-size: .92rem; }
 @media (max-width: 640px) { .bud { margin-left: 0; } }
+
+/* retirement age picker */
+.retire-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; margin: 8px 0 4px; max-width: 560px; }
+.retire-age { font: inherit; font-weight: 800; font-size: 1.1rem; padding: 10px 0; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--brand); cursor: pointer; transition: transform .12s; }
+.retire-age:hover { transform: translateY(-2px); border-color: #9fb3da; }
+.retire-age.picked { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 3px rgba(31, 122, 77, .2); }
+.retire-note { margin: 6px 0 0; }
+
+/* Warren Buffett tips */
+.tips { margin: 4px 0 10px; padding: 12px 14px; border-radius: 12px; background: #f4fbf7; border: 1px solid #a8d8bd; }
+.tips-head { margin: 0 0 8px; font-weight: 800; color: var(--accent); }
+.tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.tip-card { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tip-ic { font-size: 1.5rem; line-height: 1; }
+.tip-card b { color: var(--brand); }
+.tip-card p { margin: 3px 0 0; font-size: .9rem; }
