@@ -651,3 +651,8 @@ html { scroll-padding-top: 190px; }
 .leave-box h2 { margin: 0 0 10px; color: #c0392b; }
 .leave-box p { margin: 0 0 16px; line-height: 1.5; }
 .grade-table .leave-row td { color: #c0392b; }
+
+/* why each question matters */
+.q-goal { margin: 8px 0 0; padding: 6px 10px; background: #f3f8ee; border-left: 4px solid #3a8a3a; border-radius: 6px; font-size: .9rem; color: #22422a; }
+@media print { .q-goal { display: none; } }
+.rules-box { border: 2px solid var(--gold); border-radius: 10px; padding: 6px 14px 10px; background: #fffdf6; }
