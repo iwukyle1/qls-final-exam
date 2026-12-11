@@ -149,7 +149,7 @@ window.EXAM_SECTIONS = [
       hint: "Which pay is left after taxes and other deductions come out?",
       explain: "Net pay is what's left after taxes and deductions — the money you can actually spend, save, and invest." },
 
-    { id: "b5", section: "job", type: "num", points: 5, checks: 2,
+    { id: "b5", section: "job", type: "num", points: 5, checks: 2, formulaHelp: "Gross pay = hours per week × pay per hour × number of weeks",
       gen(R) {
         const h = R.int(18, 28), w = R.wage;
         const pay = h * w * 2;
@@ -167,7 +167,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "t5", section: "job", type: "num", points: 5, checks: 2,
+    { id: "t5", section: "job", type: "num", points: 5, checks: 2, formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: 7.65% = 0.0765)",
       gen(R) {
         const pq = R.prev.b5, gross = pq.gross;
         const tax = gross * 0.0765;
@@ -195,7 +195,7 @@ window.EXAM_SECTIONS = [
       hint: "Needs are things you must pay for to live and work.",
       explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
 
-    { id: "b6", section: "budget", type: "num", points: 5,
+    { id: "b6", section: "budget", type: "num", points: 5, formulaHelp: "50/30/20 budget: needs = 50%, wants = 30%, savings &amp; debt = 20% of take-home pay",
       gen(R) {
         const M = R.fin.takeHome;
         const save = M * 0.2;
@@ -212,7 +212,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "d1", section: "budget", type: "num", points: 5,
+    { id: "d1", section: "budget", type: "num", points: 5, formulaHelp: "Total paid = monthly payment × number of payments (10 years = 120 payments)<br>Interest = total paid − amount borrowed",
       gen(R) {
         const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100, interest = total - F.debt;
         return {
@@ -276,7 +276,7 @@ window.EXAM_SECTIONS = [
       hint: "You pick ONE: the standard deduction or itemized deductions. Which lowers your taxable income more?",
       explain: "You choose the larger one. The standard deduction (over $15,000) is bigger than $9,800, so it lowers your taxable income more." },
 
-    { id: "t6", section: "taxes", type: "num", points: 5,
+    { id: "t6", section: "taxes", type: "num", points: 5, formulaHelp: "Total cost = price × (1 + tax rate), with the tax rate as a decimal",
       gen(R) {
         const P = R.pick([59.99, 79.99, 89.95, 99.55, 119.99, 129.5, 149.99]);
         const rate = 10.25;
@@ -334,7 +334,7 @@ window.EXAM_SECTIONS = [
       hint: "Compounding makes balances grow faster. Do you want money you OWE or money you OWN to grow faster?",
       explain: "Compounding makes balances grow faster. That's great for your investments, but it makes debts like credit cards grow faster too." },
 
-    { id: "c6", section: "credit", type: "num", points: 5,
+    { id: "c6", section: "credit", type: "num", points: 5, formulaHelp: "Simple interest: I = P × r × t (P = amount borrowed, r = rate as a decimal, t = years)",
       gen(R) {
         const P = R.step(4000, 12000, 500), rate = R.step(4.5, 9.5, 0.1), t = R.int(2, 5);
         const I = P * (rate / 100) * t;
@@ -351,7 +351,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "c7", section: "credit", type: "num", points: 5,
+    { id: "c7", section: "credit", type: "num", points: 5, formulaHelp: "Compound interest: A = P(1 + r/n)<sup>nt</sup> (r = rate as a decimal, n = 12 for monthly, t = years)",
       gen(R) {
         const P = R.step(6000, 15000, 1000), rate = R.pick([3.6, 4.2, 4.5, 4.8, 5.4, 6]), t = R.int(3, 5);
         const A = P * Math.pow(1 + rate / 100 / 12, 12 * t);
@@ -417,7 +417,7 @@ window.EXAM_SECTIONS = [
       hint: "Slope = change in the response variable (y) for each 1-unit increase in the explanatory variable (x). Use the word “predicted.”",
       explain: "The slope 2,150 means the model predicts about $2,150 more salary, on average, for each additional year of experience." },
 
-    { id: "s7", section: "data", type: "num", points: 5,
+    { id: "s7", section: "data", type: "num", points: 5, formulaHelp: "Residual = actual value − predicted value (ŷ)",
       gen(R) {
         const x = R.int(2, 9);
         const pred = 38000 + 2150 * x;
@@ -437,7 +437,7 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "s8", section: "data", type: "num", points: 5,
+    { id: "s8", section: "data", type: "num", points: 5, formulaHelp: "z-score: z = (your score − mean) ÷ standard deviation",
       gen(R) {
         const mean = 80, sd = 8;
         let x = R.int(84, 99);
@@ -513,7 +513,7 @@ window.EXAM_SECTIONS = [
       hint: "A 7% return with a 2% fee means a growth factor of 1.05 instead of about 1.07 — every year.",
       explain: "Fees are taken every year, so they shrink the growth factor (1.07 → 1.05). Over 40 years of compounding, that becomes huge. That's exactly why Buffett's low-cost index fund beat the hedge funds." },
 
-    { id: "i7", section: "invest", type: "num", points: 5,
+    { id: "i7", section: "invest", type: "num", points: 5, formulaHelp: "ROI = (current value − amount paid) ÷ amount paid × 100",
       gen(R) {
         const C = R.pick([1200, 1500, 1850, 2000, 2400, 2750, 3000]);
         let pct = R.step(-25, 140, 0.5); if (Math.abs(pct) < 5) pct = 18.5;
@@ -546,7 +546,7 @@ window.EXAM_SECTIONS = [
         return {
           prompt: `Looking back, you started investing <strong>${R.money(D).replace(".00", "")} every month</strong> in an S&P 500 index fund at <strong>age ${age}</strong>, and you never stopped until you retired at <strong>age ${retire}</strong>. Your investments averaged <strong>8% per year, compounded monthly</strong>. How much is your 401k worth on retirement day?`,
           answer: FV, unit: "$", decimals: 0, tol: FV * 0.02, tolNote: "Answers within 2% count as correct.", finale: { D, age, years, put },
-          formula: "FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)",
+          formulaHelp: "Future value of a periodic deposit: FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)<br>(P = deposit each month, r = 0.08, n = 12, t = years)",
           work: ["FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)", `P = ${R.money(D)} per month, r = 0.08, n = 12, t = ${retire} − ${age} = ${years} years, so nt = ${k}`,
             `r/n = 0.08 ÷ 12 = 0.006667`, `FV = ${R.money(D)} × [ (1.006667)<sup>${k}</sup> − 1 ] ÷ 0.006667`, `FV ≈ <strong>${R.money(Math.round(FV)).replace(".00", "")}</strong>`,
             `You only put in ${R.money(put).replace(".00", "")} of your own money — compounding did the rest. ${FV >= 2e6 ? "🎉 You're a multimillionaire!" : (FV >= 1e6 ? "🎉 You're a millionaire — invest a little more each month, or work a few more years, to become a multimillionaire!" : "Retiring this early means fewer years of compounding. Invest more each month or work a few more years to become a multimillionaire!")}`],
