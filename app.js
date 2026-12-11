@@ -290,8 +290,18 @@
     return `📎 <strong>Your answer to question ${p.n}:</strong> ${val ? `<span class="prev-val">${val}</span> ` : ""}<span class="prev-tag">(${tag})</span> <a href="#q-${p.id}">Go to question ${p.n}</a>`;
   }
   const prevNote = (q) => (q.uses ? `<p class="prev-ans no-print" id="prev-${q.id}">${prevNoteInner(q)}</p>` : "");
+  // a box that opens once the earlier question it builds on is settled (checked right, or out of checks)
+  function revealInner(q) {
+    const p = Q.find((x) => x.id === q.uses);
+    const open = S.locked || !p || ["right", "out"].includes(status(p));
+    return open ? q.reveal : `<p class="rd-locked">${q.revealLocked || ""}</p>`;
+  }
+  const revealBox = (q) => (q.reveal ? `<div class="rd-box" id="rev-${q.id}">${revealInner(q)}</div>` : "");
   function refreshPrev(id) {
-    Q.filter((x) => x.uses === id).forEach((x) => { const el = $("prev-" + x.id); if (el) el.innerHTML = prevNoteInner(x); });
+    Q.filter((x) => x.uses === id).forEach((x) => {
+      const el = $("prev-" + x.id); if (el) el.innerHTML = prevNoteInner(x);
+      const rv = $("rev-" + x.id); if (rv) rv.innerHTML = revealInner(x);
+    });
   }
   // calculator + rounding instructions shown on every calculation question
   function calcNote(q) {
@@ -314,7 +324,7 @@
     } else {
       const pre = q.unit === "$" ? `<span class="unit">$</span>` : "";
       const post = q.unit === "%" ? `<span class="unit">%</span>` : "";
-      body = `${prevNote(q)}${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${formulaHelp(q)}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
+      body = `${prevNote(q)}${revealBox(q)}${q.formula ? `<p class="formula-line">${q.formula}</p>` : ""}${formulaHelp(q)}${calcNote(q)}<div class="num-row"><label class="num-label" for="in-${q.id}">Your answer:</label><span class="ans-wrap">${pre}<input id="in-${q.id}" class="ans" data-q="${q.id}" type="text" inputmode="decimal" autocomplete="off" value="${esc(a == null ? "" : a)}" ${lock ? "disabled" : ""}>${post}</span></div>`;
     }
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
@@ -470,7 +480,7 @@
   // update a question's color, Check button, and message without redrawing its inputs
   // Retirement Day summary: the student's path to net worth, and the steps that make anyone a multimillionaire
   function finaleHTML(fq) {
-    const f = fq.finale, R = retireAge(), FV = fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
+    const f = fq.finale, R = retireAge(), FV = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
     const i = 0.08 / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added ${d0(f.match)}, and you never stopped until age ${R}.</p>`;
     h += `<p class="finale-net">Your net worth on Retirement Day: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
