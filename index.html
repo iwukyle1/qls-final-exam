@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <header class="masthead">
@@ -42,7 +42,7 @@
     <div class="rules-box">
     <ul class="rules">
       <li><strong>What's on it:</strong> 7 chapters, <span id="qCount">32</span> questions, <span id="ptsTotal">100</span> points. 20 multiple choice (2 points each), 11 calculations (5 points each), and a budget plan (5 points). Every question is a money decision on your journey to becoming a multimillionaire.</li>
-      <li><strong>Time:</strong> It should take about <strong><span id="minutesText">50</span> minutes</strong>. Watch your progress on the journey map at the top.</li>
+      <li><strong>Time:</strong> It should take about <strong><span id="minutesText">50</span> minutes</strong><span id="accTimeNote" hidden> (your extended time)</span>. The life choices are quick: pick an answer and move on. Watch your progress on the journey map at the top.</li>
       <li><strong>Allowed help:</strong> a calculator, the <strong>📐 Formula sheet</strong> button, and the <strong>📐 Show formula</strong> buttons. <strong>Not allowed:</strong> other people, phones, notes, or other websites. Do your own work.</li>
       <li><strong>Rounding:</strong> Each calculation tells you what to round to (usually the nearest hundredth). Answers within 0.01 count as correct, so small rounding differences won't cost you.</li>
       <li class="check-note"><strong>Check button:</strong> <span id="checkWhich"></span> Right on your first check = full points. <span id="halfNote"></span> You don't have to check — unchecked answers are graded when you submit.</li>
@@ -54,6 +54,21 @@
     </ul>
     </div>
     <label class="ack"><input type="checkbox" id="ackLeave"> I have read all of the rules above, and <strong>I understand and accept them</strong>. I know that leaving the exam (a new tab, new window, another app, or leaving full screen) costs <span class="leavePts">2</span> points each time.</label>
+    <details class="acc-panel no-print" id="accPanel">
+      <summary>♿ Accommodations (IEP / 504) — teacher only</summary>
+      <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the formula sheet. The settings below are for students with an IEP or 504 plan. Enter the teacher PIN to change them.</p>
+      <div class="acc-pin"><label>Teacher PIN <input id="accPin" type="password" inputmode="numeric" autocomplete="off"></label> <button id="accUnlock" class="btn small-btn" type="button">Unlock</button></div>
+      <fieldset id="accFields" disabled>
+        <legend class="sr-only">Accommodations</legend>
+        <label>Extended time <select id="accTime"><option value="1">None</option><option value="1.5">1.5× time</option><option value="2">2× time</option></select></label>
+        <label><input type="checkbox" id="acc_breaks"> Breaks: a ⏸ Break button pauses the exam. Leaving during a break doesn't count.</label>
+        <label><input type="checkbox" id="acc_noPenalty"> No points off for leaving the exam (for students who use other assistive apps). Every time is still recorded.</label>
+        <label><input type="checkbox" id="acc_reduced"> Fewer answer choices: multiple choice shows 3 choices instead of 4.</label>
+        <button id="accSave" class="btn primary small-btn" type="button">Save accommodations</button>
+      </fieldset>
+      <p id="accMsg" class="msg" hidden></p>
+      <p id="accSummary" class="small"></p>
+    </details>
     <h3>Step 4: Your class period</h3>
     <div class="name-field">
       <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
@@ -71,6 +86,8 @@
       <div><span class="label">Answered</span><span id="answeredCount" class="amt">0 / 35</span></div>
       <div class="bar-right">
         <span id="leaveNote" class="leave-note" hidden></span>
+        <button id="textBtn" class="btn small-btn" type="button" aria-pressed="false">A+ Bigger text</button>
+        <button id="breakBtn" class="btn small-btn" type="button" hidden>⏸ Break</button>
         <span id="savedNote" class="saved-note" title="Your work is saved in this browser automatically.">✓ Saved</span>
         <button id="saveCodeBtn" class="btn small-btn" type="button">💾 Save code</button>
         <button id="barSubmit" class="btn primary small-btn" type="button">Submit</button>
@@ -172,6 +189,13 @@
   </div>
 </footer>
   <!-- shown when a student leaves the exam (new tab, new window, other app, or full screen exit) -->
+  <div id="breakOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="breakTitle">
+      <h2 id="breakTitle">⏸ You're on a break</h2>
+      <p>Your exam is paused and your answers are saved. Leaving full screen or this tab during a break does not count against you.</p>
+      <button id="breakBack" class="btn primary" type="button">I'm back. Keep going</button>
+    </div>
+  </div>
   <div id="leaveOverlay" class="leave-overlay no-print" hidden>
     <div class="leave-box" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle">
       <h2 id="leaveTitle">⚠️ Stay on your exam</h2>
@@ -180,7 +204,7 @@
     </div>
   </div>
 <script src="config.js?v=11"></script>
-<script src="questions.js?v=22"></script>
-<script src="app.js?v=25"></script>
+<script src="questions.js?v=23"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
