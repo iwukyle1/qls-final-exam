@@ -14,7 +14,7 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 - **Every student gets different numbers** on the calculation questions, and the multiple-choice answers are shuffled. The printout shows a *version code*.
 - **Check button** on each question: right on the 1st check = full points; right on the 2nd check = half points. Unchecked answers are graded at submission.
 - Mistake-specific hints after a wrong check (for example, "change 7.65% to 0.0765 first").
-- Timer, progress bar, formula sheet, autosave, and save codes to switch devices.
+- Progress bar, formula sheet, autosave, and save codes to switch devices. (No timer.)
 - **Submit & print** grades and locks the exam and opens the print window (students choose *Save as PDF*). The printout has the grade by part and every answer with ✓/✗.
 - After submitting, students see the answer key with worked solutions and a "multimillionaire plan" calculator.
 
@@ -25,7 +25,7 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 4. In a minute or two the exam is live at `https://<your-username>.github.io/qls-final-exam/`.
 
 ## Teacher settings (`config.js`)
-- `examMinutes` — countdown length (warning only; it never auto-submits).
+- `examMinutes` — the "should take about __ minutes" number on the start page (there is no timer).
 - `maxChecks` — `2` (default), `1`, or `0` to turn the Check buttons off for a traditional test.
 - `secondTryCredit` — credit for a correct 2nd check (default `0.5`).
 - `showKeyAfterSubmit` — show correct answers + work on screen after submitting. Set to `false` if later periods might see a classmate's screen.
