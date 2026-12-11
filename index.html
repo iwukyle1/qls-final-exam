@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <header class="masthead">
@@ -30,9 +30,10 @@
     <div id="careerGrid" class="career-grid"></div>
     <div id="customCareer" class="custom-career" hidden>
       <label>My career <input id="customTitle" type="text" maxlength="40" placeholder="like Nurse, Welder, Chef…" autocomplete="off"></label>
-      <p id="customEstimate" class="estimate"></p>
+      <div id="customEstimate" class="estimate"></div>
       <p class="muted small">Your starting job and pay are estimated for an 18-year-old in the Chicago area. If your career needs more training, you start in a related job while you train.</p>
     </div>
+    <div id="careerSummary" class="estimate career-summary" hidden></div>
     <h3>Step 2: When do you want to retire?</h3>
     <div id="retireGrid" class="retire-grid" role="group" aria-label="Retirement age"></div>
     <p id="retireNote" class="muted small retire-note"></p>
@@ -180,6 +181,6 @@
   </div>
 <script src="config.js?v=11"></script>
 <script src="questions.js?v=21"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
