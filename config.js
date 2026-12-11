@@ -4,7 +4,7 @@
 window.EXAM_CONFIG = {
   title: "The Multimillionaire Journey",
   subtitle: "QLS Final Exam",
-  course: "Transitional Math QLS Final Exam · Argo Community High School",
+  course: "Transitional Math QLS Final Exam",
   teacher: "Mr. Stern",
 
   // "It should take about __ minutes" on the start page (there is no timer).
