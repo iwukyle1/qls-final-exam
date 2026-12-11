@@ -293,6 +293,21 @@
     ["tuition", "Pay for tuition and fees only (about $12,300 a year in today's prices). My kids cover housing and food with work, grants, or smaller loans.", "A middle path: your kids graduate with less debt, and you keep more for retirement."],
     ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
   ];
+  // side hustle ideas: one that fits the student's career, plus ones anyone can do (pay per hour after expenses, today's dollars)
+  const HUSTLE_KEEP = 0.75; // share kept after self-employment and income taxes
+  function hustleOpts(c) {
+    const t = `${c.title || ""} ${c.startAs || ""}`, out = [];
+    if (c.path === "apprentice" || /electric|carpent|hvac|plumb|weld|mechanic|construct|roof|mason/i.test(t)) out.push({ key: "trade", name: "Side jobs in my trade", label: "Do small side jobs in my trade on weekends", rate: 35 });
+    if (/teach|educat|aide|tutor|professor|coach/i.test(t)) out.push({ key: "tutor", name: "Tutoring", label: "Tutor students after school", rate: 28 });
+    if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) out.push({ key: "clients", name: "Private salon clients", label: "Do hair and nails for my own clients", rate: 30 });
+    if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support/i.test(t)) out.push({ key: "techfix", name: "Computer repair", label: "Fix computers and set up home Wi-Fi for neighbors", rate: 30 });
+    if (/medic|nurs|health|dental|pharm|patient|hospital|cna/i.test(t)) out.push({ key: "shifts", name: "Extra health care shifts", label: "Pick up extra shifts through a health care staffing app", rate: 25 });
+    if (/police|officer|sheriff|security|fire|emt/i.test(t)) out.push({ key: "security", name: "Private security shifts", label: "Work private security shifts at events", rate: 30 });
+    if (/retail|sales|store|business|manag|market/i.test(t)) out.push({ key: "resell", name: "Online reselling", label: "Buy and resell clothes and sneakers online", rate: 18 });
+    out.push({ key: "drive", name: "Rideshare or delivery driving", label: "Drive for Uber, Lyft, or DoorDash", rate: 15 });
+    out.push({ key: "pets", name: "Dog walking and pet sitting", label: "Walk dogs and pet-sit on apps like Rover", rate: 18 });
+    return out;
+  }
   function lifePlan(rate) {
     const fq = Q.find((q) => q.finale); if (!fq) return null;
     const f = fq.finale, F = window.EXAM_FINANCE(careerOf()), R = retireAge();
@@ -304,6 +319,10 @@
     const gsum = (fn, a, b) => { let t = 0; for (let k = Math.round(a * 12), e = Math.round(Math.min(b, R) * 12); k < e; k++) { const age = k / 12; t += fn(age) * Math.pow(1 + i, (R * 12 - k - 1)); } return t; };
     const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
       raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
+    // car cycles from the age your loans are paid off until retirement (2026 U.S. average payments, rising 3% a year)
+    const CAR = { used: { pay: 542, years: 5, cycle: 8 }, new: { pay: 765, years: 6, cycle: 10 }, lease: { pay: 617, years: 3, cycle: 3 } };
+    const carPay = (k, age) => { const c = CAR[k], y = (age - f.free) % c.cycle; return y < c.years ? c.pay * up(age, 18) : 0; };
+    L.carCost = (k) => gsum((age) => carPay(k, age) - carPay("used", age), f.free, R);
     L.gstream = (amt, a, b, ref) => gsum((age) => amt * up(age, ref == null ? L.start : ref), Math.max(a, 0), b);
     L.flat = stream(L.M, L.free, R);
     L.base = L.gstream(L.M, L.free, R);
@@ -335,6 +354,12 @@
     L.fam.college = kids ? ch.college : null;
     L.fam.pmt529 = (b) => (cost18(b) ? cost18(b) / ann(18) : 0);
     L.fam.college$ = kids && col ? -kAges.reduce((t, b) => t + stream(L.fam.pmt529(b), b, b + 18), 0) : 0;
+    // side hustle: invested after taxes from the age you're fully trained, for the years the student picks
+    const hOpt = hustleOpts(careerOf()).find((o) => o.key === ch.hustle);
+    const hHrs = [5, 10, 15, 20].includes(Number(ch.hustleHrs)) ? Number(ch.hustleHrs) : 10;
+    const hYrs = clampAge(ch.hustleYrs, 1, Math.max(1, R - L.start), 5);
+    const hMo = hOpt ? hOpt.rate * hHrs * 52 / 12 * HUSTLE_KEEP : 0;
+    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: hOpt ? L.gstream(hMo, L.start, L.start + hYrs, 18) : 0 };
     return L;
   }
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
@@ -346,6 +371,12 @@
     L.feeCost = L.base - L8.base; // negative: what the 1% fee costs on the base plan
     const order = (id) => Q.findIndex((q) => q.id === id);
     const items = CHOICES.slice().sort((x, y) => order(x.after) - order(y.after)).map((c) => {
+      if (c.hustle) {
+        if (!ch.hustle) return { c, opt: null, delta: 0 };
+        const H = L.hustle;
+        if (!H.opt) return { c, opt: { key: "none", label: "No side hustle", note: "That's fine: your main job and your 20% can still get you there. A side hustle is a way to get there faster." }, delta: 0 };
+        return { c, opt: { key: H.opt.key, label: `${H.opt.name}, ${H.hrs} hours a week for ${H.yrs} ${H.yrs === 1 ? "year" : "years"}`, note: `You invest about ${L.m(H.monthly)} a month after taxes from age ${L.start} to ${L.start + H.yrs}, and it keeps growing until you retire.` }, delta: H.delta };
+      }
       if (c.kids) {
         if (ch.kids == null) return { c, opt: null, delta: 0 };
         const F = L.fam, sp = { work: "my spouse keeps working", k5: "my spouse stays home until our youngest starts kindergarten", home: "my spouse stays home for good" };
@@ -367,9 +398,13 @@
     const res = lifeResult(), L = res ? res.L : null;
     const ch = S.choices || {}, key = ch[c.id], lock = S.locked, dis = lock ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
+    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : c.hustle ? "Pick an option" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
     let body = "";
-    if (c.kids) {
+    if (c.hustle && L) {
+      const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
+      body = `<div class="lc-options"><label class="lc-opt${hk === "none" ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="none"${hk === "none" ? " checked" : ""}${dis}> <span>No side hustle. I'll focus on my main job.</span></label>${opts.map((o) => `<label class="lc-opt${hk === o.key ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="${o.key}"${hk === o.key ? " checked" : ""}${dis}> <span>${esc(o.label)} <span class="muted">(about ${money0(o.rate)} an hour)</span></span></label>`).join("")}</div>`;
+      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - L.start)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus 25% for taxes = about <strong>${L.m(H.monthly)} a month</strong> to invest.</p>`;
+    } else if (c.kids) {
       const n = ch.kids == null ? "" : String(ch.kids), F = L ? L.fam : null;
       body = `<div class="lc-fields"><label>How many kids? <select data-lc="kids"${dis}><option value=""${n === "" ? " selected" : ""}>Choose…</option>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}"${n === String(k) ? " selected" : ""}>${k}</option>`).join("")}</select></label>`;
       if (F && F.kids) body += F.kAges.map((a, k) => `<label>Your age when child ${k + 1} is born <input type="number" min="16" max="50" step="1" data-lc="kidAge" data-k="${k}" value="${a}"${dis}></label>`).join("");
@@ -385,7 +420,7 @@
         body += `<div class="lc-options">${COLLEGE_OPTS.map(([k, t]) => `<label class="lc-opt${cl === k ? " picked" : ""}"><input type="radio" name="lcs-college" value="${k}"${cl === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
         body += it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see what it does to your net worth on Retirement Day.</p>`;
       }
-    } else {
+    } else if (!c.hustle) {
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
     }
