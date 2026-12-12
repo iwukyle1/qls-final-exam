@@ -504,7 +504,11 @@
   const CARPAY = { new: (DATA.cars && DATA.cars.newPay) || 765, used: (DATA.cars && DATA.cars.usedPay) || 542, lease: (DATA.cars && DATA.cars.leasePay) || 617 };
   const cityData = (name) => (DATA.homes && DATA.homes.cities && DATA.homes.cities[name]) || {};
   const monthName = (s) => { const m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+m[2] - 1]} ${m[1]}` : s || ""; };
-  const KID_COST = 250 * K; // per child, per month, cut from investing (today's dollars)
+  // raising a child: about $303,418 over 18 years, about $16,900 a year (LendingTree, 2026), including child care. Child care
+  // is counted on its own below (ages 0–4, only when no parent stays home), so the rest is spread over 18 years:
+  // $16,900 − 5 years of child care ÷ 18 ≈ $13,240 a year. Adjusted for the city's prices; it all comes out of investing.
+  const KID_COST = (16900 - 13184 * 5 / 18) / 12 * K; // per child, per month (today's dollars, national)
+  const kidCost = () => KID_COST * ((cityOf().goods || 100) / 100);
   // child care for ages 0–4: the 2025 national average ($13,184 a year, Child Care Aware), adjusted for the city's prices
   const careCost = () => ((window.EXAM_RETIRE || {}).care || 13184) / 12 * ((cityOf().goods || 100) / 100) * K;
   // a stable number 0–1 for this student (from their ID), for chance events like divorce
@@ -675,19 +679,20 @@
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv * (wed ? 1 : 0.5); // saving up for the wedding (split with your partner), or paying off the wedding loan
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
-        let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += careCost();
+        let cost = kidCost(); if (k < 5 && !(married && spouseHome(age))) cost += careCost();
         inv -= cost * up(age, 18); // the cost of living goes up 3% a year
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
       if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
-      return Math.max(0, inv) * (wed ? 0.5 : 1); // married: your half of the household
+      // kids can cost more than you invest: then the extra comes out of your savings (a negative month)
+      return (useKids && kAges.length ? inv : Math.max(0, inv)) * (wed ? 0.5 : 1); // married: your half of the household
     };
     const household = (useMarry, useKids) => gsum(hInt(useMarry, useKids), Math.min(L.start, mAge), R);
     const hM = household(true, false), hK = household(true, true);
     // your spouse's half: their half of everything the two of you invest after the wedding (they bring debts, not savings)
     const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
-    L.careMo = careCost();
+    L.careMo = careCost(); L.kidMo = kidCost();
     // divorce: about 4 in 10 marriages; this student's luck decides. It happens about 12 years after the wedding.
     { const RT = window.EXAM_RETIRE || {}; L.divAge = Math.min(R - 2, mAge + (RT.divorceAfter || 12));
       L.divorced = married && L.divAge > mAge && luck("divorce") < (RT.divorceOdds || 0.4);
