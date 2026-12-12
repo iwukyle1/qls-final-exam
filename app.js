@@ -73,6 +73,14 @@
   // teachers earn what the local public school district's contract pays a first-year teacher
   const isTeacher = (c) => c.id === "teach" || (c.id === "custom" && /\bteacher\b/i.test(c.title || "") && !/assistant|aide|substitute|preschool|professor/i.test(c.title || ""));
   const teachStart = (C) => (window.EXAM_TEACHER_START || {})[C.name];
+  const isPolice = (c) => c.id === "police" || (c.id === "custom" && /police|sheriff|trooper|detective|law enforcement/i.test(c.title || ""));
+  const isPublic = (c) => isTeacher(c) || isPolice(c) || (c.id === "custom" && /fire ?fight|firefighter|paramedic|public school|city worker|mail carrier|postal/i.test(c.title || ""));
+  const stateCode = (C) => ((C && C.name) || "").split(", ").pop();
+  // a union contract sets raises for public school teachers and police, except where the state doesn't allow bargaining
+  const hasContract = (c, C) => { const U = window.EXAM_UNION || {}; C = C || cityOf(); if (isTeacher(c)) return !(U.noTeacherContract || []).includes(stateCode(C)); if (isPolice(c)) return !(U.noPoliceContract || []).includes(stateCode(C)); return false; };
+  const raiseRate = (c, C) => { const U = (window.EXAM_UNION || {}).raise || { contract: 0.035, none: 0.026 }; return hasContract(c, C) ? U.contract : U.none; };
+  // careers where both union and non-union employers hire (the union life choice)
+  const unionGroup = (c) => { const U = window.EXAM_UNION; if (!U) return null; if (U.byId[c.id]) return U.byId[c.id]; if (c.id !== "custom") return null; const m = U.match.find(([re]) => re.test(c.title || "")); return m ? m[1] : null; };
   // how much pay has grown from experience (not counting cost-of-living raises) after y years in the career
   const careerMult = (c, y) => {
     const P = window.EXAM_PAY_PATH; if (!P) return 1;
@@ -83,12 +91,13 @@
     return pts[pts.length - 1][1] / b;
   };
   // yearly pay after y years: experience raises plus a 3% cost-of-living raise each year
-  const payAfter = (c, y) => c.salary * careerMult(c, y) * Math.pow(1.03, Math.floor(y));
+  const payAfter = (c, y) => c.salary * careerMult(c, y) * Math.pow(1 + raiseRate(c), Math.floor(y));
+  const payReal = (c, y) => c.salary * careerMult(c, y) * Math.pow((1 + raiseRate(c)) / (1 + RAISE), Math.floor(y)); // in today's dollars
   const localize = (c, C) => {
     C = C || cityOf(); const p = C.pay || 1;
     const wage = c.inSchool ? C.minWage || SCHOOL_JOB.wage : Math.round(c.wage * p * 4) / 4; // in school: the local minimum wage
     const T = isTeacher(c) ? teachStart(C) : null;
-    return Object.assign({}, c, { salary: T ? T.pay : Math.round(c.salary * p / 100) * 100, district: T ? T.district : undefined, wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
+    return Object.assign({}, c, { salary: T ? T.pay : Math.round(c.salary * p / 100) * 100, district: T ? T.district : undefined, public: isPublic(c), wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
   };
   const atStart = (c, C) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }), C);
   function careerOf() {
@@ -287,7 +296,7 @@
   }
   // ---------- budget plan ----------
   const BUD = [
-    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation"], ["phone", "📱 Phone & internet"],
+    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
     ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["fun", "🎉 Wants & fun"],
   ];
   const budVals = (a) => { const o = {}; BUD.forEach(([k]) => { const v = parseNum(a && a[k]); o[k] = isNaN(v) ? 0 : v; }); return o; };
@@ -298,8 +307,8 @@
       { pts: 2, ok: Math.abs(budTotal(v) - q.takeHome) < 0.01, text: `Every dollar has a job (total = ${money(q.takeHome)})`,
         miss: () => { const left = Math.round((q.takeHome - budTotal(v)) * 100) / 100; return left > 0 ? `You still have ${money(left)} without a job. Add it to a category.` : `You budgeted ${money(-left)} more than you take home. Cut some spending.`; } },
       { pts: 1, ok: v.loan >= q.payment - 0.005, text: `Student loan payment is at least ${money(q.payment)}`, miss: () => `Your loan payment must be at least ${money(q.payment)}.` },
-      { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.phone >= m.phone, text: "Needs meet the minimums",
-        miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["phone", "phone & internet"]].filter(([k]) => v[k] < m[k]).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
+      { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.phone >= m.phone && v.health >= (m.health || 0), text: "Needs meet the minimums",
+        miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["phone", "phone & internet"], ["health", "health & dental care"]].filter(([k]) => v[k] < (m[k] || 0)).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
       { pts: 1, ok: v.save >= q.saveMin - 0.005, text: `Savings & investing is at least ${money(q.saveMin)}`, miss: () => `Pay your future self: savings & investing must be at least ${money(q.saveMin)}.` },
     ];
   }
@@ -315,10 +324,10 @@
   const budPct = (q, k) => { const v = budVals(S.answers[q.id]); return v[k] > 0 && q.takeHome > 0 ? `${(v[k] / q.takeHome * 100).toFixed(1)}%` : ""; };
   function budGroups(q) {
     const v = budVals(S.answers[q.id]), T = q.takeHome || 1, p = (x) => (x / T * 100).toFixed(1) + "%";
-    const needs = v.rent + v.food + v.transport + v.phone, wants = v.fun, save = v.loan + v.save;
+    const needs = v.rent + v.food + v.transport + v.phone + v.health, wants = v.fun, save = v.loan + v.save;
     if (!budTotal(v)) return "";
     return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
-      <tr><td>🏠 Needs (rent, food, transportation, phone)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
+      <tr><td>🏠 Needs (rent, food, transportation, phone, health care)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
       <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
       <tr><td>📈 Savings &amp; debt (loan + saving)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
   }
@@ -394,7 +403,7 @@
       const pts = qs.reduce((s, q) => s + q.points, 0);
       html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
-      html += qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id).map(choiceCard).join("")).join("");
+      html += qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map(choiceCard).join("")).join("");
       html += `</section>`;
     });
     $("exam").innerHTML = html;
@@ -471,6 +480,8 @@
   $("voiceReset").addEventListener("click", () => { try { localStorage.removeItem(VOICE_KEY); } catch (e) { /* ignore */ } fillVoicePanel(); $("voiceMsg").textContent = "This computer now uses the class default voice."; });
   // ---------- life choices (choose your own adventure; never graded) ----------
   const CHOICES = window.EXAM_CHOICES || [];
+  // the union choice only shows for careers where both union and non-union employers hire
+  const showChoice = (c) => !c.union || !!unionGroup(careerOf());
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
   // live numbers from data.js (updated monthly); K = inflation since the exam was written, applied to fixed dollar amounts
   const DATA = window.EXAM_DATA || {}, K = Number(DATA.cpiFactor) > 0 ? Number(DATA.cpiFactor) : 1;
@@ -512,7 +523,7 @@
     // pay (and what you invest) goes up RAISE each year after you start working; ref = age when amt is the amount
     const up = (age, ref) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - ref)));
     // pay (and what you save from it) grows with cost-of-living raises plus raises from experience
-    const CAR0 = careerOf(), payUp = (age) => up(age, f.start) * careerMult(CAR0, Math.floor(age - f.start));
+    const CAR0 = careerOf(), RR = raiseRate(CAR0), payUp = (age) => Math.pow(1 + RR, Math.max(0, Math.floor(age - f.start))) * careerMult(CAR0, Math.floor(age - f.start));
     const gsum = (fn, a, b) => { let t = 0; for (let k = Math.round(a * 12), e = Math.round(Math.min(b, R) * 12); k < e; k++) { const age = k / 12; t += fn(age) * Math.pow(1 + i, (R * 12 - k - 1)); } return t; };
     const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, payUp, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
       raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
@@ -531,6 +542,17 @@
     L.flat = stream(L.M, L.free, R);
     L.base = L.gstream(L.M, L.free, R);
     L.bal = (age) => (age > L.free ? L.gstream(L.M, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
+    // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
+    const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
+    // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
+    const hc = (age) => { const t = Math.max(0, age - L.start), pay = payUp(age);
+      return Math.max(0, F.health.medical * (Math.pow(1 + HL.growth.premium, t) - pay) + F.health.dental * (Math.pow(1 + RAISE, t) - pay) + HL.oop * K * (Math.pow(1 + HL.growth.oop, t) - pay)); };
+    L.health = { prem: F.health.total, oop: HL.oop * K, plan: F.health.plan };
+    L.health.squeeze = gsum(hc, L.start, R);
+    L.health.at = (age) => (F.health.medical * Math.pow(1 + HL.growth.premium, age - L.start) + F.health.dental * Math.pow(1 + RAISE, age - L.start) + HL.oop * K * Math.pow(1 + HL.growth.oop, age - L.start)) * 12;
+    // losing your job at 40: COBRA lets you keep your plan, but you pay the full premium plus 2%
+    L.cobraMo = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, 40 - 18);
+    L.cobra = 4 * L.cobraMo * grow(R - 40);
     // marriage and kids: simulate the household month by month
     const ch = (S && S.choices) || {};
     const married = ch.lc_marry === "big" || ch.lc_marry === "small";
@@ -548,11 +570,33 @@
         let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
         inv -= cost * payUp(age);
       }
+      // a spouse at home goes on your health and dental plan (family coverage costs more than single)
+      if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
       return Math.max(0, inv);
     }, Math.min(L.start, mAge), R);
     const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) * grow(R - mAge) : 0;
     const hM = household(true, false) - wedding, hK = household(true, true) - wedding;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM };
+    // health care in retirement: Medicare starts at 65; Fidelity's 2026 estimate for costs Medicare doesn't cover
+    // (grown 5% a year to your retirement). Retiring before 65 means buying your own coverage until Medicare.
+    {
+      const RE = HL.retire, g = (age) => Math.pow(1 + HL.growth.premium, Math.max(0, age - 18)), ppl = married ? 2 : 1;
+      const bridgeYrs = Math.max(0, RE.medicareAge - R), bridge = bridgeYrs * (HL.fullSingle + HL.oop * 12 * K) * ppl * g(R);
+      const after65 = (married ? RE.couple : RE.single) * g(Math.max(R, RE.medicareAge)) * Math.min(1, Math.max(0.25, (85 - Math.max(R, RE.medicareAge)) / 20));
+      L.retireHealth = { bridgeYrs, bridge, after65, total: bridge + after65, ppl };
+    }
+    // union or non-union job (careers where both kinds of employers hire)
+    {
+      const UN = window.EXAM_UNION, gk = unionGroup(CAR0);
+      if (UN && gk) {
+        const gp = UN.groups[gk], fU = gp.union / gp.all, fN = gp.non / gp.all, rU = UN.raise.contract, rN = UN.raise.none;
+        const growU = (age) => Math.pow(1 + rU, Math.max(0, Math.floor(age - f.start))) * careerMult(CAR0, Math.floor(age - f.start));
+        const hU = HL.plans.union.single, hN = HL.plans.private.single, duesMo = UN.dues * F.salary * fU / 12;
+        const effU = gsum((age) => L.M * fU * growU(age) - 0.2 * duesMo * growU(age) + 0.2 * (hN - hU) * Math.pow(1 + HL.growth.premium, age - L.start) - L.M * payUp(age), L.free, R);
+        const effN = gsum((age) => L.M * (fN - 1) * payUp(age), L.free, R);
+        L.union = { key: gk, g: gp, as: aCareer(CAR0), rU, rN, payU: F.salary * fU, payN: F.salary * fN, duesMo, hU, hN, effU, effN };
+      }
+    }
     // life insurance starts when your first child is born, or when you marry, or at 30
     L.insAge = L.fam.kids ? { age: Math.min(...L.fam.kAges), reason: "Your first child is born" } : L.fam.married ? { age: L.fam.mAge, reason: "You just got married" } : { age: 30, reason: "You're 30" };
     L.insAge.age = Math.max(L.start, Math.min(R - 1, L.insAge.age));
@@ -642,7 +686,7 @@
     const L = Math.abs(rate - G) > 1e-9 ? lifePlan(rate) : L8; // your 401(k) grows at your portfolio's rate
     L.feeCost = L.base - L8.base; // your portfolio compared with the plan (the S&P 500's 10% historical average)
     const order = (id) => QDEFS.findIndex((q) => q.id === id);
-    const items = CHOICES.slice().sort((x, y) => order(x.after) - order(y.after)).map((c) => {
+    const items = CHOICES.slice().filter(showChoice).sort((x, y) => order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
         if (!ch.hustle) return { c, opt: null, delta: 0 };
         const H = L.hustle;
@@ -670,9 +714,12 @@
       const key = ch[c.id], opt = c.options.find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
-    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up ${RAISE * 100}% a year for the cost of living, plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' union salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(c.salary * careerMult(c, yr)))} in today's dollars). You invest more as you earn more.`; })() }, delta: L8.base - L8.flat, auto: true };
-    const total = L8.flat + raiseItem.delta + items.reduce((t, x) => t + x.delta, 0);
-    return { L, L8, items: [raiseItem, ...items], total };
+    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). You invest more as you earn more.`; })() }, delta: L8.base - L8.flat, auto: true };
+    const HL0 = window.EXAM_HEALTH || {}, RH = L8.retireHealth, hp = L8.health;
+    const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
+    const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own coverage for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
+    const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + items.reduce((t, x) => t + x.delta, 0);
+    return { L, L8, items: [raiseItem, healthItem, ...items, retHealthItem], total };
   }
   // net worth can be negative (you owe more than you own). In real life lenders cut you off long before debt grows
   // without limit, so debt stops at about one year of pay; past that come collections and often bankruptcy.
@@ -885,10 +932,10 @@
   function keyBlock(q) {
     if (q.type === "budget") {
       const rules = budRules(q, S.answers[q.id]);
-      const m = q.mins, fixed = m.rent + m.food + m.transport + m.phone + q.payment + q.saveMin;
+      const m = q.mins, fixed = m.rent + m.food + m.transport + m.phone + (m.health || 0) + q.payment + q.saveMin;
       const fun = Math.round((q.takeHome - fixed) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, phone ${money(m.phone)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
+        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
@@ -984,7 +1031,7 @@
     SECTIONS.forEach((sec) => {
       Q.filter((q) => q.section === sec.id).forEach((q) => {
         STEPS.push({ kind: "q", id: q.id, sec: sec.id, q });
-        CHOICES.filter((c) => afterOf(c) === q.id).forEach((c) => STEPS.push({ kind: "lc", id: c.id, sec: sec.id, c }));
+        CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).forEach((c) => STEPS.push({ kind: "lc", id: c.id, sec: sec.id, c }));
       });
     });
     STEPS.push({ kind: "end", id: "end", sec: SECTIONS[SECTIONS.length - 1].id });
@@ -1289,9 +1336,9 @@
     const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     sel.disabled = !!S.started;
-    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 350, phone: 100 };
+    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 350, phone: 100, health: 136 };
     const DK = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1, gC = CHI.goods || 107.3, rC = CHI.rent2 || 2011;
-    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC });
+    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC });
     const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
     const vs = (x, unit) => (Math.abs(x - 1) < 0.005 ? "the same as Chicago" : `about <strong>${pct(x)} ${x > 1 ? "more" : "less"}</strong> than Chicago${unit || ""}`);
     const here = k > 0, picked = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
@@ -1314,6 +1361,8 @@
         <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
         <tr><td>🚗 Transportation</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
         <tr><td>📱 Phone &amp; internet</td><td>at least ${r10(mH.phone)}</td>${here ? `<td>${r10(mC.phone)}</td>` : ""}</tr>
+        <tr><td>🩺 Health &amp; dental care (copays, prescriptions, dentist)</td><td>at least ${r10(mH.health)}</td>${here ? `<td>${r10(mC.health)}</td>` : ""}</tr>
+${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of your pay)</td><td>${money0(window.EXAM_FINANCE(careerOf()).health.total)}${careerOf().public ? " (public employer)" : ""}</td>${here ? `<td>${money0(window.EXAM_FINANCE(careerIn(CHI)).health.total)}</td>` : ""}</tr>` : ""}
       </tbody></table>
       <p>Your budget question uses these minimums.${picked ? "" : " Pick a career below to see your pay here."}</p>
       <details class="minwage-list"><summary>⏱️ Minimum wage in every state on the list (${esc(String(((window.EXAM_DATA || {}).minWageAsOf || "2026").slice(0, 4)))})</summary>
@@ -1327,7 +1376,7 @@
   });
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-raise">📈 With raises: ${money0(Math.round(c.salary * careerMult(c, 10) / 100) * 100)} after 10 years, ${money0(Math.round(c.salary * careerMult(c, 25) / 100) * 100)} after 25${isTeacher(c) ? " (union salary steps)" : ""}, in today's dollars</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-raise">📈 With raises: ${money0(Math.round(payReal(c, 10) / 100) * 100)} after 10 years, ${money0(Math.round(payReal(c, 25) / 100) * 100)} after 25, in today's dollars (${hasContract(c) ? `contract raises about ${(raiseRate(c) * 100).toFixed(1)}% a year${isTeacher(c) ? " plus salary steps" : ""}` : `raises about ${(raiseRate(c) * 100).toFixed(1)}% a year, no contract`})</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
