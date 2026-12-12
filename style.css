@@ -787,3 +787,8 @@ html.text-xl { font-size: 130%; }
 .city-pick { margin: 6px 0 12px; padding: 10px 12px; background: #f3f7fc; border-radius: 10px; }
 .city-pick select { font-size: 1rem; padding: 4px 8px; margin-left: 6px; }
 .city-pick p { margin: 6px 0 0; }
+.city-note p { margin: 6px 0; }
+.city-facts { margin: 4px 0 8px; padding-left: 1.1em; }
+.city-facts li { margin: 2px 0; }
+.city-table { margin: 6px 0; }
+.city-table th { text-align: left; font-size: .9rem; padding: 4px 8px; background: #e8eef7; }
