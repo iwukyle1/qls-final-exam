@@ -871,7 +871,7 @@
     const d = q.decimals;
     const round = d === 2 ? (q.unit === "$" ? "Round to the nearest cent." : q.unit === "%" ? "Round to the nearest hundredth of a percent." : "Round to the nearest hundredth.")
       : d === 0 ? (q.unit === "$" ? "Round to the nearest dollar." : "Round to the nearest whole number.") : `Round to ${d} decimal place${d === 1 ? "" : "s"}.`;
-    return `<p class="calc-note">🧮 ${round}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}</p>`;
+    return `<p class="calc-note">🧮 ${round}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}${q.calcHelp === "ncdf" ? ` <button class="btn small-btn no-print" type="button" data-ncdf-help>❓ How to use normalcdf on the calculator</button>` : ""}</p>`;
   }
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
@@ -1262,6 +1262,7 @@
     }
   });
   document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-ncdf-help]") && window.QLSCalc && QLSCalc.ncdfHelp) { QLSCalc.ncdfHelp(); return; }
     const fb = e.target.closest("[data-formula]");
     if (fb) {
       const id = fb.dataset.formula, box = $("fm-" + id), open = box.hidden;
