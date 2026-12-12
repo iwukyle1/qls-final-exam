@@ -106,12 +106,12 @@ window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "b
 window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHours: 20 }; // students in school work at most 20 hours a week
 
 // Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
-// and estimated monthly take-home pay (after federal, Illinois, and FICA taxes — a rough estimate).
+// and estimated monthly take-home pay (after federal, state and city, and FICA taxes — a rough estimate).
 window.EXAM_FINANCE = function (c) {
   const p = window.EXAM_PATHS[c.path] || window.EXAM_PATHS.bach;
   const i = p.rate / 100 / 12, n = 120;
   const payment = Math.round(((p.debt * i) / (1 - Math.pow(1 + i, -n))) * 100) / 100;
-  const f = c.salary <= 60000 ? 0.78 : c.salary <= 120000 ? 0.74 : 0.68;
+  const f = (c.salary <= 60000 ? 0.78 : c.salary <= 120000 ? 0.74 : 0.68) + 0.0495 - (c.inc == null ? 0.0495 : c.inc);
   const takeHome = Math.round((c.salary * f) / 12 / 10) * 10;
   return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: c.salary, takeHome, startAge: p.startAge || 22 };
 };
@@ -247,15 +247,15 @@ window.EXAM_SECTIONS = [
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
         const saveMin = Math.ceil(F.takeHome * B0.saveShare);
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
-        const keys = ["rent", "food", "transport", "phone"], need0 = keys.reduce((t, k) => t + B0[k] * K, 0);
+        const keys = ["rent", "food", "transport", "phone"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : 1), 0);
         const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
-        const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale) / 10) * 10));
+        const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : 1)) / 10) * 10));
         return {
           prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong>. Follow all 4 rules:
             <ol class="bud-rules">
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
-              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ""}</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Rent is your share of a 2-bedroom in ${R.city || "Chicago, IL"}.)</em>`}</li>
               <li><strong>Save:</strong> at least ${R.money(saveMin)} (10%).</li>
             </ol>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
@@ -773,7 +773,7 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman has argued for a 30-year mortgage and not rushing to pay it off, investing the difference instead.',
     ramsey: 'Ramsey recommends a 15-year fixed mortgage with a payment no more than 25% of your take-home pay, and at least 10% down.',
     orman: 'Orman suggests putting 20% down, buying only what you can easily afford, and having your home paid off by retirement.',
-    ask: () => `Pick a city. Where will you live until you're married or buy a home, and will you buy a condo, townhome, or single-family home?`,
+    ask: () => `Where will you live until you're married or buy a home, and will you buy a condo, townhome, or single-family home?`,
     story: (L) => `Your housing budget is about 30% of your pay before taxes (two incomes once you're married). Anything you spend above it comes out of what you invest. A shared apartment is about ${L.m(1000 * L.K)} a month for your share today; a 1-bedroom depends on the city${L.data.homes && L.data.homes.rentAsOf ? ` (Zillow, ${L.monthName(L.data.homes.rentAsOf)})` : ""}. Married couples rent a 2-bedroom until they buy. Home prices start from each area's typical home value (Zillow${L.data.homes && L.data.homes.asOf ? `, ${L.monthName(L.data.homes.asOf)}` : ""}) and change with the type and size of home. Buying assumes 10% down plus 3% closing costs, your choice of a 30-year fixed mortgage at ${L.mort[30].toFixed(2)}% or a 15-year fixed at ${L.mort[15].toFixed(2)}% (Freddie Mac${L.data.mortgage && L.data.mortgage.asOf ? `, ${L.monthName(L.data.mortgage.asOf)}` : ""}), property tax for that state, insurance, upkeep, HOA fees for condos and townhomes, and mortgage insurance until you own 20%. Homes and rents go up 3% a year. When the mortgage is paid off, the payment you used to make gets invested. A home you buy counts toward your net worth on Retirement Day.`,
     options: [] },
   { id: "lc_kids", after: "c7", emoji: "👶", title: "Will you have kids?", kids: true,
@@ -872,20 +872,25 @@ window.EXAM_CHOICES = [
 
 // Cities for the housing choice: typical home value (Zillow Home Value Index, metro, fall 2026) and an approximate
 // yearly property tax rate for that state. data.js replaces the home values (and adds rents) each month automatically.
+// Where students live. Picked on the start page; it changes pay, rent, taxes, and home prices.
+//   value: typical home value (Zillow).  tax: property tax rate.
+//   pay: average pay compared with Chicago (BLS OEWS May 2024, mean hourly wage, all jobs; Boston from May 2025).
+//   rent2 / rent1: HUD Fair Market Rent FY2027 for a 2-bedroom / 1-bedroom.
+//   inc: state + city income tax, about (Illinois is a flat 4.95%).  minWage: minimum wage in 2026.
 window.EXAM_CITIES = [
-  { name: "Chicago, IL", value: 355700, tax: 0.021 },
-  { name: "New York, NY", value: 730100, tax: 0.016 },
-  { name: "Los Angeles, CA", value: 948800, tax: 0.0075 },
-  { name: "Dallas, TX", value: 355200, tax: 0.018 },
-  { name: "Houston, TX", value: 300500, tax: 0.019 },
-  { name: "Washington, DC", value: 568100, tax: 0.0085 },
-  { name: "Philadelphia, PA", value: 384800, tax: 0.014 },
-  { name: "Miami, FL", value: 478700, tax: 0.009 },
-  { name: "Atlanta, GA", value: 372900, tax: 0.009 },
-  { name: "Boston, MA", value: 724400, tax: 0.011 },
-  { name: "Phoenix, AZ", value: 439000, tax: 0.006 },
-  { name: "Las Vegas, NV", value: 419000, tax: 0.006 },
-  { name: "Indianapolis, IN", value: 283000, tax: 0.009 },
-  { name: "St. Louis, MO", value: 261700, tax: 0.012 },
-  { name: "Pittsburgh, PA", value: 221700, tax: 0.016 },
+  { name: "Chicago, IL", value: 355700, tax: 0.021, pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15.0 },
+  { name: "New York, NY", value: 730100, tax: 0.016, pay: 1.181, rent2: 2971, rent1: 2729, inc: 0.09, minWage: 17.0 },
+  { name: "Los Angeles, CA", value: 948800, tax: 0.0075, pay: 1.064, rent2: 2964, rent1: 2402, inc: 0.045, minWage: 16.9 },
+  { name: "Dallas, TX", value: 355200, tax: 0.018, pay: 0.956, rent2: 1807, rent1: 1536, inc: 0, minWage: 7.25 },
+  { name: "Houston, TX", value: 300500, tax: 0.019, pay: 0.926, rent2: 1497, rent1: 1261, inc: 0, minWage: 7.25 },
+  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 17.95 },
+  { name: "Philadelphia, PA", value: 384800, tax: 0.014, pay: 0.972, rent2: 1860, rent1: 1558, inc: 0.068, minWage: 7.25 },
+  { name: "Miami, FL", value: 478700, tax: 0.009, pay: 0.926, rent2: 2564, rent1: 2121, inc: 0, minWage: 15.0 },
+  { name: "Atlanta, GA", value: 372900, tax: 0.009, pay: 0.98, rent2: 1762, rent1: 1619, inc: 0.0519, minWage: 7.25 },
+  { name: "Boston, MA", value: 724400, tax: 0.011, pay: 1.219, rent2: 3008, rent1: 2518, inc: 0.05, minWage: 15.0 },
+  { name: "Phoenix, AZ", value: 439000, tax: 0.006, pay: 0.943, rent2: 1734, rent1: 1493, inc: 0.025, minWage: 15.15 },
+  { name: "Las Vegas, NV", value: 419000, tax: 0.006, pay: 0.826, rent2: 1686, rent1: 1435, inc: 0, minWage: 12.0 },
+  { name: "Indianapolis, IN", value: 283000, tax: 0.009, pay: 0.879, rent2: 1536, rent1: 1336, inc: 0.05, minWage: 7.25 },
+  { name: "St. Louis, MO", value: 261700, tax: 0.012, pay: 0.888, rent2: 1349, rent1: 1104, inc: 0.057, minWage: 15.0 },
+  { name: "Pittsburgh, PA", value: 221700, tax: 0.016, pay: 0.878, rent2: 1389, rent1: 1146, inc: 0.061, minWage: 7.25 },
 ];
