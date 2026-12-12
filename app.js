@@ -593,15 +593,16 @@
     // prices every year, so: take today's-dollar pay (pay ÷ price growth), find its take-home with today's brackets,
     // then grow it back with prices. Only raises above inflation push you into a higher bracket.
     const th0 = F.takeHomeOf ? F.takeHomeOf(F.salary) : T0;
-    L.th = (age, pf) => { const p = pf == null ? payUp(age) : pf; if (!F.takeHomeOf) return T0 * p; const cu = colUp(age); return T0 * F.takeHomeOf(F.salary * p / cu) * cu / th0; };
+    // joint: married, filing jointly (your half of the household's take-home)
+    L.th = (age, pf, joint) => { const p = pf == null ? payUp(age) : pf; if (!F.takeHomeOf) return T0 * p; const cu = colUp(age); return T0 * F.takeHomeOf(F.salary * p / cu, joint) * cu / th0; };
     L.Sat = (age, pf, noLoan) => Math.max(0, L.th(age, pf) - Exp0 * colUp(age) - (noLoan ? 0 : loanAt(age)));
     L.Mpay = (age, pf, noLoan) => { const s = L.Sat(age, pf, noLoan); return s + Math.min(s, E * (pf == null ? payUp(age) : pf)); }; // plus the employer match
     L.Mat = (age) => (age >= L.start ? L.Mpay(age) : 0);
     L.MatNL = (age) => L.Mpay(age, null, true); // if the loans were already paid off
     // married: each spouse's living costs are about 20% lower, so more of each paycheck can be invested
-    L.SatM = (age) => Math.max(0, L.th(age) - Exp0 * colUp(age) * MARRIED_COST - loanAt(age));
+    L.SatM = (age) => Math.max(0, L.th(age, null, true) - Exp0 * colUp(age) * MARRIED_COST - loanAt(age));
     L.MatM = (age) => { const s = L.SatM(age); return s + Math.min(s, E * payUp(age)); };
-    L.SatS = (age) => Math.max(0, L.th(age) - Exp0 * colUp(age) * MARRIED_COST); // your spouse (their own debts are below)
+    L.SatS = (age) => Math.max(0, L.th(age, null, true) - Exp0 * colUp(age) * MARRIED_COST); // your spouse (their own debts are below)
     L.MatS = (age) => { const s = L.SatS(age); return s + Math.min(s, E * payUp(age)); };
     L.preM = L.MatM;
     L.pre = (age) => (age >= L.start && age < L.paid ? L.Mat(age) : 0);
