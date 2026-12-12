@@ -1262,6 +1262,7 @@
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
+      ${F.taxes ? `<tr><td>🧾 Taxes each month</td><td>Federal income tax ${money0(F.taxes.federal)} · Social Security &amp; Medicare ${money0(F.taxes.fica)} · State &amp; city income tax ${F.taxes.state ? money0(F.taxes.state) : "$0 (none here)"}</td></tr>` : ""}
     </tbody></table>`;
   }
   if ($("oohList") && OOH.length) $("oohList").innerHTML = OOH.map((r) => `<option value="${esc(r[0])}"></option>`).join("");
