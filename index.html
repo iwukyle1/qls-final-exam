@@ -165,6 +165,19 @@
   <div id="printSheet" class="print-only"></div>
 
   <!-- modals -->
+  <div id="tabsConfirm" class="modal-backdrop no-print" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tabsTitle">
+      <h2 id="tabsTitle">⚠️ Close every other tab and window</h2>
+      <p id="tabsWarn" class="msg error" hidden></p>
+      <p>Before you start, close <strong>all other tabs, browser windows, and apps</strong>. If you go to one during the exam, it <strong>hurts your score</strong>: <span class="leavePts">2</span> points off each time.</p>
+      <p style="margin-top:8px">Every time you leave, and <strong>how long you spend on other tabs, windows, and apps</strong>, is recorded and printed on your exam for your teacher.</p>
+      <div class="actions" style="margin-top:12px">
+        <button id="tabsYes" class="btn primary" type="button">Everything else is closed. Start!</button>
+        <button id="tabsNo" class="btn" type="button">Wait, let me close them</button>
+      </div>
+    </div>
+  </div>
+
   <div id="rulesConfirm" class="modal-backdrop no-print" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
       <h2 id="rulesTitle">⚠️ Did you really read the directions?</h2>
@@ -273,6 +286,6 @@
 <script src="ooh.js?v=1"></script>
 <script src="calc.js?v=3"></script>
 <script src="questions.js?v=56"></script>
-<script src="app.js?v=80"></script>
+<script src="app.js?v=81"></script>
 </body>
 </html>
