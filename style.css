@@ -839,3 +839,4 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .medicare-warn { display: block; margin-top: 8px; background: #fff4e0; border: 1px solid #e8c27a; color: #6b4300; border-radius: 8px; padding: 8px 10px; }
 .finale-today { background: #eef6ee; border: 1px solid #b7d8b7; border-radius: 8px; padding: 8px 10px; }
 .finale-income, .finale-market { border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.bud-eat { background: #fff4e0; border: 1px solid #e8c27a; border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
