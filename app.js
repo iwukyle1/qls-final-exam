@@ -1764,32 +1764,40 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   // ---------- multimillionaire calculator (after submitting) ----------
   function fv(P, rPct, years) { const i = rPct / 100 / 12, k = 12 * years; return i ? P * ((Math.pow(1 + i, k) - 1) / i) : P * k; }
   function renderFuture() {
-    const fq = Q.find((q) => q.finale), base = fq ? { monthly: Math.round(fq.finale.M), age: fq.finale.free } : { monthly: 500, age: 22 };
-    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 10, retire: retireAge() }, S.fut || {});
+    const f = futPlan();
     const wrap = $("futureWrap");
     if (!wrap.dataset.ready) {
       wrap.innerHTML = `<h3>🚀 Your multimillionaire plan</h3>
         <p>Mr. Stern and your teacher want you to become a <strong>multimillionaire</strong> when you retire. Play with the numbers to see how you can get there. Remember Warren Buffett's advice: start early, keep fees low with an index fund, and be patient.</p>
         <div class="fut-inputs">
-          <label>Invested each month, with any employer match ($)<input id="futMonthly" type="number" min="0" step="25"></label>
+          <label>Invested each year, with any employer match ($)<input id="futYearly" type="number" min="0" step="100"><span class="small" id="futPerMonth"></span></label>
           <label>Starting at age<input id="futAge" type="number" min="16" max="66" step="1"></label>
           <label>Retiring at age<input id="futRetire" type="number" min="50" max="75" step="1"></label>
           <label>Average yearly return (%)<input id="futRate" type="number" min="0" max="15" step="0.5"></label>
         </div>
         <div id="futOut"></div>`;
       wrap.dataset.ready = "1";
-      $("futMonthly").value = f.monthly; $("futAge").value = f.age; $("futRetire").value = f.retire; $("futRate").value = f.rate;
+      $("futYearly").value = f.yearly; $("futAge").value = f.age; $("futRetire").value = f.retire; $("futRate").value = f.rate;
       wrap.addEventListener("input", () => {
         const retire = Math.min(75, Math.max(50, +$("futRetire").value || retireAge()));
-        S.fut = { monthly: Math.max(0, +$("futMonthly").value || 0), age: Math.min(retire - 1, Math.max(16, +$("futAge").value || 22)), retire, rate: Math.max(0, Math.min(15, +$("futRate").value || 0)) };
+        const yearly = Math.max(0, +$("futYearly").value || 0);
+        S.fut = { yearly, monthly: yearly / 12, age: Math.min(retire - 1, Math.max(16, +$("futAge").value || 22)), retire, rate: Math.max(0, Math.min(15, +$("futRate").value || 0)) };
         save(); drawFuture();
       });
     }
     drawFuture();
   }
-  function drawFuture() {
+  // the plan on the Retirement Day page: how much the student invests each year (shown per month too)
+  function futPlan() {
     const fq = Q.find((q) => q.finale), base = fq ? { monthly: Math.round(fq.finale.M), age: fq.finale.free } : { monthly: 500, age: 22 };
-    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 10, retire: retireAge() }, S.fut || {});
+    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: Math.round(styleRate() * 10000) / 100, retire: retireAge() }, S.fut || {});
+    if (f.yearly == null) f.yearly = Math.round(f.monthly * 12);
+    f.monthly = f.yearly / 12;
+    return f;
+  }
+  function drawFuture() {
+    const f = futPlan();
+    if ($("futPerMonth")) $("futPerMonth").innerHTML = `That's <strong>${money(f.monthly)}</strong> a month.`;
     const years = Math.max(1, f.retire - f.age);
     const total = fv(f.monthly, f.rate, years), put = f.monthly * 12 * years;
     const i = f.rate / 1200, k = 12 * years;
@@ -1814,10 +1822,10 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     $("futOut").innerHTML = `<div class="fut-result">
         <div class="tile mine"><span class="label">At age ${f.retire} you'd have</span><span class="amt">${money(Math.round(total)).replace(/\.00$/, "")}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building!"}</p></div>
         <div class="tile"><span class="label">Money invested (you + match)</span><span class="amt">${money(put).replace(/\.00$/, "")}</span><p>Growth from compounding: ${money(Math.round(Math.max(0, total - put))).replace(/\.00$/, "")}</p></div>
-        <div class="tile"><span class="label">Each month to reach $2 million</span><span class="amt">${money(Math.ceil(need)).replace(/\.00$/, "")}</span><p>starting at age ${f.age}</p></div>
+        <div class="tile"><span class="label">Each year to reach $2 million</span><span class="amt">${money(Math.ceil(need) * 12).replace(/\.00$/, "")}</span><p>${money(Math.ceil(need)).replace(/\.00$/, "")} a month, starting at age ${f.age}</p></div>
       </div>
       <p class="legend"><span class="key bal"></span>401k balance <span class="key put"></span>Money invested</p>${svg}
-      ${years > 10 ? `<p class="small">⏰ <strong>Why start early?</strong> If you waited 10 years and started at age ${f.age + 10}, the same ${money(f.monthly).replace(/\.00$/, "")} a month would grow to only <strong>${money(Math.round(waitTen)).replace(/\.00$/, "")}</strong>.</p>` : ""}`;
+      ${years > 10 ? `<p class="small">⏰ <strong>Why start early?</strong> If you waited 10 years and started at age ${f.age + 10}, the same ${money(f.yearly).replace(/\.00$/, "")} a year (${money(f.monthly)} a month) would grow to only <strong>${money(Math.round(waitTen)).replace(/\.00$/, "")}</strong>.</p>` : ""}`;
   }
 
   // ---------- go ----------
