@@ -54,10 +54,10 @@
     </ul>
     </div>
     <label class="ack"><input type="checkbox" id="ackLeave"> I have read all of the rules above, and <strong>I understand and accept them</strong>. I know that leaving the exam (a new tab, new window, another app, or leaving full screen) costs <span class="leavePts">2</span> points each time.</label>
-    <details class="acc-panel no-print" id="accPanel">
+    <details class="acc-panel no-print" id="accPanel" hidden>
       <summary>♿ Accommodations (IEP / 504) — teacher only</summary>
-      <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the formula sheet. The settings below are for students with an IEP or 504 plan. Enter the teacher PIN to change them.</p>
-      <div class="acc-pin"><label>Teacher PIN <input id="accPin" type="password" inputmode="numeric" autocomplete="off"></label> <button id="accUnlock" class="btn small-btn" type="button">Unlock</button></div>
+      <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
+      <div class="acc-pin"><label>Teacher code <input id="accPin" type="password" inputmode="numeric" autocomplete="off"></label> <button id="accUnlock" class="btn small-btn" type="button">Unlock</button></div>
       <fieldset id="accFields" disabled>
         <legend class="sr-only">Accommodations</legend>
         <label>Extended time <select id="accTime"><option value="1">None</option><option value="1.5">1.5× time</option><option value="2">2× time</option></select></label>
@@ -203,8 +203,8 @@
       <button id="leaveBack" class="btn primary big-btn" type="button">Return to full screen and keep going</button>
     </div>
   </div>
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 <script src="questions.js?v=25"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
