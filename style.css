@@ -776,3 +776,5 @@ html.text-xl { font-size: 130%; }
 .calc-ty { font-family: ui-monospace, Menlo, Consolas, monospace; }
 @media print { .calc-fab, .calc-panel, .step-nav { display: none !important; } }
 @media (min-width: 1000px) { body.calc-open .wrap { margin-right: 370px; } body.calc-open .calc-fab { display: none; } }
+.voice-fields label { display: block; margin: 6px 0; }
+.voice-fields select { max-width: 100%; }
