@@ -1036,6 +1036,9 @@
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("qls-acc:" + code));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("") === CFG.accPinHash;
   }
+  // the accommodations panel appears only after the student agrees to the rules (stay on the exam)
+  const showAccPanel = () => { $("accPanel").hidden = !$("ackLeave").checked; if ($("accPanel").hidden) { $("accPanel").open = false; $("accFields").disabled = true; } };
+  $("ackLeave").addEventListener("change", showAccPanel);
   $("accPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("accUnlock").click(); });
   $("accUnlock").addEventListener("click", async () => {
     const code = $("accPin").value.trim(); $("accPin").value = "";
