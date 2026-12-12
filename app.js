@@ -509,7 +509,7 @@
     let t = inSchool ? `While you're in school, ${pct(1 - HUSTLE_SAVE)} (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) pays for living expenses and fun, and ${pct(HUSTLE_SAVE)} (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) is saved for your student loans. ` : "";
     if (working) t += `${inSchool ? "Once you're working" : "Each month"}, ${pct(H.save)} (about ${L.m(H.monthly * H.save)} a month) goes to your loans (then investing, once they're paid off)${H.save < 1 ? ` and ${pct(1 - H.save)} pays for living expenses and fun` : ""}. `;
     t += `In all, about ${L.m(H.toDebt)} goes to extra loan payments. `;
-    t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${L.free}, so you start investing your 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
+    t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${L.free}, so you invest your full 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
     if (endAge > H.freeAge && sooner > 0.01) t += ` After your loans are paid off, your side hustle money is invested until you stop at age ${endAge}.`;
     return t;
   }
@@ -554,8 +554,12 @@
     // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
     L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
     L.gstream = (amt, a, b, ref) => gsum((age) => amt * (ref == null ? payUp(age) : ref === L.raiseAge ? payUp(age) / payUp(ref) : up(age, ref)), Math.max(a, 0), b);
-    L.flat = stream(L.M, L.free, R);
-    L.base = L.gstream(L.M, L.free, R);
+    // while paying your loans (age start to free): invest what's left of your 20% after the loan payment, plus the
+    // employer match on it (up to the 4% match). Your pay (and 20%) grows with raises; the loan payment doesn't.
+    L.pre = (age) => { if (age < L.start || age >= L.free) return 0; const left = Math.max(0, L.S * payUp(age) - L.P); return left + Math.min(left, E * payUp(age)); };
+    const left0 = Math.max(0, L.S - L.P);
+    L.flat = stream(L.M, L.free, R) + stream(left0 + Math.min(left0, E), L.start, L.free);
+    L.base = L.gstream(L.M, L.free, R) + gsum(L.pre, L.start, L.free);
     L.bal = (age) => (age > L.free ? L.gstream(L.M, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
@@ -578,7 +582,7 @@
     const first = kids ? Math.min(...kAges) : 99, youngest5 = kids ? Math.max(...kAges) + 5 : 0;
     const spouseHome = (age) => kids && married && age >= first && (spouse === "home" || (spouse === "k5" && age < youngest5));
     const household = (useMarry, useKids) => gsum((age) => {
-      let inv = age >= L.free ? L.M * payUp(age) : 0;
+      let inv = age >= L.free ? L.M * payUp(age) : L.pre(age);
       if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * payUp(age);
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
@@ -649,7 +653,7 @@
       const freeK = Math.min(k, Math.round(f.free * 12));
       for (let m = Math.max(freeK, k); m < hEnd; m++) extraFV += fv(hAt(m), m); // after payoff, the side hustle money is invested
       L.hustle.freeAge = freeK / 12; L.hustle.toDebt = toDebt;
-      L.hustle.delta = L.gstream(L.M, freeK / 12, f.free) + extraFV; // you invest your 20% + match from the earlier payoff age
+      L.hustle.delta = gsum((age) => L.M * payUp(age) - L.pre(age), freeK / 12, f.free) + extraFV; // once debt-free early, you invest your full 20% + match instead of just what was left after the loan payment
     }
     // emergency fund: months of expenses (needs + wants, about 80% of take-home) saved in a money market
     // account at about 4% before investing starts; the fund stays there and counts toward net worth
@@ -1200,7 +1204,7 @@
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
     const E = f.E != null ? f.E : f.match, Mo = f.S + E;
     const i = (window.EXAM_GROWTH || 0.10) / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
-    let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
+    let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
     const hh = LR && LR.L.fam.married;
     if (LR) {
@@ -1213,16 +1217,16 @@
     }
     h += `<p class="finale-net${FV < 0 ? " in-debt" : ""}">Your ${hh ? "household " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : FV < 0 ? " — <strong>in debt</strong>" : ""}</p>`;
     const goal = 2e6, y = f.years;
-    const needS = Math.ceil((goal / ann(y) - E) / 10) * 10;
-    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
-    const left = Math.max(0, f.S - f.P), startNow = (left + Math.min(left, E)) * (ann(R - f.start) - ann(R - f.free));
+    const L1 = f.L1 || 0, ly = f.free - f.start, gr = (yy) => Math.pow(1 + i, 12 * Math.max(0, yy)), FV1 = L1 * ann(ly) * gr(y);
+    const needS = Math.ceil(((goal - FV1) / ann(y) - E) / 10) * 10;
+    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (L1 * ann(ly) * gr(a - f.free) + Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
     const steps = FV < 0
       ? [`<strong>Stop borrowing:</strong> pay your credit card in full every month and only spend what you earn.`, `<strong>Pay off debt, highest interest first,</strong> before you do anything else with extra money.`, `<strong>Build an emergency fund</strong> so surprise bills don't go on a card.`, `<strong>Then invest 20% of your take-home pay</strong> and take your employer's full match.`]
       : FV >= goal
       ? [`Get trained for a career and pay off your student loans (you were debt-free at ${f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always put in enough to get your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
       : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With your employer's match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
          ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
-         left > 0 ? `<strong>Start investing while you pay off your loans.</strong> The ${d0(left)} a month left after your loan payment, plus your employer's match, would add about ${d0(startNow)} more by age ${R}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
+         `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can invest your full 20% earlier.`,
          `<strong>Invest more every time you get a raise or promotion,</strong> instead of spending it.`];
     h += `<div class="finale-steps"><p><strong>${FV >= goal ? "The steps that got you there:" : FV < 0 ? "How to get out of debt and start building wealth:" : "How you could still become a multimillionaire:"}</strong></p><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
     return h;
