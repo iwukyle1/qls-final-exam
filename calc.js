@@ -170,6 +170,17 @@
         <div class="calc-screen" id="calcHist" aria-live="polite"></div>
         <input id="calcIn" class="calc-in" type="text" autocomplete="off" spellcheck="false" aria-label="Type a calculation, then press Enter" placeholder="Type, then press ENTER">
         <div class="calc-keys">${KEYS.map(([l, v]) => `<button type="button" data-k="${v}" class="${/^(ENTER)$/.test(v) ? "enter" : /^(CLEAR|DEL)$/.test(v) ? "clr" : /^[0-9.]$/.test(v) ? "num" : ""}">${l}</button>`).join("")}</div>
+        <div class="calc-row calc-dist"><button type="button" class="calc-act" id="calcNcdfOpen">normalcdf(</button></div>
+        <div class="calc-wiz" id="calcNcdf" hidden>
+          <p class="calc-wiz-h"><strong>normalcdf</strong></p>
+          <label>lower: <input id="ncLo" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"></label>
+          <label>upper: <input id="ncHi" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"></label>
+          <label>μ: <input id="ncMu" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value="0"></label>
+          <label>σ: <input id="ncSd" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value="1"></label>
+          <p class="calc-hint">No lower bound? Use <code>−1E99</code>. No upper bound? Use <code>1E99</code>.</p>
+          <p class="calc-wiz-err" id="ncErr" aria-live="polite"></p>
+          <div class="calc-row"><button type="button" class="calc-act" id="ncPaste">Paste</button><button type="button" class="calc-act calc-cancel" id="ncCancel">Cancel</button></div>
+        </div>
       </div>
       <div class="calc-pane" data-cp="stat" hidden>
         <label>L1 <textarea id="calcL1" rows="2" placeholder="Numbers with commas or spaces: 12, 15, 9, 20"></textarea></label>
@@ -193,7 +204,7 @@
           <li>Powers: <code>1.08^30</code>. Roots: <code>√(49)</code>. Percent: type the decimal, like <code>0.0765</code>.</li>
           <li><code>Ans</code> is your last answer, so <code>Ans×12</code> works.</li>
           <li>Stats: put data in L1 (and L2), then press <strong>1-Var Stats</strong> or <strong>LinReg</strong>. Sx is the sample standard deviation, σx is the population one.</li>
-          <li>Normal: <code>normalcdf(−1E99, 85, 70, 10)</code>, <code>invNorm(0.9, 70, 10)</code>.</li>
+          <li>Normal: press <strong>normalcdf(</strong> and fill in lower, upper, μ, σ, then <strong>Paste</strong>. Or type <code>normalcdf(−1E99, 85, 70, 10)</code>, <code>invNorm(0.9, 70, 10)</code>.</li>
           <li>Graph: type Y1 with <code>x</code>, then press GRAPH. Use TRACE to find y for any x.</li>
         </ul>
       </div>`;
@@ -219,6 +230,33 @@
       }
       inp.focus();
     });
+    // normalcdf prompts like the TI-84: lower, upper, μ, σ, then Paste
+    const wiz = $("calcNcdf"), ncIds = ["ncLo", "ncHi", "ncMu", "ncSd"];
+    const ncOpen = (on) => {
+      wiz.hidden = !on; pn.querySelector(".calc-keys").hidden = on; $("calcNcdfOpen").hidden = on; inp.hidden = on;
+      $("ncErr").textContent = "";
+      if (on) $("ncLo").focus(); else inp.focus();
+    };
+    $("calcNcdfOpen").addEventListener("click", () => ncOpen(true));
+    $("ncCancel").addEventListener("click", () => ncOpen(false));
+    const ncPaste = () => {
+      const vals = ncIds.map((id) => $(id).value.trim().replace(/−|–/g, "-"));
+      const names = ["lower", "upper", "μ", "σ"];
+      const miss = vals.findIndex((v) => !v);
+      if (miss >= 0) { $("ncErr").textContent = `Type a number for ${names[miss]}.`; $(ncIds[miss]).focus(); return; }
+      for (let k = 0; k < 4; k++) { try { const v = evaluate(vals[k]); if (typeof v !== "number" || !isFinite(v)) throw 0; } catch (e) { $("ncErr").textContent = `${names[k]} must be a number.`; $(ncIds[k]).focus(); return; } }
+      if (evaluate(vals[3]) <= 0) { $("ncErr").textContent = "σ must be greater than 0."; $("ncSd").focus(); return; }
+      ncOpen(false);
+      inp.value = `normalcdf(${vals.join(",")})`;
+      run();
+    };
+    $("ncPaste").addEventListener("click", ncPaste);
+    ncIds.forEach((id) => $(id).addEventListener("focus", (e) => e.target.select()));
+    ncIds.forEach((id, k) => $(id).addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (k < 3) $(ncIds[k + 1]).focus(); else ncPaste();
+    }));
     inp.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); run(); }
       else if (!inp.value && /^[+*/^]$/.test(e.key) && $("calcHist").children.length) inp.value = "Ans";
