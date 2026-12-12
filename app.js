@@ -68,6 +68,7 @@
   // the city a student lives in changes pay (BLS metro pay compared with Chicago), income taxes, and rent
   const STATES = { IL: "Illinois", NY: "New York City", CA: "California", TX: "Texas", DC: "Washington, DC", PA: "Pennsylvania", FL: "Florida", GA: "Georgia", MA: "Massachusetts", AZ: "Arizona", NV: "Nevada", IN: "Indiana", MO: "Missouri" };
   const stateOf = (C) => STATES[(C.name || "").split(", ").pop()] || C.name;
+  const chiOf = () => (window.EXAM_CITIES || [])[0] || { rent2: 2011, goods: 107.3, col: 103.6 }; // Chicago, the starting point
   const cityOf = () => (window.EXAM_CITIES || [])[Number(S && S.city) || 0] || { name: "Chicago, IL", pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15 };
   const localize = (c, C) => {
     C = C || cityOf(); const p = C.pay || 1;
@@ -117,7 +118,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / 2011, goodsF: (cityOf().goods || 107.3) / 107.3,
+      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -586,7 +587,7 @@
     const baseRent = (age) => 0.3 * F.salary / 12 * up(age, L.start) * (isWed(age) ? 2 : 1);
     // a 1-bedroom apartment in that city: Zillow's typical rent when data.js has it, otherwise an estimate from home values
     const rent1 = (age) => (cityData(city.name).rent1 || city.rent1 || 600 + cityValue * 0.0028) * up(age, 18);
-    const shareRent = (age) => 1000 * K * ((city.rent2 || 2011) / 2011) * up(age, 18); // your half of a 2-bedroom, scaled to the city
+    const shareRent = (age) => 1000 * K * ((city.rent2 || 2011) / (chiOf().rent2 || 2011)) * up(age, 18); // your half of a 2-bedroom, scaled to the city
     const rent2 = (age) => (city.rent2 || rent1(18) * 1.3) * up(age, 18); // a married couple rents a whole 2-bedroom (HUD)
     const aptCost = (age) => (isWed(age) ? rent2(age) : apt === "single" ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
@@ -1264,7 +1265,8 @@
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     sel.disabled = !!S.started;
     const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 350, phone: 100 };
-    const mins = (X) => ({ rent: BR0.rent * (X.rent2 || 2011) / 2011, food: BR0.food * (X.goods || 107.3) / 107.3, transport: BR0.transport * (X.goods || 107.3) / 107.3, phone: BR0.phone * (X.goods || 107.3) / 107.3 });
+    const DK = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1, gC = CHI.goods || 107.3, rC = CHI.rent2 || 2011;
+    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC });
     const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
     const vs = (x, unit) => (Math.abs(x - 1) < 0.005 ? "the same as Chicago" : `about <strong>${pct(x)} ${x > 1 ? "more" : "less"}</strong> than Chicago${unit || ""}`);
     const here = k > 0, picked = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
@@ -1289,7 +1291,7 @@
         <tr><td>📱 Phone &amp; internet</td><td>at least ${r10(mH.phone)}</td>${here ? `<td>${r10(mC.phone)}</td>` : ""}</tr>
       </tbody></table>
       <p>Your budget question uses these minimums.${picked ? "" : " Pick a career below to see your pay here."}</p>
-      <details class="minwage-list"><summary>⏱️ Minimum wage in every state on the list (2026)</summary>
+      <details class="minwage-list"><summary>⏱️ Minimum wage in every state on the list (${esc(String(((window.EXAM_DATA || {}).minWageAsOf || "2026").slice(0, 4)))})</summary>
         <p class="muted">The federal minimum wage is $7.25 an hour. States and some cities set a higher one.</p>
         <table class="cs-table"><tbody>${CITIES.slice().sort((x, y) => y.minWage - x.minWage || stateOf(x).localeCompare(stateOf(y))).filter((x, i, arr) => arr.findIndex((z) => stateOf(z) === stateOf(x)) === i).map((x) => `<tr${stateOf(x) === stateOf(C) ? ' class="picked"' : ""}><td>${esc(stateOf(x))}</td><td>${money(x.minWage)}${x.minWage <= 7.25 ? " (federal)" : ""}</td></tr>`).join("")}</tbody></table>
       </details>`;
