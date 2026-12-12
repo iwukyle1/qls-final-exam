@@ -159,6 +159,16 @@
   ];
   function buildPanel() {
     if ($("calcPanel")) return;
+    const st = document.createElement("style");
+    st.textContent = `.calc-dist{flex-wrap:wrap;gap:6px}.calc-how-btn{background:#334155!important;color:#f8fafc!important}
+.calc-wiz-sub{font-family:system-ui,sans-serif;font-size:.78rem;color:#94a3b8;font-weight:400}
+.calc-step{margin:8px 0 4px;font-size:.85rem;color:#e5e7eb}.calc-step code{background:#3f4652;padding:0 4px;border-radius:4px}
+.calc-kind{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}.calc-kind .calc-act{font-size:.8rem;padding:6px 8px}
+.calc-kind .calc-act.on{outline:3px solid #facc15;outline-offset:1px}
+.calc-guide{margin-top:10px;padding:10px 12px;border:1px solid #475569;border-radius:10px;background:#0b1220;color:#e5e7eb;font-size:.85rem}
+.calc-guide p{margin:6px 0}.calc-guide ol{margin:6px 0;padding-left:20px}.calc-guide ul{margin:4px 0;padding-left:18px}.calc-guide li{margin:3px 0}
+.calc-guide code{background:#3f4652;padding:0 4px;border-radius:4px;color:#f8fafc}`;
+    document.head.appendChild(st);
     const btn = document.createElement("button");
     btn.id = "calcBtn"; btn.type = "button"; btn.className = "calc-fab no-print"; btn.hidden = true;
     btn.innerHTML = "🧮 Calculator"; btn.setAttribute("aria-label", "Open the graphing calculator");
@@ -170,14 +180,18 @@
         <div class="calc-screen" id="calcHist" aria-live="polite"></div>
         <input id="calcIn" class="calc-in" type="text" autocomplete="off" spellcheck="false" aria-label="Type a calculation, then press Enter" placeholder="Type, then press ENTER">
         <div class="calc-keys">${KEYS.map(([l, v]) => `<button type="button" data-k="${v}" class="${/^(ENTER)$/.test(v) ? "enter" : /^(CLEAR|DEL)$/.test(v) ? "clr" : /^[0-9.]$/.test(v) ? "num" : ""}">${l}</button>`).join("")}</div>
-        <div class="calc-row calc-dist"><button type="button" class="calc-act" id="calcNcdfOpen">normalcdf(</button></div>
+        <div class="calc-row calc-dist"><button type="button" class="calc-act" id="calcNcdfOpen">normalcdf(</button><button type="button" class="calc-act calc-how-btn" id="calcNcdfHow">❓ How to use normalcdf</button></div>
         <div class="calc-wiz" id="calcNcdf" hidden>
-          <p class="calc-wiz-h"><strong>normalcdf</strong></p>
-          <label>lower: <input id="ncLo" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"></label>
-          <label>upper: <input id="ncHi" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"></label>
-          <label>μ: <input id="ncMu" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value="0"></label>
-          <label>σ: <input id="ncSd" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" value="1"></label>
-          <p class="calc-hint">No lower bound? Use <code>−1E99</code>. No upper bound? Use <code>1E99</code>.</p>
+          <p class="calc-wiz-h"><strong>normalcdf</strong> <span class="calc-wiz-sub">finds the share of a Normal curve between two numbers</span></p>
+          <p class="calc-step"><b>1.</b> What does the question ask about?</p>
+          <div class="calc-kind"><button type="button" class="calc-act" data-nk="below">Less than a number</button><button type="button" class="calc-act" data-nk="between">Between two numbers</button><button type="button" class="calc-act" data-nk="above">More than a number</button></div>
+          <p class="calc-step" id="ncKindTip"><b>2.</b> Fill in all four boxes. Press Enter to go to the next box.</p>
+          <label>lower: <input id="ncLo" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="smallest value"></label>
+          <label>upper: <input id="ncHi" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="largest value"></label>
+          <label>μ: <input id="ncMu" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="the mean"></label>
+          <label>σ: <input id="ncSd" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="the standard deviation"></label>
+          <p class="calc-hint">No lower limit (“less than”)? lower is <code>−1E99</code>. No upper limit (“more than”)? upper is <code>1E99</code>. Type the numbers without the % sign: 12% is <code>12</code>.</p>
+          <p class="calc-step"><b>3.</b> Press <strong>Paste</strong>. The answer is a decimal. <strong>× 100</strong> makes it a percent.</p>
           <p class="calc-wiz-err" id="ncErr" aria-live="polite"></p>
           <div class="calc-row"><button type="button" class="calc-act" id="ncPaste">Paste</button><button type="button" class="calc-act calc-cancel" id="ncCancel">Cancel</button></div>
         </div>
@@ -204,9 +218,28 @@
           <li>Powers: <code>1.08^30</code>. Roots: <code>√(49)</code>. Percent: type the decimal, like <code>0.0765</code>.</li>
           <li><code>Ans</code> is your last answer, so <code>Ans×12</code> works.</li>
           <li>Stats: put data in L1 (and L2), then press <strong>1-Var Stats</strong> or <strong>LinReg</strong>. Sx is the sample standard deviation, σx is the population one.</li>
-          <li>Normal: press <strong>normalcdf(</strong> and fill in lower, upper, μ, σ, then <strong>Paste</strong>. Or type <code>normalcdf(−1E99, 85, 70, 10)</code>, <code>invNorm(0.9, 70, 10)</code>.</li>
+          <li>Normal: see <strong>How to use normalcdf</strong> below.</li>
           <li>Graph: type Y1 with <code>x</code>, then press GRAPH. Use TRACE to find y for any x.</li>
         </ul>
+        <div class="calc-guide" id="calcNcdfGuide">
+          <p><strong>📊 How to use normalcdf</strong></p>
+          <p>normalcdf tells you what share of a Normal curve falls between a <b>lower</b> number and an <b>upper</b> number.</p>
+          <ol>
+            <li>Go to the <strong>Calc</strong> tab and press <strong>normalcdf(</strong>.</li>
+            <li>Pick what the question asks about:
+              <ul>
+                <li><b>Less than</b> a number (“below,” “lose money,” “under”): lower = <code>−1E99</code>, upper = that number.</li>
+                <li><b>More than</b> a number (“above,” “over,” “gain more than”): lower = that number, upper = <code>1E99</code>.</li>
+                <li><b>Between</b> two numbers: lower = the smaller one, upper = the bigger one.</li>
+              </ul></li>
+            <li>Type the mean in <b>μ</b> and the standard deviation in <b>σ</b>. Leave off % and $ signs.</li>
+            <li>Press <strong>Paste</strong>. The calculator shows a decimal, like <code>0.9332</code>.</li>
+            <li>For a percent, multiply by 100: <code>0.9332 × 100 = 93.32%</code>. The calculator shows this for you too.</li>
+          </ol>
+          <p><b>Example:</b> Test scores are Normal with mean 70 and SD 10. What percent of students score <b>below 85</b>?<br>“Below” means less than, so lower = <code>−1E99</code>, upper = <code>85</code>, μ = <code>70</code>, σ = <code>10</code>.<br>normalcdf(−1E99, 85, 70, 10) = 0.9332, so about <b>93.32%</b>.</p>
+          <p><b>“Lose money”</b> means a return below 0, so upper = <code>0</code>.</p>
+          <div class="calc-row"><button type="button" class="calc-act" id="calcNcdfTry">Try the example</button></div>
+        </div>
       </div>`;
     document.body.appendChild(btn); document.body.appendChild(pn);
     btn.addEventListener("click", () => open(true));
@@ -238,6 +271,28 @@
       if (on) $("ncLo").focus(); else inp.focus();
     };
     $("calcNcdfOpen").addEventListener("click", () => ncOpen(true));
+    $("calcNcdfHow").addEventListener("click", () => showHelp());
+    const KIND_TIP = {
+      below: "<b>2.</b> Less than: lower is <code>−1E99</code> (no lower limit). Type the number in <b>upper</b>, then μ and σ.",
+      above: "<b>2.</b> More than: upper is <code>1E99</code> (no upper limit). Type the number in <b>lower</b>, then μ and σ.",
+      between: "<b>2.</b> Between: type the smaller number in <b>lower</b> and the bigger one in <b>upper</b>, then μ and σ.",
+    };
+    wiz.querySelectorAll("[data-nk]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.nk;
+      wiz.querySelectorAll("[data-nk]").forEach((x) => x.classList.toggle("on", x === b));
+      $("ncKindTip").innerHTML = KIND_TIP[k];
+      if (k === "below") { $("ncLo").value = "−1E99"; if (/1E99/.test($("ncHi").value)) $("ncHi").value = ""; $("ncHi").focus(); }
+      else if (k === "above") { $("ncHi").value = "1E99"; if (/1E99/.test($("ncLo").value)) $("ncLo").value = ""; $("ncLo").focus(); }
+      else { ["ncLo", "ncHi"].forEach((id) => { if (/1E99/.test($(id).value)) $(id).value = ""; }); $("ncLo").focus(); }
+    }));
+    $("calcNcdfTry").addEventListener("click", () => {
+      pn.querySelector('[data-ct="calc"]').click();
+      ncOpen(true);
+      wiz.querySelector('[data-nk="below"]').click();
+      $("ncHi").value = "85"; $("ncMu").value = "70"; $("ncSd").value = "10";
+      $("ncErr").textContent = "Example filled in. Press Paste to see the answer.";
+      $("ncPaste").focus();
+    });
     $("ncCancel").addEventListener("click", () => ncOpen(false));
     const ncPaste = () => {
       const vals = ncIds.map((id) => $(id).value.trim().replace(/−|–/g, "-"));
@@ -249,6 +304,8 @@
       ncOpen(false);
       inp.value = `normalcdf(${vals.join(",")})`;
       run();
+      const last = $("calcHist").lastChild;
+      if (last && !last.querySelector(".err") && typeof ans === "number" && isFinite(ans)) line("As a percent: Ans × 100", show(Math.round(ans * 1e6) / 1e4) + "%");
     };
     $("ncPaste").addEventListener("click", ncPaste);
     ncIds.forEach((id) => $(id).addEventListener("focus", (e) => e.target.select()));
@@ -354,6 +411,12 @@
     if (!f) { out.textContent = "Type Y1 first."; return; }
     const y = f(x); out.textContent = isFinite(y) ? `Y1 = ${show(y)}` : "Y1 is undefined there";
   }
+  function showHelp() {
+    open(true);
+    const pn = $("calcPanel"); if (!pn || pn.hidden) return;
+    pn.querySelector('[data-ct="help"]').click();
+    const g = $("calcNcdfGuide"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "start" });
+  }
   function open(on) {
     buildPanel();
     $("calcPanel").hidden = !on || !available;
@@ -365,5 +428,6 @@
     // the exam calls this when the current question changes; the calculator only shows on calculation questions
     setAvailable(on) { buildPanel(); available = !!on; $("calcBtn").hidden = !available; if (!available) open(false); },
     evaluate: (s) => evaluate(s), show, Phi, invPhi, quartiles,
+    ncdfHelp: () => showHelp(), // opens the calculator to "How to use normalcdf"
   };
 })();
