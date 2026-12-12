@@ -149,6 +149,8 @@
         const order = d.choices.map((_, i) => i);
         for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
         q.order = order; // order[displayPos] = original index; original index 0 is correct
+        // accommodation: show one fewer wrong answer
+        if (S.acc && S.acc.reduced && d.choices.length >= 4) q.order = order.filter((o) => o !== d.choices.length - 1);
       } else {
         const R = helper(rand, careerOf()); R.prev = built;
         Object.assign(q, d.gen(R));
@@ -282,6 +284,21 @@
     $("exam").innerHTML = html;
     observeChapters();
   }
+  // ---------- read aloud (text to speech) for any question or life choice ----------
+  const canSpeak = () => "speechSynthesis" in window;
+  const speakBtn = (target) => (canSpeak() ? `<button type="button" class="speak-btn no-print" data-speak="${target}" aria-label="Read this out loud" title="Read this out loud">🔊</button>` : "");
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-speak]"); if (!b || !canSpeak()) return;
+    const el = $(b.dataset.speak); if (!el) return;
+    const wasMe = b.classList.contains("speaking");
+    speechSynthesis.cancel(); document.querySelectorAll(".speaking").forEach((x) => x.classList.remove("speaking"));
+    if (wasMe) return;
+    const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open])").forEach((x) => x.remove());
+    const text = clone.innerText.replace(/[🎯🔀📊💵🎓💼💳🚀🤝💍🚗🏠👶📉🛟💬]/gu, "").replace(/\$/g, " dollars ").replace(/\s+/g, " ").trim();
+    const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.lang = "en-US";
+    u.onend = u.onerror = () => b.classList.remove("speaking");
+    b.classList.add("speaking"); speechSynthesis.speak(u);
+  });
   // ---------- life choices (choose your own adventure; never graded) ----------
   const CHOICES = window.EXAM_CHOICES || [];
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
@@ -360,6 +377,48 @@
     const hYrs = clampAge(ch.hustleYrs, 1, Math.max(1, R - L.start), 5);
     const hMo = hOpt ? hOpt.rate * hHrs * 52 / 12 * HUSTLE_KEEP : 0;
     L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: hOpt ? L.gstream(hMo, L.start, L.start + hYrs, 18) : 0 };
+    // emergency fund: months of expenses (needs + wants, about 80% of take-home) saved in a money market
+    // account at about 4% before investing starts; the fund stays there and counts toward net worth
+    L.efExp = F.takeHome * 0.8 * up(L.free, L.start);
+    L.efAmt = (m) => m * L.efExp;
+    L.efSplit = ch.efMode === "split";
+    L.efMonths = (m) => Math.ceil(L.efAmt(m) / (L.S * up(L.free, L.start) * (L.efSplit ? 0.5 : 1)));
+    L.efTime = (m) => { const n = L.efMonths(m); return n < 12 ? `${n} months` : `${Math.floor(n / 12)} year${n >= 24 ? "s" : ""}${n % 12 ? ` ${n % 12} months` : ""}`; };
+    // first: nothing goes to the 401(k) (so no match) until the fund is full; split: half of the 20% plus the full match keeps going in
+    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.S / 2 : L.M) * up(age, L.start), L.free, L.free + t); };
+    // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
+    // or your own 1-bedroom. Married couples rent a 2-bedroom until they buy. Then: buy a condo, townhome, or
+    // single-family home at the age you choose, or keep renting.
+    const city = (window.EXAM_CITIES || [])[Number(ch.homeCity) || 0] || { name: "", value: 360000, tax: 0.012 };
+    const apt = ch.aptType === "single" ? "single" : "share";
+    const hType = ["condo", "town", "house", "rent"].includes(ch.homeType) ? ch.homeType : null;
+    const buying = hType && hType !== "rent";
+    const beds = [1, 2, 3, 4, 5].includes(Number(ch.homeBeds)) ? Number(ch.homeBeds) : hType === "condo" ? 2 : 3;
+    const baths = [1, 1.5, 2, 2.5, 3, 3.5].includes(Number(ch.homeBaths)) ? Number(ch.homeBaths) : 2;
+    const hAge = clampAge(ch.homeAge, L.start, R - 1, Math.max(L.start, L.fam.married ? L.fam.mAge + 2 : 32));
+    const typeF = { condo: 0.65, town: 0.8, house: 1 }[hType] || 1;
+    const bedF = { 1: 0.65, 2: 0.82, 3: 1, 4: 1.22, 5: 1.45 }[beds], bathF = { 1: 0.93, 1.5: 0.97, 2: 1, 2.5: 1.04, 3: 1.08, 3.5: 1.12 }[baths];
+    const price0 = city.value * typeF * bedF * bathF, priceB = price0 * Math.pow(1 + RAISE, hAge - 18);
+    // housing budget: about 30% of gross pay (two incomes once married); only spending above it cuts what you invest
+    const isWed = (age) => L.fam.married && age >= L.fam.mAge;
+    const baseRent = (age) => 0.3 * F.salary / 12 * up(age, L.start) * (isWed(age) ? 2 : 1);
+    const rent1 = (age) => (600 + city.value * 0.0028) * up(age, 18); // a 1-bedroom apartment in that city
+    const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : 1000 * up(age, 18));
+    const rentEnd = buying ? hAge : R;
+    const H = { apt, type: hType, buying, city, beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
+    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)), L.start, rentEnd);
+    H.delta = H.rentDelta;
+    if (buying) {
+      const loan = priceB * 0.9, r = 0.072 / 12, n = 360, pmt = loan * r / (1 - Math.pow(1 + r, -n));
+      const maint = { condo: 0.004, town: 0.006, house: 0.01 }[hType], hoa = { condo: 350, town: 250, house: 0 }[hType];
+      const bal = (k) => (k >= n ? 0 : loan * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1));
+      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < 108 ? loan * 0.005 / 12 : 0); };
+      const yrs = R - hAge, equity = priceB * Math.pow(1 + RAISE, yrs) - bal(Math.round(yrs * 12));
+      H.pmt = pmt; H.monthly = cost(hAge); H.equity = equity; H.buyBudget = baseRent(hAge);
+      H.buyDelta = equity - priceB * 0.13 * grow(yrs) - gsum((age) => Math.max(0, cost(age) - baseRent(age)), hAge, R);
+      H.delta += H.buyDelta;
+    }
+    L.home = H;
     return L;
   }
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
@@ -376,6 +435,14 @@
         const H = L.hustle;
         if (!H.opt) return { c, opt: { key: "none", label: "No side hustle", note: "That's fine: your main job and your 20% can still get you there. A side hustle is a way to get there faster." }, delta: 0 };
         return { c, opt: { key: H.opt.key, label: `${H.opt.name}, ${H.hrs} hours a week for ${H.yrs} ${H.yrs === 1 ? "year" : "years"}`, note: `You invest about ${L.m(H.monthly)} a month after taxes from age ${L.start} to ${L.start + H.yrs}, and it keeps growing until you retire.` }, delta: H.delta };
+      }
+      if (c.home) {
+        if (!ch.aptType && !ch.homeType) return { c, opt: null, delta: 0 };
+        const H = L.home, nm = { condo: "condo", town: "townhome", house: "single-family home" }[H.type];
+        const first = H.apt === "single" ? `my own 1-bedroom in ${H.city.name}` : `a shared apartment in ${H.city.name}`;
+        const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)})` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
+        const note = H.buying ? `About ${L.m(H.monthly)} a month at first. The mortgage payment stays the same while your pay grows, and the home is worth about ${L.m(H.equity)} to you on Retirement Day.` : "Rent goes up every year, and you never build home equity.";
+        return { c, opt: { key: "home", label, note }, delta: H.delta };
       }
       if (c.kids) {
         if (ch.kids == null) return { c, opt: null, delta: 0 };
@@ -398,9 +465,22 @@
     const res = lifeResult(), L = res ? res.L : null;
     const ch = S.choices || {}, key = ch[c.id], lock = S.locked, dis = lock ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : c.hustle ? "Pick an option" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
+    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : c.hustle || c.home ? "Pick an option" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
     let body = "";
-    if (c.hustle && L) {
+    if (c.home && L) {
+      const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+      body = `<div class="lc-fields"><label>City <select data-lc="homeCity"${dis}>${CITIES.map((x, k) => `<option value="${k}"${H.city === x ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label></div>`;
+      body += `<p class="lc-q"><strong>${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?</strong> Your housing budget is about ${L.m(H.budget)} a month to start (30% of your pay before taxes).</p>`;
+      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(1000 * L.up(L.start, 18))} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
+      body += `<p class="lc-q"><strong>Will you buy a home? If so, what kind?</strong></p>`;
+      body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", "I'll keep renting and never buy."]]);
+      if (H.buying) {
+        body += `<div class="lc-fields"><label>Age you buy <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
+          <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
+          <label>Bathrooms <select data-lc="homeBaths"${dis}>${[1, 1.5, 2, 2.5, 3, 3.5].map((b) => `<option value="${b}"${H.baths === b ? " selected" : ""}>${b}</option>`).join("")}</select></label></div>`;
+        body += `<p class="muted">Estimated price: <strong>${L.m(H.price0)}</strong> today, about <strong>${L.m(H.priceB)}</strong> at age ${H.age}. Down payment and closing costs: ${L.m(H.priceB * 0.13)}. Monthly cost at first: about <strong>${L.m(H.monthly)}</strong> (mortgage ${L.m(H.pmt)}, plus taxes, insurance, upkeep${H.type !== "house" ? ", HOA" : ""}, and mortgage insurance). Your housing budget at ${H.age}: about ${L.m(H.buyBudget)} a month.</p>`;
+      }
+    } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
       body = `<div class="lc-options"><label class="lc-opt${hk === "none" ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="none"${hk === "none" ? " checked" : ""}${dis}> <span>No side hustle. I'll focus on my main job.</span></label>${opts.map((o) => `<label class="lc-opt${hk === o.key ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="${o.key}"${hk === o.key ? " checked" : ""}${dis}> <span>${esc(o.label)} <span class="muted">(about ${money0(o.rate)} an hour)</span></span></label>`).join("")}</div>`;
       if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - L.start)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus 25% for taxes = about <strong>${L.m(H.monthly)} a month</strong> to invest.</p>`;
@@ -420,12 +500,13 @@
         body += `<div class="lc-options">${COLLEGE_OPTS.map(([k, t]) => `<label class="lc-opt${cl === k ? " picked" : ""}"><input type="radio" name="lcs-college" value="${k}"${cl === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
         body += it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see what it does to your net worth on Retirement Day.</p>`;
       }
-    } else if (!c.hustle) {
+    } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
+      if (c.id === "lc_efund" && L) { const md = ch.efMode; body += `<p class="lc-q"><strong>Fill the fund first, or build it and invest at the same time?</strong></p><div class="lc-options">${[["first", "Fill my emergency fund first, then start investing."], ["split", "Do both: half of my 20% to the fund and half to my 401(k), so I still get the full match."]].map(([k, t]) => `<label class="lc-opt${md === k ? " picked" : ""}"><input type="radio" name="lcs-efMode" value="${k}"${md === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
     }
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>doesn't affect your score</strong>, only your Retirement Day net worth</p>
-      <h3>${c.emoji} ${esc(c.title)}</h3><p class="lc-story">${L ? c.story(L) : ""}</p>
+      <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett ? `<p class="lc-buffett">💬 <strong>Warren Buffett tip:</strong> ${esc(c.buffett)}</p>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
       <div id="lce-${c.id}">${effect}</div></div>`;
   }
@@ -489,7 +570,7 @@
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
     const checkBtn = !S.locked && maxChecksOf(q) > 0 && (st === "open" || st === "retry")
       ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again (½ credit)" : "Check"}</button>` : "";
-    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${q.prompt}${q.goal ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
+    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${speakBtn(`q-${q.id}`)}${q.prompt}${q.goal ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}" aria-live="polite">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
   }
   function feedback(q, st) {
     const c = checksOf(q);
@@ -555,6 +636,8 @@
       h += `</tbody></table>`;
     });
     const lv = S.leaves || [];
+    const acc = accList(), br = S.breaks || [];
+    if (acc.length || br.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Accommodations:</strong> ${acc.length ? acc.join(", ") : "none"}${br.length ? ` · <strong>Breaks:</strong> ${br.length}, ${fmtDur(br.reduce((t, b) => t + (b.back - b.at), 0))} in all` : ""}</p>`);
     if (lv.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Times the student left the exam (${lv.length}, ${fmtDur(awayMs())} in all):</strong> ${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
@@ -864,8 +947,9 @@
   const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const inFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   const needFS = () => CFG.requireFullscreen !== false && fsOK();
-  const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, ((S && S.leaves) || []).length * (CFG.leavePenalty || 0));
-  const watching = () => S && S.started && !S.locked;
+  const penaltyEach = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
+  const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, ((S && S.leaves) || []).length * penaltyEach());
+  const watching = () => S && S.started && !S.locked && !S.onBreak;
   let away = false;
   // time away: each leave records when it started (at) and when the student came back (back)
   const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} sec` : `${s} sec`; };
@@ -888,8 +972,8 @@
     const n = (S.leaves || []).length, last = (S.leaves || [])[n - 1];
     const lastTime = last && last.back ? ` You were away for <strong>${fmtDur(last.back - last.at)}</strong>.` : "";
     $("leaveText").innerHTML = counted
-      ? `You left the exam (a new tab, a new window, another app, minimizing, or leaving full screen).${lastTime} <strong>${ptsTxt(CFG.leavePenalty)} points</strong> came off your score.<br>You've left <strong>${n} time${n === 1 ? "" : "s"}</strong>, for <strong>${fmtDur(awayMs())}</strong> in all and <strong>−${ptsTxt(leavePts())} points</strong> so far. Your teacher will see this.`
-      : `This exam runs in <strong>full screen</strong>. Opening a new tab or window, switching apps, or leaving full screen takes <strong>${ptsTxt(CFG.leavePenalty)} points</strong> off your score each time.`;
+      ? `You left the exam (a new tab, a new window, another app, minimizing, or leaving full screen).${lastTime} ${penaltyEach() ? `<strong>${ptsTxt(penaltyEach())} points</strong> came off your score.` : "It was recorded for your teacher."}<br>You've left <strong>${n} time${n === 1 ? "" : "s"}</strong>, for <strong>${fmtDur(awayMs())}</strong> in all and <strong>−${ptsTxt(leavePts())} points</strong> so far. Your teacher will see this.`
+      : `This exam runs in <strong>full screen</strong>. Opening a new tab or window, switching apps, or leaving full screen ${penaltyEach() ? `takes <strong>${ptsTxt(penaltyEach())} points</strong> off your score each time` : "is recorded for your teacher"}.`;
     $("leaveBack").textContent = needFS() ? "Return to full screen and keep going" : "Back to my exam";
     $("leaveOverlay").hidden = false;
   }
@@ -918,6 +1002,50 @@
   window.addEventListener("focus", () => setTimeout(() => { markReturn(); backOnExam(false); }, 50));
   $("leaveBack").addEventListener("click", () => { if (needFS() && !inFS()) goFS(); setTimeout(() => backOnExam(true), 300); });
 
+  // ---------- accommodations (IEP / 504), set by the teacher with the PIN ----------
+  const ACC_NAMES = { time: "extended time", breaks: "breaks", noPenalty: "no points off for leaving the exam", reduced: "fewer answer choices", readAloud: "read aloud" };
+  function accList() { const A = (S && S.acc) || {}; const out = []; if (A.time > 1) out.push(`${A.time}× ${ACC_NAMES.time}`); ["breaks", "noPenalty", "reduced"].forEach((k) => A[k] && out.push(ACC_NAMES[k])); return out; }
+  function applyAcc() {
+    const A = (S && S.acc) || {};
+    const mins = Math.round(CFG.examMinutes * (A.time || 1));
+    $("minutesText").textContent = mins;
+    $("accTimeNote").hidden = !(A.time > 1);
+    $("breakBtn").hidden = !(A.breaks && S.started && !S.locked);
+    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(penaltyEach())));
+    const list = accList();
+    $("accSummary").textContent = list.length ? `On for this student: ${list.join(", ")}.` : "No accommodations are on.";
+    document.documentElement.classList.toggle("text-lg", S.textSize === 1);
+    document.documentElement.classList.toggle("text-xl", S.textSize === 2);
+    $("textBtn").setAttribute("aria-pressed", String(!!S.textSize));
+    $("textBtn").textContent = ["A+ Bigger text", "A++ Biggest text", "A Normal text"][S.textSize || 0];
+  }
+  $("accUnlock").addEventListener("click", () => {
+    if ($("accPin").value.trim() !== String(CFG.teacherPin)) { $("accMsg").hidden = false; $("accMsg").textContent = "That PIN isn't right."; return; }
+    $("accMsg").hidden = true; $("accFields").disabled = false; $("accPin").value = "";
+    const A = S.acc || {};
+    $("accTime").value = String(A.time || 1); ["breaks", "noPenalty", "reduced"].forEach((k) => ($("acc_" + k).checked = !!A[k]));
+  });
+  $("accSave").addEventListener("click", () => {
+    if (S.started && !S.locked && $("acc_reduced").checked !== !!(S.acc && S.acc.reduced)) { /* changing answer choices mid-exam rebuilds the questions */ }
+    S.acc = { time: Number($("accTime").value) || 1, breaks: $("acc_breaks").checked, noPenalty: $("acc_noPenalty").checked, reduced: $("acc_reduced").checked };
+    save(); build(); if (S.started) render(); applyAcc(); renderLeaveNote();
+    $("accFields").disabled = true; $("accMsg").hidden = false; $("accMsg").textContent = "Saved. The panel is locked again.";
+  });
+  $("textBtn").addEventListener("click", () => { S.textSize = ((S.textSize || 0) + 1) % 3; save(); applyAcc(); });
+  // breaks: leaving the exam during a break is not counted
+  $("breakBtn").addEventListener("click", () => {
+    if (!S.started || S.locked) return;
+    S.onBreak = Date.now(); save();
+    $("breakOverlay").hidden = false;
+    if (canSpeak()) speechSynthesis.cancel();
+  });
+  $("breakBack").addEventListener("click", () => {
+    if (S.onBreak) { S.breaks = S.breaks || []; S.breaks.push({ at: S.onBreak, back: Date.now() }); }
+    S.onBreak = null; away = false; save();
+    $("breakOverlay").hidden = true;
+    if (needFS() && !inFS()) goFS();
+  });
+
   // start
   $("startBtn").addEventListener("click", () => {
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
@@ -934,6 +1062,7 @@
     build();
     save();
     render();
+    applyAcc();
     confetti(null, 30);
     window.scrollTo({ top: 0 });
   });
@@ -955,8 +1084,9 @@
     closeModal("submitConfirm");
     const G = computeGrade();
     S.final = { got: G.got, total: G.total, when: new Date().toISOString(), minutes: S.started ? Math.round((Date.now() - S.started) / 60000) : null };
-    S.locked = true;
+    S.locked = true; S.onBreak = null;
     S.final.leaves = (S.leaves || []).length; S.final.penalty = G.penalty;
+    $("breakBtn").hidden = true;
     rememberLock();
     $("leaveOverlay").hidden = true; away = false;
     try { if (inFS()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ }
@@ -1093,11 +1223,13 @@
     save();
     render();
     setInterval(tick, 1000);
-    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(CFG.leavePenalty || 0)));
+    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(penaltyEach())));
     document.querySelectorAll(".leaveMax").forEach((el) => (el.textContent = ptsTxt(CFG.maxLeavePenalty || 0)));
     document.querySelectorAll(".leave-rule").forEach((el) => (el.hidden = !CFG.leavePenalty));
     { const l = S.leaves && S.leaves[S.leaves.length - 1]; if (l && !l.back) { l.back = Date.now(); save(); } }
     renderLeaveNote();
+    applyAcc();
+    if (S.onBreak && !S.locked) $("breakOverlay").hidden = false;
     // came back to an exam in progress (reload): ask for full screen again before continuing
     if (watching() && needFS() && !inFS()) showLeave(false);
   }
