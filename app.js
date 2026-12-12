@@ -1030,8 +1030,16 @@
     $("textBtn").setAttribute("aria-pressed", String(!!S.textSize));
     $("textBtn").textContent = ["A+ Bigger text", "A++ Biggest text", "A Normal text"][S.textSize || 0];
   }
-  $("accUnlock").addEventListener("click", () => {
-    if ($("accPin").value.trim() !== String(CFG.teacherPin)) { $("accMsg").hidden = false; $("accMsg").textContent = "That PIN isn't right."; return; }
+  async function accCodeOK(code) {
+    if (!CFG.accPinHash) return code === String(CFG.teacherPin);
+    if (!(window.crypto && crypto.subtle)) return false;
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("qls-acc:" + code));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("") === CFG.accPinHash;
+  }
+  $("accPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("accUnlock").click(); });
+  $("accUnlock").addEventListener("click", async () => {
+    const code = $("accPin").value.trim(); $("accPin").value = "";
+    if (!code || !(await accCodeOK(code))) { $("accMsg").hidden = false; $("accMsg").textContent = "That code isn't right."; $("accFields").disabled = true; return; }
     $("accMsg").hidden = true; $("accFields").disabled = false; $("accPin").value = "";
     const A = S.acc || {};
     $("accTime").value = String(A.time || 1); ["breaks", "noPenalty", "reduced"].forEach((k) => ($("acc_" + k).checked = !!A[k]));
