@@ -579,11 +579,19 @@
     const kids = Math.max(0, Math.min(6, Number(ch.kids) || 0));
     const kAges = famKidAges(kids, ch, R);
     const spouse = married && kids ? (ch.spouse || "work") : "work";
+    // the wedding is paid from savings, then the couple refills savings over 1-3 years (the student picks how long),
+    // from wants, from what they invest, or half and half (the student picks). Only the part taken from investing
+    // changes Retirement Day.
+    const wedCost = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) : 0;
+    const wedYrs = [1, 2, 3].includes(Number(ch.wedYrs)) ? Number(ch.wedYrs) : 2, wedInv = [0, 50, 100].includes(Number(ch.wedRefill)) ? Number(ch.wedRefill) / 100 : 0.5;
+    const wedMo = wedCost / (12 * wedYrs);
+    L.wed = { cost: wedCost, yrs: wedYrs, inv: wedInv, mo: wedMo };
     const first = kids ? Math.min(...kAges) : 99, youngest5 = kids ? Math.max(...kAges) + 5 : 0;
     const spouseHome = (age) => kids && married && age >= first && (spouse === "home" || (spouse === "k5" && age < youngest5));
     const household = (useMarry, useKids) => gsum((age) => {
       let inv = age >= L.free ? L.M * payUp(age) : L.pre(age);
       if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * payUp(age);
+      if (useMarry && married && age >= mAge && age < mAge + wedYrs) inv -= wedMo * wedInv; // refilling savings after the wedding
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
         let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
@@ -593,8 +601,7 @@
       if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
       return Math.max(0, inv);
     }, Math.min(L.start, mAge), R);
-    const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) * grow(R - mAge) : 0;
-    const hM = household(true, false) - wedding, hK = household(true, true) - wedding;
+    const hM = household(true, false), hK = household(true, true);
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM };
     // health care in retirement: Medicare starts at 65; Fidelity's 2026 estimate for costs Medicare doesn't cover
     // (grown 5% a year to your retirement). Retiring before 65 means buying your own coverage until Medicare.
@@ -862,6 +869,12 @@
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       if (c.id === "lc_efund" && L) { const md = ch.efMode; body += `<p class="lc-q"><strong>Fill the fund first, or build it and invest at the same time?</strong></p><div class="lc-options">${[["first", "Fill my emergency fund first, then start investing."], ["split", "Do both: half of my 20% to the fund and half to my 401(k), so I still get the full match."]].map(([k, t]) => `<label class="lc-opt${md === k ? " picked" : ""}"><input type="radio" name="lcs-efMode" value="${k}"${md === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
+      if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
+        const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv;
+        body += `<p class="lc-q"><strong>Your wedding (about ${L.m(W.cost)} by then, since prices rise) is paid from your savings. How will you refill your savings, and how fast?</strong></p>
+          <div class="lc-fields"><label>Refill it from <select data-lc="wedRefill"${dis}>${[[0, "our wants (less fun money)"], [50, "half wants, half what we invest"], [100, "what we invest (invest less for a while)"]].map(([v, t]) => `<option value="${v}"${Math.round(W.inv * 100) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label><label>Refill it in <select data-lc="wedYrs"${dis}>${[1, 2, 3].map((y) => `<option value="${y}"${W.yrs === y ? " selected" : ""}>${y} year${y === 1 ? "" : "s"}</option>`).join("")}</select></label></div>
+          <p class="muted">That's about <strong>${L.m(W.mo)} a month</strong> for ${W.yrs} year${W.yrs === 1 ? "" : "s"}: ${fromWants > 0.5 ? `${L.m(fromWants)} less for wants` : ""}${fromWants > 0.5 && fromInv > 0.5 ? " and " : ""}${fromInv > 0.5 ? `${L.m(fromInv)} less invested` : ""}. ${fromInv > 0.5 ? "Only the money you don't invest changes your Retirement Day." : "Your investing keeps going, so the wedding doesn't change your Retirement Day. You just have less fun money for a while."}</p>`;
+      }
     }
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>not graded</strong></p>
       <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett ? `<details class="lc-experts"><summary>💬 What would 4 money experts say?</summary><p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
