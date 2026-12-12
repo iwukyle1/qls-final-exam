@@ -1000,20 +1000,20 @@
     const nOf = (id) => DEFS.findIndex((d) => d.id === id) + 1;
     const links = DEFS.map((d, i) => (d.uses ? `question ${i + 1} uses your answer to question ${nOf(d.uses)}` : "")).filter(Boolean);
     const joinAnd = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1]);
-    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Some answers build on each other: ${links.join("; ")}. Questions ${joinAnd(checkQs.map((x) => String(x.n)))} have a Check button so you can make sure an answer is right before you build on it.`;
+    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Questions ${joinAnd(checkQs.map((x) => String(x.n)))} have a Check button, because later questions use those answers.`;
     const twoChecks = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2;
     if (CHECK_PEN_CFG > 0 && cpen() === 0) {
       $("checkRule").innerHTML = `<strong>Your accommodation: wrong checks don't cost you any points.</strong>`;
       $("halfNote").textContent = `You get ${joinAnd([...new Set(checkQs.map((x) => maxChecksOf(x.d)))].sort((p, q) => q - p).map((n) => `${n} checks`))} per question.`;
     } else if (cpen() > 0) {
-      $("checkRule").innerHTML = `<strong>⚠️ Each wrong check takes ${penTxt(cpen())} off your score. A correct check costs nothing.</strong> Only check when you're sure.`;
+      $("checkRule").innerHTML = `<strong>⚠️ A wrong check costs ${penTxt(cpen())}. A correct check costs nothing.</strong>`;
       const pairs = [...new Set(checkQs.map((x) => `${maxChecksOf(x.d)} checks on a ${x.d.points}-point question`))];
-      $("halfNote").textContent = S && S.acc && S.acc.extraChecks ? `Your accommodation doubles your checks (${joinAnd(pairs)}).` : `You get as many checks as the question is worth in points (${joinAnd(pairs)}).`;
+      $("halfNote").textContent = S && S.acc && S.acc.extraChecks ? `Your accommodation doubles your checks (${joinAnd(pairs)}).` : `Checks per question = its points.`;
     } else $("halfNote").textContent = twoChecks ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
     document.querySelectorAll(".checkPts").forEach((el) => (el.textContent = penTxt(cpen())));
     document.querySelectorAll(".check-ack").forEach((el) => (el.hidden = !(cpen() > 0 && checkQs.length)));
     $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
-    if (Q.length) { $("qCount").textContent = Q.length; $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
+    if (Q.length) { if ($("qCount")) $("qCount").textContent = Q.length; if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
     renderCareers();
     renderRetire();
     if (!started) return;
@@ -1565,9 +1565,9 @@
     if (!S || S.v !== 1 || typeof S.seed !== "number") S = fresh();
     S = mergeKnown(S);
     build();
-    $("qCount").textContent = Q.length;
+    if ($("qCount")) $("qCount").textContent = Q.length;
     renderCareers();
-    $("ptsTotal").textContent = TOTAL();
+    if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL();
     if (S.period) $("periodIn").value = S.period;
     save();
     render();
