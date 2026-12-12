@@ -827,3 +827,6 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 
 .style-grid { margin: 8px 0 4px; }
 .style-opt .muted { display: block; margin-top: 2px; font-size: .9rem; }
+
+.finale-pkg { border: 3px solid var(--gold); background: #fffaf0; border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+.finale-pkg-h { font-size: 1.15rem; font-weight: 800; margin: 0 0 6px; }
