@@ -499,12 +499,16 @@
     ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
   ];
   // what the side hustle money does: part pays for living expenses and fun; the rest pays off student loans first, then gets invested
-  const HUSTLE_SAVE = 0.10; // at most 10% goes to paying off debt (then to investing); 90% pays for living expenses and fun
+  const HUSTLE_SAVE = 0.10; // while in school, 10% goes to paying off debt; 90% pays for living expenses and fun
+  const HUSTLE_SAVE_OPTS = [10, 20, 50, 75, 100]; // after school, the student picks the share for loans (then investing)
   function hustleNote(L) {
     const H = L.hustle, ageTxt = (a) => { const y = Math.floor(a + 1e-9), m = Math.round((a - y) * 12); return m ? `${y} and ${m} month${m === 1 ? "" : "s"}` : String(y); };
     if (!H.opt) return "";
     const sooner = L.free - H.freeAge, endAge = 18 + H.yrs;
-    let t = `You spend ${Math.round((1 - HUSTLE_SAVE) * 100)}% (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) on living expenses and fun. The other ${Math.round(HUSTLE_SAVE * 100)}% (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) goes to your student loans first: about ${L.m(H.toDebt)} in extra payments${L.start > 18 ? " (what you earn while in school goes to the loans when your payments start)" : ""}. `;
+    const pct = (x) => Math.round(x * 100) + "%", inSchool = L.start > 18, working = endAge > L.start;
+    let t = inSchool ? `While you're in school, ${pct(1 - HUSTLE_SAVE)} (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) pays for living expenses and fun, and ${pct(HUSTLE_SAVE)} (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) is saved for your student loans. ` : "";
+    if (working) t += `${inSchool ? "Once you're working" : "Each month"}, ${pct(H.save)} (about ${L.m(H.monthly * H.save)} a month) goes to your loans (then investing, once they're paid off)${H.save < 1 ? ` and ${pct(1 - H.save)} pays for living expenses and fun` : ""}. `;
+    t += `In all, about ${L.m(H.toDebt)} goes to extra loan payments. `;
     t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${L.free}, so you start investing your 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
     if (endAge > H.freeAge && sooner > 0.01) t += ` After your loans are paid off, your side hustle money is invested until you stop at age ${endAge}.`;
     return t;
@@ -632,10 +636,11 @@
     // a side hustle can start at 18, while the student is still in school. What you keep after expenses and taxes
     // pays off your student loans first (money earned while in school goes to the loans when payments start), so you're
     // debt-free sooner and start investing your 20% + match sooner. Once the loans are gone, the side hustle money is invested.
-    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: 0, freeAge: f.free, toDebt: 0, invested: 0 };
+    const hSave = HUSTLE_SAVE_OPTS.includes(Number(ch.hustleSave)) ? Number(ch.hustleSave) / 100 : 0.5;
+    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, save: hSave, delta: 0, freeAge: f.free, toDebt: 0, invested: 0 };
     if (hOpt) {
       const hEnd = Math.round((18 + hYrs) * 12), s0 = Math.round(f.start * 12), fv = (amt, k) => (k < R * 12 ? amt * Math.pow(1 + i, R * 12 - k - 1) : 0);
-      const hAt = (k) => (k >= 18 * 12 && k < hEnd ? hMo * HUSTLE_SAVE * up(k / 12, 18) : 0); // the rest pays for living expenses and fun
+      const hAt = (k) => (k >= 18 * 12 && k < hEnd ? hMo * (k < s0 ? HUSTLE_SAVE : hSave) * up(k / 12, 18) : 0); // the rest pays for living expenses and fun
       let pool = 0; for (let k = 18 * 12; k < Math.min(hEnd, s0); k++) pool += hAt(k);
       let D = F.debt, toDebt = Math.min(pool, D), extraFV = 0, k = s0;
       D -= toDebt; if (pool > toDebt) extraFV += fv(pool - toDebt, s0);
@@ -832,7 +837,7 @@
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
       body = `<div class="lc-options"><label class="lc-opt${hk === "none" ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="none"${hk === "none" ? " checked" : ""}${dis}> <span>No side hustle. I'll focus on my main job.</span></label>${opts.map((o) => `<label class="lc-opt${hk === o.key ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="${o.key}"${hk === o.key ? " checked" : ""}${dis}> <span>${esc(o.label)} <span class="muted">(about ${money0(o.rate)} an hour)</span></span></label>`).join("")}</div>`;
-      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - 18)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus ${Math.round(L.hustleTax * 100)}% for taxes (self-employment, federal, and state) = about <strong>${L.m(H.monthly)} a month</strong> you keep. (The pay per hour is already after your costs, like gas and supplies.) ${hustleNote(L)}</p>`;
+      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - 18)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label>${18 + H.yrs > L.start ? `<label>After school, how much goes to your loans (then investing)? <select data-lc="hustleSave"${dis}>${HUSTLE_SAVE_OPTS.map((p) => `<option value="${p}"${Math.round(H.save * 100) === p ? " selected" : ""}>${p}%</option>`).join("")}</select></label>` : ""}</div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus ${Math.round(L.hustleTax * 100)}% for taxes (self-employment, federal, and state) = about <strong>${L.m(H.monthly)} a month</strong> you keep. (The pay per hour is already after your costs, like gas and supplies.) ${hustleNote(L)}</p>`;
     } else if (c.kids) {
       const n = ch.kids == null ? "" : String(ch.kids), F = L ? L.fam : null;
       body = `<div class="lc-fields"><label>How many kids? <select data-lc="kids"${dis}><option value=""${n === "" ? " selected" : ""}>Choose…</option>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}"${n === String(k) ? " selected" : ""}>${k}</option>`).join("")}</select></label>`;
