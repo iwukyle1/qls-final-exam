@@ -815,3 +815,11 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .zoom-ctl button:hover:not(:disabled), .zoom-ctl button:focus-visible { background: #374151; }
 .zoom-ctl button:disabled { opacity: .4; cursor: default; }
 @media print { .zoom-ctl { display: none !important; } body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .footer { zoom: 1 !important; } }
+/* normalcdf prompt screen */
+.calc-wiz { background: #0b1220; border-radius: 10px; padding: 10px 12px; margin: 6px 0; color: #e5e7eb; }
+.calc-wiz-h { margin: 0 0 6px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.calc-wiz label { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; gap: 6px; margin: 5px 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.calc-wiz label input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 0; font: inherit; font-size: 1rem; }
+.calc-wiz .calc-hint { color: #cbd5e1; }
+.calc-wiz-err { color: #fca5a5; min-height: 1em; margin: 4px 0; font-size: .85rem; }
+.calc-cancel { background: #9ca3af; }
