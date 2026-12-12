@@ -219,11 +219,14 @@ window.EXAM_FINANCE = function (c) {
 // Budget minimums for needs (Chicago area, sharing a 2-bedroom apartment, Dec 2026) and the savings goal.
 //   rent: half of a typical Chicago 2-bedroom (about $1,870–$2,070 a month in 2026) plus utilities
 //   food: the USDA Low-Cost Food Plan for an adult 19–50 (about $335–$397 a month in May 2026)
-//   transport: minimum car insurance for a 20-year-old in Illinois (about $130 a month) plus gas and upkeep
+//   transport: gas, upkeep, and some bus or train fares (about $220 a month)
+//   insurance: minimum car insurance for a 20-year-old in Illinois (about $130 a month) plus renters insurance
+//     (about $14 a month, the NAIC average via the Insurance Information Institute, 2026), rounded to $145.
+//     Homeowners insurance is part of the cost of owning a home in the housing choice.
 //   phone: a phone plan plus a share of home internet
 // These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
 // and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
-window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 350, phone: 100, health: 136, saveShare: 0.10 }; // health: out-of-pocket care (CMS 2024 average)
+window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, saveShare: 0.10 }; // health: out-of-pocket care (CMS 2024 average)
 
 window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
@@ -348,7 +351,7 @@ window.EXAM_SECTIONS = [
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
         const saveMin = Math.ceil(F.takeHome * B0.saveShare);
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
-        const keys = ["rent", "food", "transport", "phone", "health"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
+        const keys = ["rent", "food", "transport", "insurance", "phone", "health"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
         const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
         const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : R.goodsF || 1)) / 10) * 10));
         return {
@@ -356,11 +359,11 @@ window.EXAM_SECTIONS = [
             <ol class="bud-rules">
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
-              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation (gas, upkeep, fares) at least ${R.money(B.transport)}, car &amp; renters insurance at least ${R.money(B.insurance)}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
               <li><strong>Save:</strong> at least ${R.money(saveMin)} (10%).</li>
             </ol>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
-          mins: { rent: B.rent, food: B.food, transport: B.transport, phone: B.phone, health: B.health },
+          mins: { rent: B.rent, food: B.food, transport: B.transport, insurance: B.insurance, phone: B.phone, health: B.health },
         };
       } },
 
@@ -962,8 +965,8 @@ window.EXAM_CHOICES = [
     orman: 'Orman says this is why she wants an 8-month emergency fund: so a job loss never forces you into debt or into your retirement money.',
     ask: (L) => `At age 40, your company closes and it takes <strong>4 months</strong> to find a new job. Your health insurance ends with the job, so you keep it with <strong>COBRA</strong>: the full price, about <strong>${L.m(L.cobraMo)} a month</strong>. How do you get through it?`,
     options: [
-      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cobra,
-        note: "Best choice: your fund carries you, and your 401(k) keeps growing untouched." },
+      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cobra - L.efUse40 * Math.pow(1.04, L.R - 40) - L.cardCost(Math.max(0, L.efNeed40 - L.efUse40), 40 + 4 / 12),
+        note: "Best choice: your fund carries you, and your 401(k) keeps growing untouched. Watch your emergency fund balance at the top drop by what you used." },
       { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12) - L.cobra,
         note: "Three years of credit card payments at 24% take a big bite out of what you could invest." },
       { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40) - L.cobra,
