@@ -1030,12 +1030,13 @@
     $("textBtn").setAttribute("aria-pressed", String(!!S.textSize));
     $("textBtn").textContent = ["A+ Bigger text", "A++ Biggest text", "A Normal text"][S.textSize || 0];
   }
-  async function accCodeOK(code) {
-    if (!CFG.accPinHash) return code === String(CFG.teacherPin);
-    if (!(window.crypto && crypto.subtle)) return false;
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("qls-acc:" + code));
-    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("") === CFG.accPinHash;
+  // teacher codes are checked against scrambled (SHA-256) versions stored in config.js
+  async function codeOK(code, salt, hash) {
+    if (!code || !hash || !(window.crypto && crypto.subtle)) return false;
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + code));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("") === hash;
   }
+  const accCodeOK = (code) => codeOK(code, "qls-acc:", CFG.accPinHash);
   // the accommodations panel appears only after the student agrees to the rules (stay on the exam)
   const showAccPanel = () => { $("accPanel").hidden = !$("ackLeave").checked; if ($("accPanel").hidden) { $("accPanel").open = false; $("accFields").disabled = true; } };
   $("ackLeave").addEventListener("change", showAccPanel);
@@ -1155,9 +1156,10 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop").forEach((bd) => (bd.hidden = true)); });
 
   // teacher reset
-  $("resetBtn").addEventListener("click", () => {
-    const m = $("resetMsg");
-    if ($("resetPin").value.trim() !== String(CFG.teacherPin)) { m.textContent = "Wrong PIN."; return; }
+  $("resetPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("resetBtn").click(); });
+  $("resetBtn").addEventListener("click", async () => {
+    const m = $("resetMsg"), code = $("resetPin").value.trim(); $("resetPin").value = "";
+    if (!(await codeOK(code, "qls-reset:", CFG.resetPinHash))) { m.textContent = "That code isn't right."; return; }
     if (!confirm("Erase this student's exam on this computer? This can't be undone.")) return;
     try {
       const locks = JSON.parse(localStorage.getItem(LOCKS) || "{}"); delete locks[S.seed]; localStorage.setItem(LOCKS, JSON.stringify(locks));
