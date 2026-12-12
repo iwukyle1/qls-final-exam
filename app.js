@@ -142,7 +142,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3),
+      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -171,6 +171,9 @@
   }
   const newSeed = () => (Math.floor(Math.random() * 2 ** 31) ^ Date.now()) >>> 0;
   const retireAge = () => (S && S.retireAge) || 67;
+  // investment style, picked on the start page: sets how fast the 401(k) grows
+  const styleOf = () => (window.EXAM_STYLES || []).find((x) => S && x.key === S.style) || null;
+  const styleRate = () => (styleOf() ? styleOf().rate : window.EXAM_GROWTH || 0.10);
   const fresh = () => ({ v: 1, seed: newSeed(), name: "", sid: "", period: "", career: null, retireAge: null, started: null, answers: {}, checks: {}, locked: false, final: null });
   const versionCode = () => S.seed.toString(36).toUpperCase().padStart(6, "0").slice(-6);
 
@@ -542,6 +545,7 @@
     const gsum = (fn, a, b) => { let t = 0; for (let k = Math.round(a * 12), e = Math.round(Math.min(b, R) * 12); k < e; k++) { const age = k / 12; t += fn(age) * Math.pow(1 + i, (R * 12 - k - 1)); } return t; };
     const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, payUp, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
       raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
+    L.style = styleOf();
     // car cycles from the age your loans are paid off until retirement (2026 U.S. average payments, rising 3% a year)
     const CAR = { used: { pay: CARPAY.used, years: 5, cycle: 8 }, new: { pay: CARPAY.new, years: 6, cycle: 10 }, lease: { pay: CARPAY.lease, years: 3, cycle: 3 } };
     L.carPay = CARPAY; L.K = K; L.mort = MORT; L.data = DATA; L.monthName = monthName;
@@ -723,10 +727,8 @@
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
   function famKidAges(n, ch, R) { const m = clampAge(ch.marryAge, 18, R - 1, 28), out = []; for (let k = 0; k < n; k++) out.push(clampAge((ch.kidAges || [])[k], 16, 50, Math.min(50, (ch.lc_marry && ch.lc_marry !== "no" ? m : 28) + 2 + 3 * k))); return out; }
   function lifeResult() {
-    const G = window.EXAM_GROWTH || 0.10, L8 = lifePlan(G); if (!L8) return null;
-    const ch = S.choices || {}, PORT = window.EXAM_PORTFOLIOS || {}, rate = PORT[ch.lc_fund] || G;
-    const L = Math.abs(rate - G) > 1e-9 ? lifePlan(rate) : L8; // your 401(k) grows at your portfolio's rate
-    L.feeCost = L.base - L8.base; // your portfolio compared with the plan (the S&P 500's 10% historical average)
+    const G = styleRate(), L8 = lifePlan(G); if (!L8) return null; // your 401(k) grows at your investment style's rate
+    const ch = S.choices || {}, L = L8;
     const order = (id) => QDEFS.findIndex((q) => q.id === id);
     const items = CHOICES.slice().filter(showChoice).sort((x, y) => order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
@@ -1022,7 +1024,7 @@
   function renderPrintSheet() {
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>`;
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div>${styleOf() ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}</div>`;
     const dt = (x) => new Date(x).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
@@ -1216,7 +1218,7 @@
     let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
     const E = f.E != null ? f.E : f.match, Mo = f.S + E;
-    const i = (window.EXAM_GROWTH || 0.10) / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
+    const i = styleRate() / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
     const hh = LR && LR.L.fam.married;
@@ -1482,6 +1484,16 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     S.retireAge = Number(b.dataset.retire); save(); renderRetire();
   });
 
+  // investment style picker (start page, step 4)
+  function renderStyle() {
+    const el = $("styleGrid"); if (!el) return;
+    el.innerHTML = (window.EXAM_STYLES || []).map((x) => `<label class="lc-opt style-opt${S.style === x.key ? " picked" : ""}"><input type="radio" name="examStyle" value="${x.key}"${S.style === x.key ? " checked" : ""}${S.started ? " disabled" : ""}> <span><strong>${esc(x.expert)}: ${esc(x.name)}.</strong> ${esc(x.mix)}. Expected growth: <strong>about ${(Math.round(x.rate * 10000) / 100)}% a year</strong> (${esc(x.growth)}, minus fees of ${esc(x.fee)}). Worst year: <strong>about −${x.drop}%</strong> (${x.worstYr}). <span class="muted">${esc(x.note)}</span></span></label>`).join("");
+  }
+  document.addEventListener("change", (e) => {
+    if (e.target.name !== "examStyle" || !S || S.started) return;
+    S.style = e.target.value; save(); renderStyle();
+  });
+
   // ---------- staying on the exam (full screen, no other tabs or windows) ----------
   const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const inFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -1619,6 +1631,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 3 && !S.career) return "Pick the career you want to start your journey with.";
     if (n === 3 && S.career === "custom" && ($("customTitle").value || "").trim().length < 2) return "Type the career you want (like “Nurse” or “Welder”).";
     if (n === 4 && !S.retireAge) return "Choose the age you want to retire (60–71).";
+    if (n === 4 && !styleOf()) return "Pick your investment style.";
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
@@ -1635,6 +1648,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     for (let n = 1; n <= WIZ_N; n++) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
     if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (60–71)."; return; }
+    if (!styleOf()) { showWiz(4); return wizMsg("Pick your investment style."); }
     if (S.career === "custom") {
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
@@ -1808,6 +1822,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL();
     if (S.period) $("periodIn").value = S.period;
     if (S.sid) $("idIn").value = S.sid;
+    renderStyle();
     $("idIn").addEventListener("input", (e) => { const v = e.target.value.replace(/\D/g, ""); if (v !== e.target.value) e.target.value = v; });
     save();
     render();
