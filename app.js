@@ -73,6 +73,17 @@
   // teachers earn what the local public school district's contract pays a first-year teacher
   const isTeacher = (c) => c.id === "teach" || (c.id === "custom" && /\bteacher\b/i.test(c.title || "") && !/assistant|aide|substitute|preschool|professor/i.test(c.title || ""));
   const teachStart = (C) => (window.EXAM_TEACHER_START || {})[C.name];
+  // how much pay has grown from experience (not counting cost-of-living raises) after y years in the career
+  const careerMult = (c, y) => {
+    const P = window.EXAM_PAY_PATH; if (!P) return 1;
+    y = Math.max(0, y);
+    if (isTeacher(c)) { const s = P.teacherSteps; return s[Math.min(s.length - 1, Math.floor(y))] / s[0]; }
+    const pts = P.years, b = pts[0][1];
+    for (let k = 1; k < pts.length; k++) if (y <= pts[k][0]) { const [y0, v0] = pts[k - 1], [y1, v1] = pts[k]; return (v0 + (v1 - v0) * (y - y0) / (y1 - y0)) / b; }
+    return pts[pts.length - 1][1] / b;
+  };
+  // yearly pay after y years: experience raises plus a 3% cost-of-living raise each year
+  const payAfter = (c, y) => c.salary * careerMult(c, y) * Math.pow(1.03, Math.floor(y));
   const localize = (c, C) => {
     C = C || cityOf(); const p = C.pay || 1;
     const wage = c.inSchool ? C.minWage || SCHOOL_JOB.wage : Math.round(c.wage * p * 4) / 4; // in school: the local minimum wage
@@ -500,8 +511,10 @@
     const E = f.E != null ? f.E : f.match;
     // pay (and what you invest) goes up RAISE each year after you start working; ref = age when amt is the amount
     const up = (age, ref) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - ref)));
+    // pay (and what you save from it) grows with cost-of-living raises plus raises from experience
+    const CAR0 = careerOf(), payUp = (age) => up(age, f.start) * careerMult(CAR0, Math.floor(age - f.start));
     const gsum = (fn, a, b) => { let t = 0; for (let k = Math.round(a * 12), e = Math.round(Math.min(b, R) * 12); k < e; k++) { const age = k / 12; t += fn(age) * Math.pow(1 + i, (R * 12 - k - 1)); } return t; };
-    const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
+    const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, payUp, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
       raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
     // car cycles from the age your loans are paid off until retirement (2026 U.S. average payments, rising 3% a year)
     const CAR = { used: { pay: CARPAY.used, years: 5, cycle: 8 }, new: { pay: CARPAY.new, years: 6, cycle: 10 }, lease: { pay: CARPAY.lease, years: 3, cycle: 3 } };
@@ -511,10 +524,10 @@
     // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
     L.at = (amt, age) => amt * K * up(age, 18);
     L.lump = (amt, age) => (age < R ? amt * K * up(age, 18) * grow(R - age) : 0);
-    L.expAt = (age) => F.takeHome * 0.8 * up(age, L.start); // monthly needs + wants at an age
+    L.expAt = (age) => F.takeHome * 0.8 * payUp(age); // monthly needs + wants at an age
     // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
     L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
-    L.gstream = (amt, a, b, ref) => gsum((age) => amt * up(age, ref == null ? L.start : ref), Math.max(a, 0), b);
+    L.gstream = (amt, a, b, ref) => gsum((age) => amt * (ref == null ? payUp(age) : ref === L.raiseAge ? payUp(age) / payUp(ref) : up(age, ref)), Math.max(a, 0), b);
     L.flat = stream(L.M, L.free, R);
     L.base = L.gstream(L.M, L.free, R);
     L.bal = (age) => (age > L.free ? L.gstream(L.M, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
@@ -528,12 +541,12 @@
     const first = kids ? Math.min(...kAges) : 99, youngest5 = kids ? Math.max(...kAges) + 5 : 0;
     const spouseHome = (age) => kids && married && age >= first && (spouse === "home" || (spouse === "k5" && age < youngest5));
     const household = (useMarry, useKids) => gsum((age) => {
-      let inv = age >= L.free ? L.M * up(age, L.start) : 0;
-      if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * up(age, L.start);
+      let inv = age >= L.free ? L.M * payUp(age) : 0;
+      if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * payUp(age);
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
         let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
-        inv -= cost * up(age, L.start);
+        inv -= cost * payUp(age);
       }
       return Math.max(0, inv);
     }, Math.min(L.start, mAge), R);
@@ -571,7 +584,7 @@
     L.efMonths = (m) => Math.ceil(L.efAmt(m) / (L.S * up(L.free, L.start) * (L.efSplit ? 0.5 : 1)));
     L.efTime = (m) => { const n = L.efMonths(m); return n < 12 ? `${n} months` : `${Math.floor(n / 12)} year${n >= 24 ? "s" : ""}${n % 12 ? ` ${n % 12} months` : ""}`; };
     // first: nothing goes to the 401(k) (so no match) until the fund is full; split: half of the 20% plus the full match keeps going in
-    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.S / 2 : L.M) * up(age, L.start), L.free, L.free + t); };
+    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.S / 2 : L.M) * payUp(age), L.free, L.free + t); };
     // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
     // or your own 1-bedroom. Married couples rent a 2-bedroom until they buy. Then: buy a condo, townhome, or
     // single-family home at the age you choose, or keep renting.
@@ -588,7 +601,7 @@
     const price0 = cityValue * typeF * bedF * bathF, priceB = price0 * Math.pow(1 + RAISE, hAge - 18);
     // housing budget: about 30% of gross pay (two incomes once married); only spending above it cuts what you invest
     const isWed = (age) => L.fam.married && age >= L.fam.mAge;
-    const baseRent = (age) => 0.3 * F.salary / 12 * up(age, L.start) * (isWed(age) ? 2 : 1);
+    const baseRent = (age) => 0.3 * F.salary / 12 * payUp(age) * (isWed(age) ? 2 : 1);
     // a 1-bedroom apartment in that city: Zillow's typical rent when data.js has it, otherwise an estimate from home values
     const rent1 = (age) => (cityData(city.name).rent1 || city.rent1 || 600 + cityValue * 0.0028) * up(age, 18);
     const shareRent = (age) => 1000 * K * ((city.rent2 || 2011) / (chiOf().rent2 || 2011)) * up(age, 18); // your half of a 2-bedroom, scaled to the city
@@ -657,14 +670,14 @@
       const key = ch[c.id], opt = c.options.find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
-    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: `Your pay goes up ${RAISE * 100}% a year, about the rate of inflation, so you invest a little more each year.` }, delta: L8.base - L8.flat, auto: true };
+    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up ${RAISE * 100}% a year for the cost of living, plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' union salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(c.salary * careerMult(c, yr)))} in today's dollars). You invest more as you earn more.`; })() }, delta: L8.base - L8.flat, auto: true };
     const total = L8.flat + raiseItem.delta + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, ...items], total };
   }
   // net worth can be negative (you owe more than you own). In real life lenders cut you off long before debt grows
   // without limit, so debt stops at about one year of pay; past that come collections and often bankruptcy.
   function netWorth(LR) {
-    const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.up(L.R, L.start);
+    const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
     return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
   }
   // after a choice is locked in: what every option would have done to Retirement Day, so students can see which is best
@@ -1314,7 +1327,7 @@
   });
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-raise">📈 With raises: ${money0(Math.round(c.salary * careerMult(c, 10) / 100) * 100)} after 10 years, ${money0(Math.round(c.salary * careerMult(c, 25) / 100) * 100)} after 25${isTeacher(c) ? " (union salary steps)" : ""}, in today's dollars</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
