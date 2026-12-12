@@ -8,7 +8,7 @@ window.EXAM_CONFIG = {
   teacher: "Mr. Stern",
 
   // "It should take about __ minutes" on the start page (there is no timer).
-  examMinutes: 50,
+  examMinutes: 45,
 
   // "Check" button on each question:
   //   maxChecks: 2  → right on the 1st check = full points,
