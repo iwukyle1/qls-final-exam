@@ -874,10 +874,12 @@
       // out of work at 55 for 8 months, then a job that pays 10% less
       // only some workers: about 28% of stable, longtime workers are laid off between 50 and retirement (ProPublica and
       // the Urban Institute, 2018, Health and Retirement Study); this student's luck decides
-      L.lay55hit = R > 56 && luck("layoff55") < ((RT.layoff55Odds) || 0.28);
-      L.cobraMo55 = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, 55 - 18);
+      // students who retire at 55 or 56 face the same chance at 45 instead
+      L.layAge = R > 56 ? 55 : 45;
+      L.lay55hit = R > L.layAge + 1 && luck("layoff55") < ((RT.layoff55Odds) || 0.28);
+      L.cobraMo55 = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, L.layAge - 18);
       L.lay55 = (how) => {
-        const a = 55, b = 55 + 8 / 12, need = 8 * L.expAt(a), gap = gsum(L.Mat, a, b), cobra = 8 * L.cobraMo55 * grow(R - b);
+        const a = L.layAge, b = a + 8 / 12, need = 8 * L.expAt(a), gap = gsum(L.Mat, a, b), cobra = 8 * L.cobraMo55 * grow(R - b);
         const cut = gsum((age) => L.Mat(age) - L.Mpay(age, payUp(age) * 0.9), b, R);
         if (how === "cashout") return -gap - cobra - cut - (need / L.cashKeep) * grow(R - a);
         const fund = Math.min(need, L.efBal ? L.efBal(a) : 0);
