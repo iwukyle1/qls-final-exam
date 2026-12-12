@@ -720,3 +720,7 @@ html.text-xl { font-size: 130%; }
 .wiz-step h3:focus { outline: none; }
 .ready-box { margin: 14px 0; padding: 12px 16px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
 .ready-box ul { margin: 6px 0 8px 18px; }
+.acc-title { margin: 0 0 6px; font-weight: 700; }
+.acc-pin label { display: block; margin: 8px 0 6px; }
+.acc-pin-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.acc-pin-row input { font-size: 1.15rem; padding: 8px 12px; width: 14em; max-width: 100%; border: 2px solid #64748b; border-radius: 8px; }
