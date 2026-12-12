@@ -16,7 +16,8 @@ window.EXAM_CONFIG = {
   //   maxChecks: 1  → one check per question (no second try).
   //   maxChecks: 0  → no check buttons at all (a regular test).
   maxChecks: 0,
-  secondTryCredit: 0.5,
+  secondTryCredit: 0.5,       // only used when wrongCheckPenalty is 0
+  wrongCheckPenalty: 1,       // points taken off the score for each wrong check (a correct check costs nothing)
 
   showFormulaSheet: true,     // 📐 Formula sheet button
   showKeyAfterSubmit: true,   // after submitting, show the correct answers + work on screen
