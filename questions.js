@@ -726,8 +726,8 @@ window.EXAM_CHOICES = [
         note: "Best choice: that's what the fund is for. You only lose the bill itself." },
       { key: "card", label: "Put it on a credit card at 24% and pay it off over 3 years.", eff: (L) => -L.cardCost(L.at(3000, L.free + 2), L.free + 2),
         note: "Interest adds about 40% to the bill, and that money can't be invested." },
-      { key: "cashout", label: "Take the money out of my 401(k) early.", eff: (L) => -L.lump(3000 / 0.68, L.free + 2),
-        note: "Worst choice: after a 10% penalty and income taxes, you must take out about $1.47 for every $1 you need, and it stops growing." },
+      { key: "cashout", label: "Take the money out of my 401(k) early.", eff: (L) => -L.lump(3000 / L.cashKeep, L.free + 2),
+        note: "Worst choice: after a 10% penalty and income taxes, you must take out about $1.30 to $1.60 for every $1 you need (it depends on your pay and your state), and it stops growing." },
     ] },
   // credit cards: TransUnion's average card balance per borrower was $6,610 (Q2 2026); the Federal Reserve's average APR
   // on cards that charge interest was about 22% (G.19, 2026). Balances grow with prices; you still owe them on Retirement Day.
@@ -834,7 +834,7 @@ window.EXAM_CHOICES = [
         note: "Best choice: your fund carries you, and your 401(k) keeps growing untouched." },
       { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12),
         note: "Three years of credit card payments at 24% take a big bite out of what you could invest." },
-      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - (4 * L.expAt(40) / 0.68) * L.grow(L.R - 40),
+      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40),
         note: "Worst choice: you pay a penalty and taxes, and that money never gets to grow again." },
     ] },
   { id: "lc_tip", after: "i5", emoji: "🪙", title: "A hot tip",
@@ -886,7 +886,8 @@ window.EXAM_CHOICES = [
 //   value: typical home value (Zillow).  tax: property tax rate.
 //   pay: average pay compared with Chicago (BLS OEWS May 2024, mean hourly wage, all jobs; Boston from May 2025).
 //   rent2 / rent1: HUD Fair Market Rent FY2027 for a 2-bedroom / 1-bedroom.
-//   inc: state + city income tax, about (Illinois is a flat 4.95%).  minWage: minimum wage in 2026.
+//   inc: state + city income tax, about (Illinois is a flat 4.95%).
+//   minWage: 2026 state minimum wage (New York City's for New York; Florida's from Sept. 30, 2026); students earn it while in school.
 //   col / goods: BEA Regional Price Parities 2024 (U.S. = 100): all prices, and goods. Goods set the food,
 //   transportation, and phone minimums in the budget question; HUD rents set the rent minimum.
 window.EXAM_CITIES = [
