@@ -823,3 +823,4 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .calc-wiz .calc-hint { color: #cbd5e1; }
 .calc-wiz-err { color: #fca5a5; min-height: 1em; margin: 4px 0; font-size: .85rem; }
 .calc-cancel { background: #9ca3af; }
+.career-raise { grid-column: 2; font-size: .8rem; color: #166534; }
