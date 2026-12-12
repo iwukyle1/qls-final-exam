@@ -25,19 +25,7 @@
       <p class="big">Your journey from <strong>graduation day</strong> to <strong>multimillionaire</strong> starts now.</p>
       <p class="goal-line">💰 <strong>Mr. Stern and your teacher want you to become a multimillionaire when you retire.</strong> On this final, you'll live out the steps to get there — your first paycheck, a budget that pays off your student loans, taxes, your first car, a promotion, and your 401k — all the way to retirement day, at the age you choose.</p>
     </div>
-    <h3>Step 1: Choose your career</h3>
-    <p class="muted small">Your career sets your starting pay and your student debt, which show up in your math. Pick one below, or choose <strong>My own career</strong>. Any career can make you a multimillionaire — it's what you do with your money that counts.</p>
-    <div id="careerGrid" class="career-grid"></div>
-    <div id="customCareer" class="custom-career" hidden>
-      <label>My career <input id="customTitle" type="text" maxlength="40" placeholder="like Nurse, Welder, Chef…" autocomplete="off"></label>
-      <div id="customEstimate" class="estimate"></div>
-      <p class="muted small">Your starting job and pay are estimated for an 18-year-old in the Chicago area. If your career needs more training, you start in a related job while you train.</p>
-    </div>
-    <div id="careerSummary" class="estimate career-summary" hidden></div>
-    <h3>Step 2: When do you want to retire?</h3>
-    <div id="retireGrid" class="retire-grid" role="group" aria-label="Retirement age"></div>
-    <p id="retireNote" class="muted small retire-note"></p>
-    <h3>Step 3: Read the rules</h3>
+    <h3>Step 1: Read the rules</h3>
     <p class="muted small">Read every rule before you start. You must accept them to take the final.</p>
     <div class="rules-box">
     <ul class="rules">
@@ -54,6 +42,8 @@
     </ul>
     </div>
     <label class="ack"><input type="checkbox" id="ackLeave"> I have read all of the rules above, and <strong>I understand and accept them</strong>. I know that leaving the exam (a new tab, new window, another app, or leaving full screen) costs <span class="leavePts">2</span> points each time.</label>
+    <h3>Step 2: IEP / 504 accommodations</h3>
+    <p class="muted small">Only for students with an IEP or 504 plan. Your teacher types a code to set them up. Everyone else can skip to Step 3.<span id="accWait"> Check the box in Step 1 first.</span></p>
     <details class="acc-panel no-print" id="accPanel" hidden>
       <summary>♿ Accommodations (IEP / 504) — teacher only</summary>
       <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
@@ -69,7 +59,19 @@
       <p id="accMsg" class="msg" hidden></p>
       <p id="accSummary" class="small"></p>
     </details>
-    <h3>Step 4: Your class period</h3>
+    <h3>Step 3: Choose your career</h3>
+    <p class="muted small">Your career sets your starting pay and your student debt, which show up in your math. Pick one below, or choose <strong>My own career</strong>. Any career can make you a multimillionaire — it's what you do with your money that counts.</p>
+    <div id="careerGrid" class="career-grid"></div>
+    <div id="customCareer" class="custom-career" hidden>
+      <label>My career <input id="customTitle" type="text" maxlength="40" placeholder="like Nurse, Welder, Chef…" autocomplete="off"></label>
+      <div id="customEstimate" class="estimate"></div>
+      <p class="muted small">Your starting job and pay are estimated for an 18-year-old in the Chicago area. If your career needs more training, you start in a related job while you train.</p>
+    </div>
+    <div id="careerSummary" class="estimate career-summary" hidden></div>
+    <h3>Step 4: When do you want to retire?</h3>
+    <div id="retireGrid" class="retire-grid" role="group" aria-label="Retirement age"></div>
+    <p id="retireNote" class="muted small retire-note"></p>
+    <h3>Step 5: Your class period</h3>
     <div class="name-field">
       <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
     </div>
@@ -206,6 +208,6 @@
 <script src="config.js?v=13"></script>
 <script src="data.js?v=1"></script>
 <script src="questions.js?v=27"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>
