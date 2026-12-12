@@ -500,6 +500,50 @@
     const total = L8.flat + raiseItem.delta + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, ...items], total };
   }
+  // after a choice is locked in: what every option would have done to Retirement Day, so students can see which is best
+  const cmpCache = { key: "", map: {} };
+  function optionDeltas(field, itemId, keys) {
+    const ck = JSON.stringify([S.choices, S.career, S.retireAge, S.customTitle]);
+    if (cmpCache.key !== ck) { cmpCache.key = ck; cmpCache.map = {}; }
+    const mk = field + "|" + itemId + "|" + keys.join(",");
+    if (cmpCache.map[mk]) return cmpCache.map[mk];
+    const saved = S.choices || {}, out = {};
+    try {
+      keys.forEach((k) => {
+        S.choices = Object.assign({}, saved, { [field]: k });
+        const r = lifeResult(), it = r && r.items.find((x) => x.c.id === itemId);
+        out[k] = it ? it.delta : 0;
+      });
+    } finally { S.choices = saved; }
+    return (cmpCache.map[mk] = out);
+  }
+  // where the most money isn't the wisest choice, name the best choice and say why
+  const BEST_PICK = { lc_insure: ["term", "No insurance leaves the most money, but if anyone depends on your income, they'd be left with nothing. Term insurance protects your family for very little money, so it's the best choice for most people."] };
+  function cmpTable(L, title, field, itemId, list, cur) {
+    if (!L || list.length < 2) return "";
+    const d = optionDeltas(field, itemId, list.map((x) => x[0]));
+    const best = Math.max(...list.map((x) => d[x[0]])), pick = field === itemId && BEST_PICK[itemId];
+    const rows = list.map(([k, label]) => {
+      const v = d[k], mine = String(k) === String(cur);
+      const isBest = pick ? k === pick[0] : Math.abs(v - best) < 1, mostMoney = pick && Math.abs(v - best) < 1 && !isBest;
+      return `<tr class="${mine ? "cmp-mine" : ""}${isBest ? " cmp-best" : ""}"><td>${label}${mine ? ' <span class="cmp-tag">your choice</span>' : ""}${isBest ? ` <span class="cmp-tag best">${pick ? "best choice" : "best for retirement"}</span>` : ""}${mostMoney ? ' <span class="cmp-tag">most money, but risky</span>' : ""}</td><td class="num">${v > 0 ? "+" : v < 0 ? "−" : ""}${L.m(Math.abs(v))}</td></tr>`;
+    }).join("");
+    return `<div class="lc-compare"><p class="lc-q"><strong>📊 ${title}</strong></p><table class="cmp-table"><tbody>${rows}</tbody></table>${pick ? `<p class="muted small">${pick[1]}</p>` : ""}</div>`;
+  }
+  function compareHTML(c, L) {
+    const ch = S.choices || {}, lbl = (o) => (typeof o.label === "function" ? o.label(L) : o.label);
+    if (c.hustle) return ch.hustle ? cmpTable(L, `How each choice changes your Retirement Day (at ${L.hustle.hrs || 10} hours a week for ${L.hustle.yrs || 5} years):`, "hustle", c.id, [["none", "No side hustle"], ...hustleOpts(careerOf()).map((o) => [o.key, esc(o.name)])], ch.hustle) : "";
+    if (c.home) {
+      let h = ch.aptType ? cmpTable(L, "Before you buy: shared or your own apartment?", "aptType", c.id, [["share", "Shared apartment with roommates"], ["single", "My own 1-bedroom"]], ch.aptType) : "";
+      if (ch.homeType) h += cmpTable(L, "How each kind of home changes your Retirement Day:", "homeType", c.id, [["condo", "Condo"], ["town", "Townhome"], ["house", "Single-family home"], ["rent", "Keep renting, never buy"]], ch.homeType);
+      if (L.home && L.home.buying) h += cmpTable(L, "30-year or 15-year mortgage?", "mortTerm", c.id, [["30", "30-year fixed"], ["15", "15-year fixed"]], ch.mortTerm || "30");
+      return h;
+    }
+    if (c.kids) return L.fam && L.fam.kids && ch.college ? cmpTable(L, "How each college plan changes your Retirement Day:", "college", "college", COLLEGE_OPTS.map((o) => [o[0], esc(o[1].split(":")[0].split(" (")[0])]), ch.college) + `<p class="muted small">How many kids to have is about the life you want, not just money, so it isn't compared here.</p>` : "";
+    let h = c.options && c.options.length ? cmpTable(L, "How each choice changes your Retirement Day:", c.id, c.id, c.options.map((o) => [o.key, lbl(o)]), ch[c.id]) : "";
+    if (c.id === "lc_efund" && ch.efMode) h += cmpTable(L, "Fill the fund first, or do both at once?", "efMode", c.id, [["first", "Fill my emergency fund first"], ["split", "Do both at the same time"]], ch.efMode);
+    return h;
+  }
   function choiceCard(c) {
     const res = lifeResult(), L = res ? res.L : null;
     const ch = S.choices || {}, key = ch[c.id], lock = S.locked;
@@ -551,7 +595,7 @@
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>not graded</strong></p>
       <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett ? `<details class="lc-experts"><summary>💬 What would 4 money experts say?</summary><p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
-      <div id="lce-${c.id}">${effect}</div></div>`;
+      <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
   }
   function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
