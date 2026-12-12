@@ -872,6 +872,9 @@
       // car repair a few years into your career
       L.carAge = Math.min(R - 1, Math.max(L.start + 3, 30));
       // out of work at 55 for 8 months, then a job that pays 10% less
+      // only some workers: about 28% of stable, longtime workers are laid off between 50 and retirement (ProPublica and
+      // the Urban Institute, 2018, Health and Retirement Study); this student's luck decides
+      L.lay55hit = R > 56 && luck("layoff55") < ((RT.layoff55Odds) || 0.28);
       L.cobraMo55 = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, 55 - 18);
       L.lay55 = (how) => {
         const a = 55, b = 55 + 8 / 12, need = 8 * L.expAt(a), gap = gsum(L.Mat, a, b), cobra = 8 * L.cobraMo55 * grow(R - b);
