@@ -620,10 +620,10 @@
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
   function famKidAges(n, ch, R) { const m = clampAge(ch.marryAge, 18, R - 1, 28), out = []; for (let k = 0; k < n; k++) out.push(clampAge((ch.kidAges || [])[k], 16, 50, Math.min(50, (ch.lc_marry && ch.lc_marry !== "no" ? m : 28) + 2 + 3 * k))); return out; }
   function lifeResult() {
-    const L8 = lifePlan(0.08); if (!L8) return null;
-    const ch = S.choices || {}, PORT = window.EXAM_PORTFOLIOS || {}, rate = PORT[ch.lc_fund] || (ch.lc_fund === "managed" ? 0.07 : 0.08);
-    const L = Math.abs(rate - 0.08) > 1e-9 ? lifePlan(rate) : L8; // your 401(k) grows at your portfolio's rate
-    L.feeCost = L.base - L8.base; // your portfolio compared with the 8% plan (an S&P 500 index fund)
+    const G = window.EXAM_GROWTH || 0.10, L8 = lifePlan(G); if (!L8) return null;
+    const ch = S.choices || {}, PORT = window.EXAM_PORTFOLIOS || {}, rate = PORT[ch.lc_fund] || G;
+    const L = Math.abs(rate - G) > 1e-9 ? lifePlan(rate) : L8; // your 401(k) grows at your portfolio's rate
+    L.feeCost = L.base - L8.base; // your portfolio compared with the plan (the S&P 500's 10% historical average)
     const order = (id) => QDEFS.findIndex((q) => q.id === id);
     const items = CHOICES.slice().sort((x, y) => order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
@@ -1102,7 +1102,7 @@
     let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
     const E = f.E != null ? f.E : f.match, Mo = f.S + E;
-    const i = 0.08 / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
+    const i = (window.EXAM_GROWTH || 0.10) / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : ", with less money for wants while you did"}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
     const hh = LR && LR.L.fam.married;
@@ -1613,7 +1613,7 @@
   function fv(P, rPct, years) { const i = rPct / 100 / 12, k = 12 * years; return i ? P * ((Math.pow(1 + i, k) - 1) / i) : P * k; }
   function renderFuture() {
     const fq = Q.find((q) => q.finale), base = fq ? { monthly: Math.round(fq.finale.M), age: fq.finale.free } : { monthly: 500, age: 22 };
-    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 8, retire: retireAge() }, S.fut || {});
+    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 10, retire: retireAge() }, S.fut || {});
     const wrap = $("futureWrap");
     if (!wrap.dataset.ready) {
       wrap.innerHTML = `<h3>🚀 Your multimillionaire plan</h3>
@@ -1637,7 +1637,7 @@
   }
   function drawFuture() {
     const fq = Q.find((q) => q.finale), base = fq ? { monthly: Math.round(fq.finale.M), age: fq.finale.free } : { monthly: 500, age: 22 };
-    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 8, retire: retireAge() }, S.fut || {});
+    const f = Object.assign({ monthly: base.monthly, age: base.age, rate: 10, retire: retireAge() }, S.fut || {});
     const years = Math.max(1, f.retire - f.age);
     const total = fv(f.monthly, f.rate, years), put = f.monthly * 12 * years;
     const i = f.rate / 1200, k = 12 * years;
