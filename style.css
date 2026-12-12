@@ -784,3 +784,6 @@ html.text-xl { font-size: 130%; }
 #stepJump optgroup { font-style: normal; }
 .finale-debt { background: #fdecec; border-left: 4px solid #b42318; border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
 .finale-net.in-debt strong { color: #b42318; }
+.city-pick { margin: 6px 0 12px; padding: 10px 12px; background: #f3f7fc; border-radius: 10px; }
+.city-pick select { font-size: 1rem; padding: 4px 8px; margin-left: 6px; }
+.city-pick p { margin: 6px 0 0; }
