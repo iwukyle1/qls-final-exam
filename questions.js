@@ -841,7 +841,7 @@ window.EXAM_CHOICES = [
   { id: "lc_vacation", after: "s1", emoji: "🏖️", title: "Vacations",
     ramsey: 'Ramsey says to pay cash for vacations by saving up for them ahead of time, never with a credit card.',
     orman: 'Orman says never put a trip on a credit card you can\'t pay off right away.',
-    ask: (L) => `How often will you take a vacation or staycation? Every trip costs money for you, your spouse if you marry, and your kids while they live at home. Trips come out of the <strong>wants</strong> in your budget (${L.m(L.bud.wants || 0)} a month now), so you'll have less for other fun. Only what your wants can't cover comes out of what you invest.`,
+    ask: (L) => `How often will you take a vacation or staycation? Every trip costs money for you, your spouse if you marry, and your kids while they live at home. Trips come out of the <strong>wants</strong> in your budget (${L.m(L.bud.wants || 0)} a month now), up to about 5% of your take-home pay. The rest comes out of what you invest, so the more you (and your spouse) earn, the less trips affect your retirement.`,
     story: (L) => `A one-week trip in the U.S. costs about ${L.m(1991 * L.K)} per person, and a week abroad about ${L.m(2918 * L.K)} (the same trip with a $1,217 international flight instead of a $290 domestic one). A staycation (day trips and eating out near home) is about ${L.m(500 * L.K)} per person. Prices go up 3% a year. If you also pay for kids by cutting wants, trips use up some of those wants first.`,
     sub: { key: "vacType", def: "us", q: "Where will you go?", opts: [["stay", "Staycations close to home."], ["us", "Trips in the U.S."], ["intl", "Trips to other countries."], ["both", "Both: some in the U.S., some in other countries."]] },
     options: [
