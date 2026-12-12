@@ -292,6 +292,15 @@
   // ---------- read aloud (text to speech) for any question or life choice ----------
   const canSpeak = () => "speechSynthesis" in window;
   const speakBtn = (target) => (canSpeak() ? `<button type="button" class="speak-btn no-print" data-speak="${target}" aria-label="Read this out loud" title="Read this out loud">🔊</button>` : "");
+  // lock in a life choice, then show its result
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-final]");
+    if (!b || !S || S.locked) return;
+    S.choices = Object.assign({}, S.choices || {});
+    S.choices.final = Object.assign({}, S.choices.final || {}, { [b.dataset.final]: true });
+    save(); refreshChoices();
+    const el = $("lce-" + b.dataset.final); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-speak]"); if (!b || !canSpeak()) return;
     const el = $(b.dataset.speak); if (!el) return;
@@ -493,9 +502,12 @@
   }
   function choiceCard(c) {
     const res = lifeResult(), L = res ? res.L : null;
-    const ch = S.choices || {}, key = ch[c.id], lock = S.locked, dis = lock ? " disabled" : "";
+    const ch = S.choices || {}, key = ch[c.id], lock = S.locked;
+    // the result on Retirement Day stays hidden until the student locks in the choice
+    const fin = lock || !!(ch.final && ch.final[c.id]), dis = fin ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`;
+    const effect = !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
+      : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`;
     let body = "";
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
@@ -529,7 +541,7 @@
         const p = Math.round(L.fam.pmt529(F.kAges[0]) || (4 * COLLEGE.full * Math.pow(1 + RAISE, Math.max(0, F.kAges[0] - 18))) / L.ann(18));
         body += `<p class="lc-q"><strong>Will you save for your ${F.kids === 1 ? "child's" : "kids'"} college, or will ${F.kids === 1 ? "they" : "your kids"} take out student loans?</strong> Many parents save in a <strong>529 college savings plan</strong>, which grows tax-free when it's used for college. ${cl === "tuition" ? "Paying tuition only" : "Paying for all of it"} for child 1 means saving about <strong>${L.m(cl === "tuition" ? p * COLLEGE.tuition / COLLEGE.full : p)} a month</strong> from birth to age 18, since college prices go up too.</p>`;
         body += `<div class="lc-options">${COLLEGE_OPTS.map(([k, t]) => `<label class="lc-opt${cl === k ? " picked" : ""}"><input type="radio" name="lcs-college" value="${k}"${cl === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
-        body += it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see the result.</p>`;
+        body += !fin ? "" : it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see the result.</p>`;
       }
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
