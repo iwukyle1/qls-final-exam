@@ -379,12 +379,13 @@
     const wasMe = b.classList.contains("speaking");
     speechSynthesis.cancel(); document.querySelectorAll(".speaking").forEach((x) => x.classList.remove("speaking"));
     if (wasMe) return;
-    const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open])").forEach((x) => x.remove());
-    const text = clone.innerText.replace(/[🎯🔀📊💵🎓💼💳🚀🤝💍🚗🏠👶📉🛟💬🎲🪙🛡️]/gu, "").replace(/\$/g, " dollars ").replace(/\s+/g, " ").trim();
+    const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open]), select, datalist, [hidden], [aria-hidden=true]").forEach((x) => x.remove());
+    const text = clone.innerText.replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/−\$\s?([\d,]+(?:\.\d+)?)/g, "negative $1 dollars").replace(/\$\s?([\d,]+(?:\.\d+)?)/g, "$1 dollars").replace(/\$/g, " dollars ").replace(/\/(hour|hr)\b/g, " per hour").replace(/\/year\b/g, " per year").replace(/\s+/g, " ").trim();
     const u = voiceUtter(text);
     u.onend = u.onerror = () => b.classList.remove("speaking");
     b.classList.add("speaking"); speechSynthesis.speak(u);
   });
+  if (!canSpeak()) document.querySelectorAll(".speak-btn").forEach((b) => (b.hidden = true)); // start-page buttons are in the HTML
   // ---------- read-aloud voice: the class default is in config.js; a teacher can pick a different one on a computer ----------
   const VOICE_KEY = "qls-voice";
   const voiceSettings = () => { let o = null; try { o = JSON.parse(localStorage.getItem(VOICE_KEY) || "null"); } catch (e) { /* ignore */ } return Object.assign({ names: [], gender: "male", rate: 0.95, pitch: 1 }, CFG.voice || {}, o || {}); };
@@ -616,6 +617,12 @@
     const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: `Your pay goes up ${RAISE * 100}% a year, about the rate of inflation, so you invest a little more each year.` }, delta: L8.base - L8.flat, auto: true };
     const total = L8.flat + raiseItem.delta + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, ...items], total };
+  }
+  // net worth can be negative (you owe more than you own). In real life lenders cut you off long before debt grows
+  // without limit, so debt stops at about one year of pay; past that come collections and often bankruptcy.
+  function netWorth(LR) {
+    const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.up(L.R, L.start);
+    return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
   }
   // after a choice is locked in: what every option would have done to Retirement Day, so students can see which is best
   const cmpCache = { key: "", map: {} };
@@ -869,7 +876,7 @@
     if (sub) {
       const got = G.secs.filter((x) => x.got / x.pts >= 0.8);
       const LR = lifeResult();
-      if (LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (not graded):</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(LR.total)).replace(/\.00$/, "")}</strong></p>`);
+      if (LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (not graded):</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</strong></p>`);
       $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Badges earned (${got.length} of ${G.secs.length}):</strong> ${got.length ? got.map((x) => `${x.emoji} ${esc(x.badge)}`).join(" · ") : "none yet"}</p>`);
     }
   }
@@ -1045,20 +1052,26 @@
     const hh = LR && LR.L.fam.married;
     if (LR) {
       h += `<p>Your plan alone, with pay that never goes up, would give you <strong>${d0(FV)}</strong>. Then real life changed it${chosen.length ? ", including your life choices" : ""}:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
-      FV = Math.max(0, LR.total);
+      const NW = netWorth(LR); FV = NW.nw;
+      if (FV < 0) {
+        const worst = LR.items.filter((x) => x.delta < 0 && !x.auto).sort((p, q) => p.delta - q.delta).slice(0, 3).map((x) => esc(x.c.title));
+        h += `<div class="finale-debt"><p>⚠️ <strong>You retire in debt.</strong> Your choices cost more than you earned and saved, so you had to borrow to keep up. ${worst.length ? `The choices that hurt most: <strong>${worst.join(", ")}</strong>.` : ""}</p>${NW.capped ? `<p>Your choices cost about ${d0(-NW.raw)} more than your plan could cover. Lenders stop lending long before that, so your debt tops out around one year of pay (${d0(NW.cap)}), with collection calls, a ruined credit score, and possibly bankruptcy.</p>` : ""}<p>With debt and no savings, you'd live on Social Security alone or keep working past ${R}.</p></div>`;
+      }
     }
-    h += `<p class="finale-net">Your ${hh ? "household " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : ""}</p>`;
+    h += `<p class="finale-net${FV < 0 ? " in-debt" : ""}">Your ${hh ? "household " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : FV < 0 ? " — <strong>in debt</strong>" : ""}</p>`;
     const goal = 2e6, y = f.years;
     const needS = Math.ceil((goal / ann(y) - E) / 10) * 10;
     let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
     const left = Math.max(0, f.S - f.P), startNow = (left + Math.min(left, E)) * (ann(R - f.start) - ann(R - f.free));
-    const steps = FV >= goal
+    const steps = FV < 0
+      ? [`<strong>Stop borrowing:</strong> pay your credit card in full every month and only spend what you earn.`, `<strong>Pay off debt, highest interest first,</strong> before you do anything else with extra money.`, `<strong>Build an emergency fund</strong> so surprise bills don't go on a card.`, `<strong>Then invest 20% of your take-home pay</strong> and take your employer's full match.`]
+      : FV >= goal
       ? [`Get trained for a career and pay off your student loans (you were debt-free at ${f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always put in enough to get your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
       : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With your employer's match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
          ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
          left > 0 ? `<strong>Start investing while you pay off your loans.</strong> The ${d0(left)} a month left after your loan payment, plus your employer's match, would add about ${d0(startNow)} more by age ${R}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
          `<strong>Invest more every time you get a raise or promotion,</strong> instead of spending it.`];
-    h += `<div class="finale-steps"><p><strong>${FV >= goal ? "The steps that got you there:" : "How you could still become a multimillionaire:"}</strong></p><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
+    h += `<div class="finale-steps"><p><strong>${FV >= goal ? "The steps that got you there:" : FV < 0 ? "How to get out of debt and start building wealth:" : "How you could still become a multimillionaire:"}</strong></p><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></div>`;
     return h;
   }
 
