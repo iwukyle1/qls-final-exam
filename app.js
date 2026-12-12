@@ -300,7 +300,7 @@
   // ---------- budget plan ----------
   const BUD = [
     ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation (gas, upkeep, fares)"], ["insurance", "🛡️ Car & renters insurance"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
-    ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["fun", "🎉 Wants & fun"],
+    ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["ef", "🛟 Emergency fund"], ["fun", "🎉 Wants & fun"],
   ];
   const budVals = (a) => { const o = {}; BUD.forEach(([k]) => { const v = parseNum(a && a[k]); o[k] = isNaN(v) ? 0 : v; }); return o; };
   const budTotal = (v) => Math.round(BUD.reduce((t, [k]) => t + v[k], 0) * 100) / 100;
@@ -312,10 +312,20 @@
       { pts: 1, ok: v.loan >= q.payment - 0.005, text: `Student loan payment is at least ${money(q.payment)}`, miss: () => `Your loan payment must be at least ${money(q.payment)}.` },
       { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.insurance >= (m.insurance || 0) && v.phone >= m.phone && v.health >= (m.health || 0), text: "Needs meet the minimums",
         miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["insurance", "car & renters insurance"], ["phone", "phone & internet"], ["health", "health & dental care"]].filter(([k]) => v[k] < (m[k] || 0)).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
-      { pts: 1, ok: v.save >= q.saveMin - 0.005, text: `Savings & investing is at least ${money(q.saveMin)}`, miss: () => `Pay your future self: savings & investing must be at least ${money(q.saveMin)}.` },
+      { pts: 1, ok: v.save >= q.saveMin - 0.005 && (v.ef || 0) >= (q.efMin || 0) - 0.005, text: `Savings & investing is at least ${money(q.saveMin)}, and the emergency fund is at least ${money(q.efMin || 0)}`, miss: () => (v.ef || 0) < (q.efMin || 0) - 0.005 && v.save >= q.saveMin - 0.005 ? `Build your emergency fund: put at least ${money(q.efMin || 0)} into it.` : `Pay your future self: savings & investing must be at least ${money(q.saveMin)}.` },
     ];
   }
   const budParts = (q, a) => budRules(q, a).reduce((t, r) => t + (r.ok ? r.pts : 0), 0);
+  // the student's budget as their plan for life (used for Retirement Day). Not answered yet: the budget that just meets
+  // every rule. Each need is at least its minimum and the loan payment at least the required payment; whatever isn't
+  // saved, invested, put in the emergency fund, or paid on the loan is living costs (needs + wants).
+  function budPlan() {
+    const q = Q.find((x) => x.type === "budget"); if (!q) return { take: 0, loan: 0, save: 0, ef: 0, exp: 0 };
+    const mins = Object.values(q.mins || {}).reduce((t, x) => t + x, 0), a = S.answers[q.id], v = budVals(a), has = budTotal(v) > 0;
+    const loan = has ? Math.max(v.loan, q.payment) : q.payment, save = has ? Math.max(0, v.save) : q.saveMin, ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
+    const exp = Math.max(mins, q.takeHome - loan - save - ef);
+    return { take: q.takeHome, loan, save, ef, exp, mine: has };
+  }
   // months to pay off a loan with a monthly payment (null if the payment never pays it off)
   function payoffMonths(debt, ratePct, pay) {
     const i = ratePct / 1200;
@@ -327,12 +337,12 @@
   const budPct = (q, k) => { const v = budVals(S.answers[q.id]); return v[k] > 0 && q.takeHome > 0 ? `${(v[k] / q.takeHome * 100).toFixed(1)}%` : ""; };
   function budGroups(q) {
     const v = budVals(S.answers[q.id]), T = q.takeHome || 1, p = (x) => (x / T * 100).toFixed(1) + "%";
-    const needs = v.rent + v.food + v.transport + v.insurance + v.phone + v.health, wants = v.fun, save = v.loan + v.save;
+    const needs = v.rent + v.food + v.transport + v.insurance + v.phone + v.health, wants = v.fun, save = v.loan + v.save + (v.ef || 0);
     if (!budTotal(v)) return "";
     return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
       <tr><td>🏠 Needs (rent, food, transportation, insurance, phone, health care)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
       <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
-      <tr><td>📈 Savings &amp; debt (loan + saving)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
+      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
   }
   function budgetLive(q) {
     const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
@@ -514,12 +524,12 @@
   function hustleNote(L) {
     const H = L.hustle, ageTxt = (a) => { const y = Math.floor(a + 1e-9), m = Math.round((a - y) * 12); return m ? `${y} and ${m} month${m === 1 ? "" : "s"}` : String(y); };
     if (!H.opt) return "";
-    const sooner = L.free - H.freeAge, endAge = 18 + H.yrs;
+    const sooner = L.paid - H.freeAge, endAge = 18 + H.yrs, ageT = (a) => { const y = Math.floor(a + 1e-9), m = Math.round((a - y) * 12); return m ? `${y} and ${m} month${m === 1 ? "" : "s"}` : String(y); };
     const pct = (x) => Math.round(x * 100) + "%", inSchool = L.start > 18, working = endAge > L.start;
     let t = inSchool ? `While you're in school, ${pct(1 - HUSTLE_SAVE)} (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) pays for living expenses and fun, and ${pct(HUSTLE_SAVE)} (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) is saved for your student loans. ` : "";
     if (working) t += `${inSchool ? "Once you're working" : "Each month"}, ${pct(H.save)} (about ${L.m(H.monthly * H.save)} a month) goes to your loans (then investing, once they're paid off)${H.save < 1 ? ` and ${pct(1 - H.save)} pays for living expenses and fun` : ""}. `;
     t += `In all, about ${L.m(H.toDebt)} goes to extra loan payments. `;
-    t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${L.free}, so you invest your full 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
+    t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${ageT(L.paid)}, so you invest your full 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
     if (endAge > H.freeAge && sooner > 0.01) t += ` After your loans are paid off, your side hustle money is invested until you stop at age ${endAge}.`;
     return t;
   }
@@ -561,7 +571,7 @@
     // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
     L.at = (amt, age) => amt * K * up(age, 18);
     L.lump = (amt, age) => (age < R ? amt * K * up(age, 18) * grow(R - age) : 0);
-    L.expAt = (age) => F.takeHome * 0.8 * payUp(age); // monthly needs + wants at an age
+    L.expAt = (age) => budPlan().exp * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start))); // monthly needs + wants at an age (your budget, up 3% a year)
     // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
     L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
     L.gstream = (amt, a, b, ref) => gsum((age) => amt * (ref == null ? payUp(age) : ref === L.raiseAge ? payUp(age) / payUp(ref) : up(age, ref)), Math.max(a, 0), b);
@@ -569,19 +579,31 @@
     // employer match on it (up to the 4% match). Your pay (and 20%) grows with raises; the loan payment doesn't.
     // the cost of living (needs + wants, 80% of take-home pay at the start) goes up 3% a year. It eats into each raise:
     // what you can invest is your take-home pay minus your living costs, so only raises above 3% add to it.
-    const T0 = F.takeHome, Exp0 = Math.max(0, T0 - L.S), colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.Sat = (age, pf) => Math.max(0, T0 * (pf == null ? payUp(age) : pf) - Exp0 * colUp(age)); // your part each month
-    L.Mpay = (age, pf) => { const s = L.Sat(age, pf); return s + Math.min(s, E * (pf == null ? payUp(age) : pf)); }; // plus the employer match
-    L.Mat = (age) => L.Mpay(age);
+    // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
+    // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
+    const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
+    L.bud = B; L.Lp = B.loan;
+    // a bigger loan payment pays the loans off sooner (the standard plan takes 10 years)
+    const nPay = payoffMonths(F.debt, F.rate, B.loan);
+    L.paid = Math.min(f.free, f.start + (nPay == null ? 10 : nPay / 12));
+    const loanAt = (age) => (age >= L.start && age < L.paid ? B.loan : 0);
+    // what you can invest: take-home pay (with raises) minus living costs (up 3% a year) minus the loan payment.
+    // At the start that's your savings line plus your emergency fund line (it gets invested until you build the fund).
+    L.Sat = (age, pf, noLoan) => Math.max(0, T0 * (pf == null ? payUp(age) : pf) - Exp0 * colUp(age) - (noLoan ? 0 : loanAt(age)));
+    L.Mpay = (age, pf, noLoan) => { const s = L.Sat(age, pf, noLoan); return s + Math.min(s, E * (pf == null ? payUp(age) : pf)); }; // plus the employer match
+    L.Mat = (age) => (age >= L.start ? L.Mpay(age) : 0);
+    L.MatNL = (age) => L.Mpay(age, null, true); // if the loans were already paid off
     // married: each spouse's living costs are about 20% lower, so more of each paycheck can be invested
-    L.SatM = (age) => Math.max(0, T0 * payUp(age) - Exp0 * colUp(age) * MARRIED_COST);
+    L.SatM = (age) => Math.max(0, T0 * payUp(age) - Exp0 * colUp(age) * MARRIED_COST - loanAt(age));
     L.MatM = (age) => { const s = L.SatM(age); return s + Math.min(s, E * payUp(age)); };
-    L.preM = (age) => { const left = Math.max(0, L.SatM(age) - L.P); return left + Math.min(left, E * payUp(age)); };
-    L.pre = (age) => { if (age < L.start || age >= L.free) return 0; const left = Math.max(0, L.Sat(age) - L.P); return left + Math.min(left, E * payUp(age)); };
-    const left0 = Math.max(0, L.S - L.P);
-    L.flat = stream(L.M, L.free, R) + stream(left0 + Math.min(left0, E), L.start, L.free);
-    L.base = gsum(L.Mat, L.free, R) + gsum(L.pre, L.start, L.free);
-    L.bal = (age) => (age > L.free ? gsum(L.Mat, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
+    L.SatS = (age) => Math.max(0, T0 * payUp(age) - Exp0 * colUp(age) * MARRIED_COST); // your spouse (their own debts are below)
+    L.MatS = (age) => { const s = L.SatS(age); return s + Math.min(s, E * payUp(age)); };
+    L.preM = L.MatM;
+    L.pre = (age) => (age >= L.start && age < L.paid ? L.Mat(age) : 0);
+    const s1 = Math.max(0, T0 - Exp0 - B.loan), s2 = Math.max(0, T0 - Exp0);
+    L.flat = stream(s1 + Math.min(s1, E), L.start, L.paid) + stream(s2 + Math.min(s2, E), L.paid, R); // your budget with pay that never goes up
+    L.base = gsum(L.Mat, L.start, R);
+    L.bal = (age) => (age > L.start ? gsum(L.Mat, L.start, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
     // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
@@ -623,20 +645,20 @@
       const pmt = spDebt.loan * rl / (1 - Math.pow(1 + rl, -120));
       let lb = spDebt.loan, cb = spDebt.card, paid = null;
       for (let k = k0; k < kN; k++) {
-        const age = k / 12, s = L.SatM(age);
+        const age = k / 12, s = L.SatS(age);
         if (lb > 0.005 || cb > 0.005) {
           lb *= 1 + rl; cb *= 1 + rc;
           const lp = Math.min(lb, pmt, s); lb -= lp; let left = s - lp; // the loan's monthly payment first
           const cp = Math.min(cb, left); cb -= cp; left -= cp; // then everything else to the card until it's gone
           if (lb <= 0.005 && cb <= 0.005 && paid == null) paid = age + 1 / 12;
           out.push(left + Math.min(left, E * payUp(age))); // whatever is left of the 20% gets invested, with the match
-        } else out.push(L.MatM(age));
+        } else out.push(L.MatS(age));
       }
       return { at: (age) => out[Math.round(age * 12) - k0] || 0, paid: paid == null ? mAge : paid, pmt };
     })();
     const hInt = (useMarry, useKids) => (age) => {
       const wed = useMarry && married && age >= mAge;
-      let inv = wed ? (age >= L.free ? L.MatM(age) : age >= L.start ? L.preM(age) : 0) : age >= L.free ? L.Mat(age) : L.pre(age);
+      let inv = wed ? (age >= L.start ? L.MatM(age) : 0) : L.Mat(age);
       if (wed && !(useKids && spouseHome(age))) inv += spInv.at(age);
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv * (wed ? 1 : 0.5); // saving up for the wedding (split with your partner), or paying off the wedding loan
       if (useKids) for (const b of kAges) {
@@ -698,7 +720,7 @@
     // pays off your student loans first (money earned while in school goes to the loans when payments start), so you're
     // debt-free sooner and start investing your 20% + match sooner. Once the loans are gone, the side hustle money is invested.
     const hSave = HUSTLE_SAVE_OPTS.includes(Number(ch.hustleSave)) ? Number(ch.hustleSave) / 100 : 0.5;
-    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, save: hSave, delta: 0, freeAge: f.free, toDebt: 0, invested: 0 };
+    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, save: hSave, delta: 0, freeAge: L.paid, toDebt: 0, invested: 0 };
     if (hOpt) {
       const hEnd = Math.round((18 + hYrs) * 12), s0 = Math.round(f.start * 12), fv = (amt, k) => (k < R * 12 ? amt * Math.pow(1 + i, R * 12 - k - 1) : 0);
       const hAt = (k) => (k >= 18 * 12 && k < hEnd ? hMo * (k < s0 ? HUSTLE_SAVE : hSave) * up(k / 12, 18) : 0); // the rest pays for living expenses and fun
@@ -706,21 +728,23 @@
       let D = F.debt, toDebt = Math.min(pool, D), extraFV = 0, k = s0;
       D -= toDebt; if (pool > toDebt) extraFV += fv(pool - toDebt, s0);
       const r = F.rate / 100 / 12;
-      while (D > 0.005 && k < s0 + 120) { const h = hAt(k); D = D * (1 + r) - f.P; const use = Math.min(h, Math.max(0, D)); D -= use; toDebt += use; if (h > use) extraFV += fv(h - use, k); k++; }
-      const freeK = Math.min(k, Math.round(f.free * 12));
+      while (D > 0.005 && k < s0 + 120) { const h = hAt(k); D = D * (1 + r) - L.Lp; const use = Math.min(h, Math.max(0, D)); D -= use; toDebt += use; if (h > use) extraFV += fv(h - use, k); k++; }
+      const freeK = Math.min(k, Math.round(L.paid * 12));
       for (let m = Math.max(freeK, k); m < hEnd; m++) extraFV += fv(hAt(m), m); // after payoff, the side hustle money is invested
       L.hustle.freeAge = freeK / 12; L.hustle.toDebt = toDebt;
-      L.hustle.delta = gsum((age) => L.Mat(age) - L.pre(age), freeK / 12, f.free) + extraFV; // once debt-free early, you invest your full 20% + match instead of just what was left after the loan payment
+      L.hustle.delta = gsum((age) => L.MatNL(age) - L.Mat(age), freeK / 12, L.paid) + extraFV; // once debt-free early, you invest your full 20% + match instead of just what was left after the loan payment
     }
     // emergency fund: months of expenses (needs + wants, about 80% of take-home) saved in a money market
     // account at about 4% before investing starts; the fund stays there and counts toward net worth
-    L.efExp = F.takeHome * 0.8 * up(L.free, L.start);
+    L.efExp = Exp0; // a month of living costs (needs + wants) from your budget
     L.efAmt = (m) => m * L.efExp;
-    L.efSplit = ch.efMode === "split";
-    L.efMonths = (m) => Math.ceil(L.efAmt(m) / (L.S * up(L.free, L.start) * (L.efSplit ? 0.5 : 1)));
+    L.efSplit = false;
+    L.efC = B.ef > 0 ? B.ef : Math.ceil(T0 * 0.05); // the emergency fund line in your budget
+    L.efMonths = (m) => Math.ceil(L.efAmt(m) / L.efC);
     L.efTime = (m) => { const n = L.efMonths(m); return n < 12 ? `${n} months` : `${Math.floor(n / 12)} year${n >= 24 ? "s" : ""}${n % 12 ? ` ${n % 12} months` : ""}`; };
     // first: nothing goes to the 401(k) (so no match) until the fund is full; split: half of the 20% plus the full match keeps going in
-    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.Sat(age) / 2 : L.Mat(age)), L.free, L.free + t); };
+    // while the fund fills, your emergency fund line goes to the money market instead of your 401(k) (you may lose some match)
+    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.start - t) - gsum((age) => { const s = L.Sat(age), s2 = Math.max(0, s - L.efC); return (s + Math.min(s, E * payUp(age))) - (s2 + Math.min(s2, E * payUp(age))); }, L.start, L.start + t); };
     // running balance of the emergency fund in a high-yield money market account (about 4% a year, paid monthly).
     // It fills from age L.free; if the student lives on it after losing their job at 40, 4 months of living costs
     // plus COBRA come out of it.
@@ -729,17 +753,17 @@
     L.efBal = (age, useLayoff) => {
       if (!L.efM) return 0;
       // the goal keeps up with your living costs (up 3% a year), so you top it up when it falls short, and refill it after using it
-      const c = L.S * up(L.free, L.start) * (L.efSplit ? 0.5 : 1), r = 0.04 / 12;
+      const c = L.efC, r = 0.04 / 12;
       let bal = 0;
-      for (let k = Math.round(L.free * 12), e = Math.round(Math.min(age, R) * 12); k < e; k++) {
+      for (let k = Math.round(L.start * 12), e = Math.round(Math.min(age, R) * 12); k < e; k++) {
         const a = k / 12, tgt = L.efGoal(a);
         bal *= 1 + r;
-        if (bal < tgt) bal += Math.min(c * up(a, L.free), tgt - bal);
+        if (bal < tgt) bal += Math.min(c * up(a, L.start), tgt - bal);
         if (k === 40 * 12 && useLayoff !== false && ch.lc_layoff === "fund") bal -= Math.min(bal, L.efNeed40);
       }
       return bal;
     };
-    L.efGoal = (age) => (L.efM ? L.efAmt(L.efM) * up(age, L.free) : 0);
+    L.efGoal = (age) => (L.efM ? L.efAmt(L.efM) * up(age, L.start) : 0);
     L.efFull = (age) => L.efM && L.efBal(age) >= L.efGoal(age) - 1;
     L.efUse40 = L.efM ? Math.min(L.efBal(40, false), L.efNeed40) : 0; // what living on the fund at 40 takes out of it
     // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
@@ -880,7 +904,6 @@
     }
     if (c.kids) return L.fam && L.fam.kids && ch.college ? cmpTable(L, "How each college plan changes your Retirement Day:", "college", "college", COLLEGE_OPTS.map((o) => [o[0], esc(o[1].split(":")[0].split(" (")[0])]), ch.college) + `<p class="muted small">How many kids to have is about the life you want, not just money, so it isn't compared here.</p>` : "";
     let h = c.options && c.options.length ? cmpTable(L, "How each choice changes your Retirement Day:", c.id, c.id, c.options.map((o) => [o.key, lbl(o)]), ch[c.id]) : "";
-    if (c.id === "lc_efund" && ch.efMode) h += cmpTable(L, "Fill the fund first, or do both at once?", "efMode", c.id, [["first", "Fill my emergency fund first"], ["split", "Do both at the same time"]], ch.efMode);
     return h;
   }
   function choiceCard(c) {
@@ -937,7 +960,6 @@
       }
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
-      if (c.id === "lc_efund" && L) { const md = ch.efMode; body += `<p class="lc-q"><strong>Fill the fund first, or build it and invest at the same time?</strong></p><div class="lc-options">${[["first", "Fill my emergency fund first, then start investing."], ["split", "Do both: half of my 20% to the fund and half to my 401(k), so I still get the full match."]].map(([k, t]) => `<label class="lc-opt${md === k ? " picked" : ""}"><input type="radio" name="lcs-efMode" value="${k}"${md === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
@@ -969,7 +991,7 @@
     const bal = L.efBal(age);
     $("efAmt").textContent = money0(Math.round(bal));
     const goal = L.efGoal(age), used = (S.choices || {}).lc_layoff === "fund" && age > 40;
-    $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.free ? `Starts at age ${L.free}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
+    $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.start ? `Starts at age ${L.start}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
   // "Show formula" button on calculation questions (the formula stays open once shown)
@@ -1069,10 +1091,10 @@
   function keyBlock(q) {
     if (q.type === "budget") {
       const rules = budRules(q, S.answers[q.id]);
-      const m = q.mins, fixed = m.rent + m.food + m.transport + (m.insurance || 0) + m.phone + (m.health || 0) + q.payment + q.saveMin;
+      const m = q.mins, fixed = m.rent + m.food + m.transport + (m.insurance || 0) + m.phone + (m.health || 0) + q.payment + q.saveMin + (q.efMin || 0);
       const fun = Math.round((q.takeHome - fixed) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
+        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
@@ -1311,8 +1333,13 @@
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
     const hh = LR && LR.L.fam.married;
+    if (LR) { // your budget from question 7 is your plan for life
+      const B = LR.L.bud, pa = LR.L.paid, y = Math.floor(pa + 1e-9), mo = Math.round((pa - y) * 12), paTxt = mo ? `${y} and ${mo} month${mo === 1 ? "" : "s"}` : y;
+      h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget from question 7 became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
+    }
     if (LR) {
-      h += `<p>Your plan alone, with pay that never goes up, would give you <strong>${d0(FV)}</strong>. Then real life changed it${chosen.length ? ", including your life choices" : ""}:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
+      FV = LR.L8.flat;
+      h += `<p>Your budget plan from question 7 alone, with pay that never goes up, would give you <strong>${d0(FV)}</strong>. Then real life changed it${chosen.length ? ", including your life choices" : ""}:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
       const NW = netWorth(LR); FV = NW.nw;
       if (FV < 0) {
         const worst = LR.items.filter((x) => x.delta < 0 && !x.auto).sort((p, q) => p.delta - q.delta).slice(0, 3).map((x) => esc(x.c.title));
@@ -1334,7 +1361,7 @@
     const steps = FV < 0
       ? [`<strong>Stop borrowing:</strong> pay your credit card in full every month and only spend what you earn.`, `<strong>Pay off debt, highest interest first,</strong> before you do anything else with extra money.`, `<strong>Build an emergency fund</strong> so surprise bills don't go on a card.`, `<strong>Then invest 20% of your take-home pay</strong> and take your employer's full match.`]
       : FV >= goal
-      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always put in enough to get your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
+      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${LR ? Math.floor(LR.L.paid + 1e-9) : f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always put in enough to get your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
       : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With your employer's match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
          ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
          `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can invest your full 20% earlier.`,
