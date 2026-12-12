@@ -725,3 +725,11 @@ html.text-xl { font-size: 130%; }
 .acc-pin-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .acc-pin-row input { font-size: 1.15rem; padding: 8px 12px; width: 14em; max-width: 100%; border: 2px solid #64748b; border-radius: 8px; }
 .lc-final { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.lc-compare { margin-top: 10px; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+.cmp-table td { padding: 5px 8px; border-top: 1px solid #e5e7eb; vertical-align: top; }
+.cmp-table td.num { text-align: right; white-space: nowrap; font-weight: 700; }
+.cmp-table tr.cmp-mine { background: #eef2ff; }
+.cmp-table tr.cmp-best td.num { color: #15803d; }
+.cmp-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #e0e7ff; color: #3730a3; }
+.cmp-tag.best { background: #dcfce7; color: #166534; }
