@@ -572,6 +572,9 @@
     const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
     const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
+    // typical (median) price today in this city for each kind of home with these bedrooms and bathrooms
+    H.prices = { condo: cityValue * 0.65 * bedF * bathF, town: cityValue * 0.8 * bedF * bathF, house: cityValue * bedF * bathF };
+    H.takeHome = F.takeHome * up(hAge, L.start) * (isWed(hAge) ? 2 : 1);
     H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)), L.start, rentEnd);
     H.delta = H.rentDelta;
     if (buying) {
@@ -584,6 +587,9 @@
       const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
       const yrs = R - hAge, equity = priceB * Math.pow(1 + RAISE, yrs) - bal(Math.round(yrs * 12));
       H.pmt = pmt; H.monthly = cost(hAge); H.equity = equity; H.buyBudget = baseRent(hAge);
+      H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Upkeep and repairs", priceB * maint / 12]]
+        .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
+      H.down = priceB * 0.13;
       // once the mortgage is paid off, the payment you used to make gets invested
       H.buyDelta = equity - priceB * 0.13 * grow(yrs) - gsum((age) => Math.max(0, cost(age) - baseRent(age)) - (Math.round((age - hAge) * 12) >= n ? pmt : 0), hAge, R);
       H.delta += H.buyDelta;
@@ -702,7 +708,16 @@
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
           <label>Bathrooms <select data-lc="homeBaths"${dis}>${[1, 1.5, 2, 2.5, 3, 3.5].map((b) => `<option value="${b}"${H.baths === b ? " selected" : ""}>${b}</option>`).join("")}</select></label></div>`;
         body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", `30-year fixed at about ${MORT[30].toFixed(2)}%: a smaller monthly payment, but much more interest.`], ["15", `15-year fixed at about ${MORT[15].toFixed(2)}%: a bigger monthly payment, but the home is paid off in half the time.`]]);
-        body += `<p class="muted">Estimated price: <strong>${L.m(H.price0)}</strong> today, about <strong>${L.m(H.priceB)}</strong> at age ${H.age}. Down payment and closing costs: ${L.m(H.priceB * 0.13)}. Monthly cost at first: about <strong>${L.m(H.monthly)}</strong> (${H.term}-year mortgage ${L.m(H.pmt)}, plus taxes, insurance, upkeep${H.type !== "house" ? ", HOA" : ""}, and mortgage insurance). Your housing budget at ${H.age}: about ${L.m(H.buyBudget)} a month.</p>`;
+        const nm = { condo: "condo", town: "townhome", house: "single-family home" }, over = H.monthly - H.buyBudget;
+        body += `<div class="home-box"><p>🏷️ <strong>Median price in ${esc(H.city.name)}</strong> for a ${H.beds}-bed, ${H.baths}-bath home today:</p>
+          <table class="cs-table home-prices"><tbody>${["condo", "town", "house"].map((t) => `<tr${t === H.type ? ' class="picked"' : ""}><td>${t === H.type ? "👉 " : ""}${nm[t][0].toUpperCase() + nm[t].slice(1)}</td><td><strong>${L.m(H.prices[t])}</strong></td></tr>`).join("")}</tbody></table>
+          <p>Your ${nm[H.type]} at age ${H.age}: about <strong>${L.m(H.priceB)}</strong> (prices grow about 3% a year). Down payment (10%) and closing costs (3%): <strong>${L.m(H.down)}</strong>, from your savings.</p>
+          <p><strong>Your monthly cost at age ${H.age}:</strong></p>
+          <table class="cs-table home-costs"><tbody>${H.parts.map(([t, v]) => `<tr><td>${t}</td><td>${L.m(v)}</td></tr>`).join("")}
+            <tr class="tot"><td><strong>Total each month</strong></td><td><strong>${L.m(H.monthly)}</strong></td></tr>
+            <tr><td>Your housing budget (30% of pay before taxes)</td><td>${L.m(H.buyBudget)}</td></tr>
+            <tr><td>Share of your take-home pay</td><td>${Math.round(H.monthly / H.takeHome * 100)}%</td></tr></tbody></table>
+          <p class="${over > 0 ? "home-over" : "home-ok"}">${over > 0 ? `⚠️ That's <strong>${L.m(over)} a month over</strong> your housing budget. That money comes out of what you invest, so it lowers your Retirement Day.` : `✅ That fits your housing budget, so you keep investing your full 20%.`}</p>${H.monthly > 0.43 * H.buyBudget / 0.3 ? `<p class="home-over">🏦 <strong>A bank probably wouldn't approve this mortgage.</strong> Lenders usually want your housing cost under about 43% of your pay before taxes (${L.m(0.43 * H.buyBudget / 0.3)} a month for you). Try a smaller home, a condo or townhome, fewer bedrooms, or buying later.</p>` : ""}</div>`;
       }
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
