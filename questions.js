@@ -1,7 +1,7 @@
 /* =====================================================================
    THE MULTIMILLIONAIRE JOURNEY — Transitional Math QLS Final Exam
    ---------------------------------------------------------------------
-   7 chapters of a student's financial life, age 18 → the retirement age they choose (60–71).
+   7 chapters of a student's financial life, age 18 → the retirement age they choose (55–71).
    20 multiple choice questions (2 points each)  = 40 points
    12 calculation questions      (5 points each)  = 60 points
     1 budget plan with student loans             =  5 points
@@ -14,7 +14,7 @@
      R.pick([..]) R.int(lo, hi) R.step(lo, hi, step) R.money(x) R.fmt(x, d)
      R.job   the career the student picked, like "electrician apprentice" (R.aJob = "an electrician apprentice")
      R.wage  that career's starting hourly pay
-     R.retireAge  the retirement age the student chose (60–71)
+     R.retireAge  the retirement age the student chose (55–71)
      R.fin   { debt, rate, payment, salary, takeHome, pathLabel } once fully trained
    and returns { prompt, answer, unit, decimals, tol, work: [...], diag(v) }.
    In chapter stories, {job} and {aJob} are replaced by the student's starting job,
@@ -172,11 +172,12 @@ window.EXAM_TAX = {
 //   Out-of-pocket care (copays, deductibles, prescriptions, dental visits): $1,632 a person in 2024 (CMS) = $136 a month.
 //   Premiums grow about 5% a year (KFF 2026); out-of-pocket costs about 3.3% a year (CMS projections 2026-2033).
 //   Retirement: Fidelity's 2026 estimate is $185,500 for one 65-year-old ($371,000 for a couple), on Medicare.
-//   Before 65 (no Medicare yet): the full single premium, $9,804 a year (KFF 2026), plus out-of-pocket costs.
+//   Before 65 (no Medicare yet): the full single premium, $9,804 a year (KFF 2026), plus an individual dental plan
+//   (about $40 a month, $480 a year, a typical estimate), plus out-of-pocket costs.
 //   Payroll premiums come out before taxes (a Section 125 plan), so they lower taxable pay.
 window.EXAM_HEALTH = {
   plans: { private: { single: 139, family: 623 }, public: { single: 88, family: 548 }, union: { single: 126, family: 396 } },
-  dental: { single: 20, family: 60 }, oop: 136, fullSingle: 9804,
+  dental: { single: 20, family: 60 }, oop: 136, fullSingle: 9804, fullDental: 480,
   growth: { premium: 0.05, oop: 0.033 }, retire: { single: 185500, couple: 371000, medicareAge: 65 },
 };
 // Unions. Yearly raises: contract (union) jobs about 3.5% a year, between union first-year raises before 2020
