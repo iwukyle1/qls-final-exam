@@ -679,7 +679,7 @@
     // (grown 5% a year to your retirement). Retiring before 65 means buying your own coverage until Medicare.
     {
       const RE = HL.retire, g = (age) => Math.pow(1 + HL.growth.premium, Math.max(0, age - 18)), ppl = married ? 2 : 1;
-      const bridgeYrs = Math.max(0, RE.medicareAge - R), bridge = bridgeYrs * (HL.fullSingle + HL.oop * 12 * K) * ppl * g(R);
+      const bridgeYrs = Math.max(0, RE.medicareAge - R), bridge = bridgeYrs * (HL.fullSingle + (HL.fullDental || 0) + HL.oop * 12 * K) * ppl * g(R);
       const after65 = (married ? RE.couple : RE.single) * g(Math.max(R, RE.medicareAge)) * Math.min(1, Math.max(0.25, (85 - Math.max(R, RE.medicareAge)) / 20));
       L.retireHealth = { bridgeYrs, bridge, after65, total: (bridge + after65) / ppl, ppl }; // married: your half
     }
@@ -853,7 +853,7 @@
     const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). Rising living costs eat into each raise, so only the part of your raises above 3% adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
     const HL0 = window.EXAM_HEALTH || {}, RH = L8.retireHealth, hp = L8.health;
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
-    const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own coverage for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
+    const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
     const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, healthItem, ...items, retHealthItem], total };
   }
@@ -955,6 +955,8 @@
         const cl = ch.college, it = res.items.find((x) => x.c.id === "college");
         const p = Math.round(L.fam.pmt529(F.kAges[0]) || (4 * COLLEGE.full * Math.pow(1 + RAISE, Math.max(0, F.kAges[0] - 18))) / L.ann(18));
         body += `<p class="lc-q"><strong>Will you save for your ${F.kids === 1 ? "child's" : "kids'"} college, or will ${F.kids === 1 ? "they" : "your kids"} take out student loans?</strong> Many parents save in a <strong>529 college savings plan</strong>, which grows tax-free when it's used for college. ${cl === "tuition" ? "Paying tuition only" : "Paying for all of it"} for child 1 means saving about <strong>${L.m(cl === "tuition" ? p * COLLEGE.tuition / COLLEGE.full : p)} a month</strong> from birth to age 18, since college prices go up too.</p>`;
+        { const all = F.kAges.reduce((t, b) => t + (L.fam.pmt529(b) || (4 * COLLEGE.full * Math.pow(1 + RAISE, Math.max(0, b - 18))) / L.ann(18)), 0) * (cl === "tuition" ? COLLEGE.tuition / COLLEGE.full : 1);
+          body += `<p class="college-warn">⚠️ <strong>Saving for college means less money saved for your retirement.</strong> Every dollar you put in a 529 comes out of what you would have invested in your 401(k), and that money never gets to grow for you.${F.kids > 1 ? ` For all ${F.kids} kids, that's about <strong>${L.m(all)} a month</strong> while they're growing up.` : ""} Your kids can borrow for college, but you can't borrow for retirement.</p>`; }
         body += `<div class="lc-options">${COLLEGE_OPTS.map(([k, t]) => `<label class="lc-opt${cl === k ? " picked" : ""}"><input type="radio" name="lcs-college" value="${k}"${cl === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
         body += !fin ? "" : it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see the result.</p>`;
       }
@@ -1619,10 +1621,19 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   });
 
   // retirement age picker
+  // retiring before 65: no Medicare yet, so you buy your own health and dental insurance until 65
+  function medicareGap(age) {
+    const HL = window.EXAM_HEALTH; if (!HL || age >= HL.retire.medicareAge) return null;
+    const yrs = HL.retire.medicareAge - age, K = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1;
+    const perYrToday = HL.fullSingle + (HL.fullDental || 0) + HL.oop * 12 * K, grow = Math.pow(1 + HL.growth.premium, age - 18);
+    return { yrs, perYrToday, perYr: perYrToday * grow, total: perYrToday * grow * yrs };
+  }
   function renderRetire() {
     const pick = S.retireAge;
-    $("retireGrid").innerHTML = Array.from({ length: 12 }, (_, k) => 60 + k).map((a) => `<button type="button" class="retire-age${pick === a ? " picked" : ""}" data-retire="${a}">${a}</button>`).join("");
-    $("retireNote").innerHTML = pick ? `You'll retire at <strong>${pick}</strong> — that's ${pick - 18} years after you graduate. ${pick < 67 ? "Retiring early is a great goal, but it means fewer years of saving and compounding." : pick > 67 ? "Working longer gives compounding more time to grow your money." : "67 is the full retirement age for Social Security."}` : "Pick an age. You can retire as early as 60 or as late as 71.";
+    $("retireGrid").innerHTML = Array.from({ length: 17 }, (_, k) => 55 + k).map((a) => `<button type="button" class="retire-age${pick === a ? " picked" : ""}" data-retire="${a}">${a}</button>`).join("");
+    $("retireNote").innerHTML = pick ? `You'll retire at <strong>${pick}</strong> — that's ${pick - 18} years after you graduate. ${pick < 67 ? "Retiring early is a great goal, but it means fewer years of saving and compounding." : pick > 67 ? "Working longer gives compounding more time to grow your money." : "67 is the full retirement age for Social Security."}` : "Pick an age. You can retire as early as 55 or as late as 71.";
+    const MG = pick ? medicareGap(pick) : null;
+    if (MG) $("retireNote").innerHTML += `<span class="medicare-warn">⚠️ <strong>Medicare doesn't start until 65.</strong> If you retire at ${pick}, you'll have to buy your own health and dental insurance for <strong>${MG.yrs} year${MG.yrs === 1 ? "" : "s"}</strong>. Today that costs about ${money0(Math.round(MG.perYrToday / 12))} a month (${money0(Math.round(MG.perYrToday))} a year for health insurance, a dental plan, and copays). With prices rising about 5% a year, by age ${pick} it will be about <strong>${money0(Math.round(MG.perYr))} a year</strong>, or <strong>${money0(Math.round(MG.total))} in all</strong> until you turn 65. It comes out of your retirement savings on Retirement Day.</span>`;
   }
   $("retireGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-retire]");
@@ -1798,7 +1809,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 1 && !$("ackLeave").checked) return "Read the rules, then check the box to show you understand and accept them.";
     if (n === 3 && !S.career) return "Pick the career you want to start your journey with.";
     if (n === 3 && S.career === "custom" && ($("customTitle").value || "").trim().length < 2) return "Type the career you want (like “Nurse” or “Welder”).";
-    if (n === 4 && !S.retireAge) return "Choose the age you want to retire (60–71).";
+    if (n === 4 && !S.retireAge) return "Choose the age you want to retire (55–71).";
     if (n === 4 && !styleOf()) return "Pick your investment style.";
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
@@ -1833,7 +1844,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     for (let n = 1; n <= WIZ_N; n++) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
     if (!tabsOK && !window.QLS_ALL_QUESTIONS) return showTabsCheck();
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
-    if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (60–71)."; return; }
+    if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (55–71)."; return; }
     if (!styleOf()) { showWiz(4); return wizMsg("Pick your investment style."); }
     if (S.career === "custom") {
       const t = (S.custom && S.custom.title) || "";
