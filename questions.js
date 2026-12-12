@@ -214,8 +214,11 @@ window.EXAM_FINANCE = function (c) {
   const T = window.EXAM_TAX, s = c.salary, taxable = s - 12 * health.total;
   const federal = T.federal(taxable), fica = Math.min(taxable, T.ssBase) * 0.062 + taxable * 0.0145, state = taxable * (c.inc == null ? 0.0495 : c.inc);
   const takeHome = Math.round((taxable - federal - fica - state) / 12 / 10) * 10;
+  // take-home pay each month for any yearly salary, run through the same tax brackets (used when raises push pay up:
+  // each extra dollar is taxed at your top bracket, so take-home pay grows a little slower than pay)
+  const takeHomeOf = (sal) => { const tx = sal - 12 * health.total; return (tx - T.federal(tx) - (Math.min(tx, T.ssBase) * 0.062 + tx * 0.0145) - tx * (c.inc == null ? 0.0495 : c.inc)) / 12; };
   const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12) };
-  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, taxes, health, startAge: p.startAge || 22 };
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, startAge: p.startAge || 22 };
 };
 // Needs minimums rise with pay so all needs come to about 50% of take-home pay (the 50/30/20 guide): people who earn
 // more rent a nicer place, eat better, drive a better car. Housing gets 60% of the increase; the other needs share the
