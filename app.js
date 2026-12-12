@@ -324,7 +324,8 @@
     const mins = Object.values(q.mins || {}).reduce((t, x) => t + x, 0), a = S.answers[q.id], v = budVals(a), has = budTotal(v) > 0;
     const loan = has ? Math.max(v.loan, q.payment) : q.payment, save = has ? Math.max(0, v.save) : q.saveMin, ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
     const exp = Math.max(mins, q.takeHome - loan - save - ef);
-    return { take: q.takeHome, loan, save, ef, exp, mine: has };
+    const wants = has ? Math.max(0, v.fun || 0) : Math.max(0, q.takeHome - mins - loan - save - ef);
+    return { take: q.takeHome, loan, save, ef, exp, wants, mine: has };
   }
   // months to pay off a loan with a monthly payment (null if the payment never pays it off)
   function payoffMonths(debt, ratePct, pay) {
@@ -509,6 +510,9 @@
   // $16,900 − 5 years of child care ÷ 18 ≈ $13,240 a year. Adjusted for the city's prices; it all comes out of investing.
   const KID_COST = (16900 - 13184 * 5 / 18) / 12 * K; // per child, per month (today's dollars, national)
   const kidCost = () => KID_COST * ((cityOf().goods || 100) / 100);
+  // how parents pay for kids: share of the budget's wants they give up first (the rest comes out of investing)
+  const KID_PAY = { invest: 0, half: 0.5, wants: 1 };
+  const KID_PAY_OPTS = [["wants", "Cut our wants first (eating out, trips, fun), then invest less if that's not enough."], ["half", "Cut our wants in half, and invest less for the rest."], ["invest", "Keep our wants. Invest less instead."]];
   // child care for ages 0–4: the 2025 national average ($13,184 a year, Child Care Aware), adjusted for the city's prices
   const careCost = () => ((window.EXAM_RETIRE || {}).care || 13184) / 12 * ((cityOf().goods || 100) / 100) * K;
   // a stable number 0–1 for this student (from their ID), for chance events like divorce
@@ -677,10 +681,17 @@
       let inv = wed ? (age >= L.start ? L.MatM(age) : 0) : L.Mat(age);
       if (wed && !(useKids && spouseHome(age))) inv += spInv.at(age);
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv * (wed ? 1 : 0.5); // saving up for the wedding (split with your partner), or paying off the wedding loan
-      if (useKids) for (const b of kAges) {
-        const k = age - b; if (k < 0 || k >= 18) continue;
-        let cost = kidCost(); if (k < 5 && !(married && spouseHome(age))) cost += careCost();
-        inv -= cost * up(age, 18); // the cost of living goes up 3% a year
+      if (useKids) {
+        let kc = 0;
+        for (const b of kAges) {
+          const k = age - b; if (k < 0 || k >= 18) continue;
+          let cost = kidCost(); if (k < 5 && !(married && spouseHome(age))) cost += careCost();
+          kc += cost * up(age, 18); // the cost of living goes up 3% a year
+        }
+        // the student chooses how to pay: cut wants first (up to all, or half, of the wants in their budget), or invest less
+        const share = KID_PAY[ch.kidPay] != null ? KID_PAY[ch.kidPay] : 0;
+        const wantsNow = (B.wants || 0) * colUp(age) * (wed ? 2 : 1) * share;
+        inv -= Math.max(0, kc - wantsNow);
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
       if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
@@ -917,7 +928,7 @@
       if (c.kids) {
         if (ch.kids == null) return { c, opt: null, delta: 0 };
         const F = L.fam, sp = { work: "my spouse keeps working", k5: "my spouse stays home until our youngest starts kindergarten", home: "my spouse stays home for good" };
-        const label = F.kids ? `${F.kids} ${F.kids === 1 ? "child" : "children"}, born when I'm ${F.kAges.join(", ")}${F.married ? `; ${sp[F.spouse]}` : ""}` : "No kids";
+        const label = F.kids ? `${F.kids} ${F.kids === 1 ? "child" : "children"}, born when I'm ${F.kAges.join(", ")}${F.married ? `; ${sp[F.spouse]}` : ""}; ${{ wants: "we cut wants first", half: "we cut wants in half", invest: "we kept our wants and invested less" }[ch.kidPay || "invest"].replace(/^we/, F.married ? "we" : "I").replace("our", F.married ? "our" : "my")}` : "No kids";
         const note = !F.kids ? "Fewer costs means more to invest. Kids are a choice about the life you want, not just money." : F.married && F.spouse !== "work" ? "A parent at home saves child-care costs, but the family invests less while one income is missing." : "Kids cost a lot, but families who keep investing still grow their money for decades.";
         const out = [{ c, opt: { key: "kids", label, note }, delta: F.kids$ }];
         const co = F.kids && COLLEGE_OPTS.find((o) => o[0] === F.college);
@@ -981,7 +992,7 @@
       if (L.home && L.home.buying) h += cmpTable(L, "30-year or 15-year mortgage?", "mortTerm", c.id, [["30", "30-year fixed"], ["15", "15-year fixed"]], ch.mortTerm || "30");
       return h;
     }
-    if (c.kids) return L.fam && L.fam.kids && ch.college ? cmpTable(L, "How each college plan changes your Retirement Day:", "college", "college", COLLEGE_OPTS.map((o) => [o[0], esc(o[1].split(":")[0].split(" (")[0])]), ch.college) + `<p class="muted small">How many kids to have is about the life you want, not just money, so it isn't compared here.</p>` : "";
+    if (c.kids) return (L.fam && L.fam.kids ? cmpTable(L, "How each way of paying for your kids changes your Retirement Day:", "kidPay", "lc_kids", KID_PAY_OPTS.map(([k, t]) => [k, esc(t.split(".")[0])]), ch.kidPay || "invest") : "") + (L.fam && L.fam.kids && ch.college ? cmpTable(L, "How each college plan changes your Retirement Day:", "college", "college", COLLEGE_OPTS.map((o) => [o[0], esc(o[1].split(":")[0].split(" (")[0])]), ch.college) + `<p class="muted small">How many kids to have is about the life you want, not just money, so it isn't compared here.</p>` : "");
     const oo = optsOf(c, L);
     let h = oo && oo.length > 1 ? cmpTable(L, "How each choice changes your Retirement Day:", c.id, c.id, oo.map((o) => [o.key, lbl(o)]), ch[c.id]) : "";
     return h;
@@ -1031,6 +1042,10 @@
         const sp = ch.spouse || "work";
         body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
+      if (F && F.kids) {
+        const kp = ch.kidPay || "invest";
+        body += `<p class="lc-q"><strong>Kids cost about ${L.m(L.kidMo)} a month each${L.careMo ? `, plus ${L.m(L.careMo)} a month for child care until age 5 if no parent stays home` : ""}. How will you pay for it?</strong> Your budget has about ${L.m((L.bud.wants || 0) * (F.married ? 2 : 1))} a month in wants${F.married ? " for the two of you" : ""}.</p><div class="lc-options">${KID_PAY_OPTS.map(([k, t]) => `<label class="lc-opt${kp === k ? " picked" : ""}"><input type="radio" name="lcs-kidPay" value="${k}"${kp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+      }
       if (F && F.kids) {
         const cl = ch.college, it = res.items.find((x) => x.c.id === "college");
         const p = Math.round(L.fam.pmt529(F.kAges[0]) || (4 * COLLEGE.full * Math.pow(1 + RAISE, Math.max(0, F.kAges[0] - 18))) / L.ann(18));
