@@ -798,3 +798,6 @@ html.text-xl { font-size: 130%; }
 .home-costs tr.tot td { border-top: 2px solid #9fb3cc; }
 .home-over { color: #9a3412; }
 .home-ok { color: #166534; }
+.minwage-list { margin: 6px 0; }
+.minwage-list summary { cursor: pointer; font-weight: 600; }
+.minwage-list tr.picked td { background: #e6f2e6; font-weight: 600; }
