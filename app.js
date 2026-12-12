@@ -680,6 +680,12 @@
     { const VF = { yr1: 1, yr2: 0.5, yr3: 1 / 3, never: 0 }, VC = (window.EXAM_RETIRE || {}).vacation || { stay: 500, us: 1991, intl: 2918 };
       const pp = (t) => (t === "both" ? (VC.us + VC.intl) / 2 : VC[t] || VC.us), ppl = (age) => 1 + (married && age >= mAge ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
       L.wantsHH = (age) => (B.wants || 0) * colUp(age) * (married && age >= mAge ? 2 : 1);
+      // wants can cover trips up to 5% of the household's take-home pay (and never more than half of the wants, since you
+      // still need money for everyday fun); the rest of a trip comes out of investing. Raises and a working spouse raise
+      // that limit, so trips cost higher earners less of their retirement.
+      L.vacPct = 0.05;
+      L.vacCap = (age) => Math.min(L.th(age) * (married && age >= mAge ? 2 : 1) * L.vacPct, L.wantsHH(age) * 0.5);
+      L.vacFromWants = (age, perYr) => Math.min(L.vacHH(age, perYr), L.vacCap(age));
       L.vacHH = (age, perYr) => (perYr == null ? VF[ch.lc_vacation] || 0 : perYr) / 12 * L.at(pp(ch.vacType || "us"), age) * ppl(age); }
     const hInt = (useMarry, useKids) => (age) => {
       const wed = useMarry && married && age >= mAge;
@@ -695,7 +701,7 @@
         }
         // the student chooses how to pay: cut wants first (up to all, or half, of the wants in their budget), or invest less
         const share = KID_PAY[ch.kidPay] != null ? KID_PAY[ch.kidPay] : 0;
-        const wantsNow = Math.max(0, L.wantsHH(age) - L.vacHH(age)) * share; // vacations use wants first
+        const wantsNow = Math.max(0, L.wantsHH(age) - L.vacFromWants(age)) * share; // vacations use wants first
         inv -= Math.max(0, kc - wantsNow);
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
@@ -716,7 +722,7 @@
       L.vacType = ch.vacType || "us";
       L.vacPP = (t) => (t === "both" ? (VC.us + VC.intl) / 2 : VC[t] || VC.us);
       const ppl = (age) => 1 + (married && age >= mAge ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
-      L.vacEff = (perYr) => -gsum((age) => { if (age < L.start) return 0; const wed = married && age >= mAge; return Math.max(0, L.vacHH(age, perYr) - L.wantsHH(age)) * (wed ? 0.5 : 1); }, L.start, R);
+      L.vacEff = (perYr) => -gsum((age) => { if (age < L.start) return 0; const wed = married && age >= mAge; return Math.max(0, L.vacHH(age, perYr) - L.vacFromWants(age, perYr)) * (wed ? 0.5 : 1); }, L.start, R);
       L.vacMoNow = (perYr) => perYr / 12 * L.at(L.vacPP(L.vacType), L.start) * 1; }
     // divorce: about 4 in 10 marriages; this student's luck decides. It happens about 12 years after the wedding.
     { const RT = window.EXAM_RETIRE || {}; L.divAge = Math.min(R - 2, mAge + (RT.divorceAfter || 12));
@@ -1073,8 +1079,13 @@
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${optsOf(c, L).map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       if (c.id === "lc_vacation" && L && key) {
-        const per = { yr1: 1, yr2: 0.5, yr3: 1 / 3, never: 0 }[key] || 0, a = L.start, trip = L.vacHH(a, per), w = L.wantsHH(a);
-        body += `<p class="lc-effect">${per ? `✈️ At age ${a}, your trips cost about <strong>${L.m(trip)} a month</strong> (saved up for each trip), out of your ${L.m(w)} a month in wants: <strong>${Math.round(trip / Math.max(1, w) * 100)}%</strong> of your fun money. Trips cost more once you have a spouse and kids traveling with you.${trip > w ? " That's more than your wants, so the rest comes out of investing." : ""}` : "✈️ No trips: all of your wants money goes to other fun."}</p>`;
+        const per = { yr1: 1, yr2: 0.5, yr3: 1 / 3, never: 0 }[key] || 0, F = L.fam;
+        const row = (a, who) => { const t = L.vacHH(a, per), fw = L.vacFromWants(a, per); return `<tr><td>${who} (age ${a})</td><td class="num">${L.m(t)}</td><td class="num">${L.m(fw)}</td><td class="num">${L.m(t - fw)}</td></tr>`; };
+        const ages = [[L.start, "Just you"]];
+        if (F.married && F.mAge < L.R) ages.push([Math.max(F.mAge, L.start), "You and your spouse"]);
+        if (F.kids) { const a = Math.min(L.R - 1, Math.max(...F.kAges) + 1); ages.push([a, `Your family of ${1 + (F.married ? 1 : 0) + F.kids}`]); }
+        body += per ? `<p class="lc-effect">✈️ Trips come out of your wants first, up to about <strong>5% of your${F.married ? " household's" : ""} take-home pay</strong> (and never more than half of your wants, since you still need money for everyday fun). The rest comes out of investing. The more you and your family earn, the more of each trip your wants can cover.</p>
+          <table class="lc-table"><thead><tr><th>Each month</th><th class="num">Trips cost</th><th class="num">From wants</th><th class="num">From investing</th></tr></thead><tbody>${ages.map(([a, w]) => row(a, w)).join("")}</tbody></table>` : `<p class="lc-effect">✈️ No trips: all of your wants money goes to everyday fun.</p>`;
       }
       // a second question on the same card (like where you'll go on vacation)
       if (c.sub && L) { const sv = ch[c.sub.key] || c.sub.def; body += `<p class="lc-q"><strong>${c.sub.q}</strong></p><div class="lc-options">${c.sub.opts.map(([k, t]) => `<label class="lc-opt${sv === k ? " picked" : ""}"><input type="radio" name="lcs-${c.sub.key}" value="${k}"${sv === k ? " checked" : ""}${dis}> <span>${typeof t === "function" ? t(L) : t}</span></label>`).join("")}</div>`; }
@@ -1156,7 +1167,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>`;
+      body = `<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Make sure your Wants line is at least that much.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
@@ -1252,7 +1263,7 @@
   function renderPrintSheet() {
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div>${styleOf() ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}</div>`;
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div>${styleOf() ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}</div>`;
     const dt = (x) => new Date(x).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
@@ -1706,6 +1717,7 @@
       inc = `<tr><td>💼 Your pay as ${esc(aCareer(cH))}${cH.district ? `<br><span class="small">first-year pay at ${esc(cH.district)}</span>` : ""}</td><td><strong>${money0(cH.salary)} a year</strong>, ${money0(FH.takeHome)} a month after taxes</td>${here ? `<td>${money0(cC.salary)} a year, ${money0(FC.takeHome)} a month</td>` : ""}</tr>`;
     }
     if ($("careerWarn")) $("careerWarn").innerHTML = warn;
+    renderEatOut();
     $("cityNote").innerHTML = warn + `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "These are Chicago's numbers."}</strong></p>
       <ul class="city-facts">
         <li>💵 <strong>Pay:</strong> ${vs(C.pay)}${here ? " (average pay for all jobs)" : ""}</li>
@@ -1964,12 +1976,22 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     const card = $("startCard"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "start" });
     const head = document.querySelector(`.wiz-step[data-step="${wizStep}"] h3`); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
   }
+  // eating out: a blend of a fast-food combo ($10.29) and a casual sit-down meal ($22.97), Revenue Management Solutions,
+  // May 2026, about $16.63 a meal, adjusted for the city's prices. It comes out of the Wants line of the budget.
+  const EAT_MEAL = (10.29 + 22.97) / 2;
+  const eatMeal = () => EAT_MEAL * ((cityOf().goods || 100) / 100);
+  const eatMonthly = () => (S.eatOut || 0) * eatMeal() * 52 / 12;
+  function renderEatOut() {
+    const el = $("eatOutNote"); if (!el) return;
+    el.innerHTML = S.eatOut == null ? "" : S.eatOut === 0 ? "You'll cook every meal at home. That leaves more of your wants money for other fun." : `🍔 ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week at about ${money(eatMeal())} a meal is about <strong>${money0(Math.round(eatMonthly()))} a month</strong>. You'll see it in your budget later.`;
+  }
   function wizCheck(n) {
     if (n === 1 && !$("ackLeave").checked) return "Read the rules, then check the box to show you understand and accept them.";
     if (n === 3 && !S.career) return "Pick the career you want to start your journey with.";
     if (n === 3 && S.career === "custom" && ($("customTitle").value || "").trim().length < 2) return "Type the career you want (like “Nurse” or “Welder”).";
     if (n === 4 && !S.retireAge) return "Choose the age you want to retire (55–71).";
     if (n === 4 && !styleOf()) return "Pick your investment style.";
+    if (n === 4 && S.eatOut == null) return "Choose how many times a week you want to eat out.";
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
@@ -2186,6 +2208,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL();
     if (S.period) $("periodIn").value = S.period;
     if (S.sid) $("idIn").value = S.sid;
+    if (S.eatOut != null) $("eatOutIn").value = String(S.eatOut);
+    renderEatOut();
+    $("eatOutIn").addEventListener("change", (e) => { S.eatOut = e.target.value === "" ? null : Number(e.target.value); save(); renderEatOut(); });
     renderStyle();
     $("idIn").addEventListener("input", (e) => { const v = e.target.value.replace(/\D/g, ""); if (v !== e.target.value) e.target.value = v; });
     save();
