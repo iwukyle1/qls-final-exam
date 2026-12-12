@@ -257,15 +257,15 @@ window.EXAM_SECTIONS = [
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
         const saveMin = Math.ceil(F.takeHome * B0.saveShare);
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
-        const keys = ["rent", "food", "transport", "phone"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : 1), 0);
+        const keys = ["rent", "food", "transport", "phone"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
         const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
-        const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : 1)) / 10) * 10));
+        const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : R.goodsF || 1)) / 10) * 10));
         return {
           prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong>. Follow all 4 rules:
             <ol class="bud-rules">
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
-              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Rent is your share of a 2-bedroom in ${R.city || "Chicago, IL"}.)</em>`}</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
               <li><strong>Save:</strong> at least ${R.money(saveMin)} (10%).</li>
             </ol>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
@@ -887,20 +887,22 @@ window.EXAM_CHOICES = [
 //   pay: average pay compared with Chicago (BLS OEWS May 2024, mean hourly wage, all jobs; Boston from May 2025).
 //   rent2 / rent1: HUD Fair Market Rent FY2027 for a 2-bedroom / 1-bedroom.
 //   inc: state + city income tax, about (Illinois is a flat 4.95%).  minWage: minimum wage in 2026.
+//   col / goods: BEA Regional Price Parities 2024 (U.S. = 100): all prices, and goods. Goods set the food,
+//   transportation, and phone minimums in the budget question; HUD rents set the rent minimum.
 window.EXAM_CITIES = [
-  { name: "Chicago, IL", value: 355700, tax: 0.021, pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15.0 },
-  { name: "New York, NY", value: 730100, tax: 0.016, pay: 1.181, rent2: 2971, rent1: 2729, inc: 0.09, minWage: 17.0 },
-  { name: "Los Angeles, CA", value: 948800, tax: 0.0075, pay: 1.064, rent2: 2964, rent1: 2402, inc: 0.045, minWage: 16.9 },
-  { name: "Dallas, TX", value: 355200, tax: 0.018, pay: 0.956, rent2: 1807, rent1: 1536, inc: 0, minWage: 7.25 },
-  { name: "Houston, TX", value: 300500, tax: 0.019, pay: 0.926, rent2: 1497, rent1: 1261, inc: 0, minWage: 7.25 },
-  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 17.95 },
-  { name: "Philadelphia, PA", value: 384800, tax: 0.014, pay: 0.972, rent2: 1860, rent1: 1558, inc: 0.068, minWage: 7.25 },
-  { name: "Miami, FL", value: 478700, tax: 0.009, pay: 0.926, rent2: 2564, rent1: 2121, inc: 0, minWage: 15.0 },
-  { name: "Atlanta, GA", value: 372900, tax: 0.009, pay: 0.98, rent2: 1762, rent1: 1619, inc: 0.0519, minWage: 7.25 },
-  { name: "Boston, MA", value: 724400, tax: 0.011, pay: 1.219, rent2: 3008, rent1: 2518, inc: 0.05, minWage: 15.0 },
-  { name: "Phoenix, AZ", value: 439000, tax: 0.006, pay: 0.943, rent2: 1734, rent1: 1493, inc: 0.025, minWage: 15.15 },
-  { name: "Las Vegas, NV", value: 419000, tax: 0.006, pay: 0.826, rent2: 1686, rent1: 1435, inc: 0, minWage: 12.0 },
-  { name: "Indianapolis, IN", value: 283000, tax: 0.009, pay: 0.879, rent2: 1536, rent1: 1336, inc: 0.05, minWage: 7.25 },
-  { name: "St. Louis, MO", value: 261700, tax: 0.012, pay: 0.888, rent2: 1349, rent1: 1104, inc: 0.057, minWage: 15.0 },
-  { name: "Pittsburgh, PA", value: 221700, tax: 0.016, pay: 0.878, rent2: 1389, rent1: 1146, inc: 0.061, minWage: 7.25 },
+  { name: "Chicago, IL", value: 355700, tax: 0.021, pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15.0, col: 103.6, goods: 107.3 },
+  { name: "New York, NY", value: 730100, tax: 0.016, pay: 1.181, rent2: 2971, rent1: 2729, inc: 0.09, minWage: 17.0, col: 112.6, goods: 110.3 },
+  { name: "Los Angeles, CA", value: 948800, tax: 0.0075, pay: 1.064, rent2: 2964, rent1: 2402, inc: 0.045, minWage: 16.9, col: 113.6, goods: 106.6 },
+  { name: "Dallas, TX", value: 355200, tax: 0.018, pay: 0.956, rent2: 1807, rent1: 1536, inc: 0, minWage: 7.25, col: 103.1, goods: 102.8 },
+  { name: "Houston, TX", value: 300500, tax: 0.019, pay: 0.926, rent2: 1497, rent1: 1261, inc: 0, minWage: 7.25, col: 98.6, goods: 100.6 },
+  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 17.95, col: 108.9, goods: 104.8 },
+  { name: "Philadelphia, PA", value: 384800, tax: 0.014, pay: 0.972, rent2: 1860, rent1: 1558, inc: 0.068, minWage: 7.25, col: 102.6, goods: 96.8 },
+  { name: "Miami, FL", value: 478700, tax: 0.009, pay: 0.926, rent2: 2564, rent1: 2121, inc: 0, minWage: 15.0, col: 114.2, goods: 103.6 },
+  { name: "Atlanta, GA", value: 372900, tax: 0.009, pay: 0.98, rent2: 1762, rent1: 1619, inc: 0.0519, minWage: 7.25, col: 100.1, goods: 100.4 },
+  { name: "Boston, MA", value: 724400, tax: 0.011, pay: 1.219, rent2: 3008, rent1: 2518, inc: 0.05, minWage: 15.0, col: 108.3, goods: 99.7 },
+  { name: "Phoenix, AZ", value: 439000, tax: 0.006, pay: 0.943, rent2: 1734, rent1: 1493, inc: 0.025, minWage: 15.15, col: 103.3, goods: 95.0 },
+  { name: "Las Vegas, NV", value: 419000, tax: 0.006, pay: 0.826, rent2: 1686, rent1: 1435, inc: 0, minWage: 12.0, col: 100.2, goods: 96.3 },
+  { name: "Indianapolis, IN", value: 283000, tax: 0.009, pay: 0.879, rent2: 1536, rent1: 1336, inc: 0.05, minWage: 7.25, col: 95.7, goods: 94.3 },
+  { name: "St. Louis, MO", value: 261700, tax: 0.012, pay: 0.888, rent2: 1349, rent1: 1104, inc: 0.057, minWage: 15.0, col: 95.1, goods: 100.0 },
+  { name: "Pittsburgh, PA", value: 221700, tax: 0.016, pay: 0.878, rent2: 1389, rent1: 1146, inc: 0.061, minWage: 7.25, col: 94.7, goods: 100.7 },
 ];
