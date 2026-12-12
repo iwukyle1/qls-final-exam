@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
 <header class="masthead">
@@ -218,6 +218,20 @@
   <div class="wrap">
     <p class="credit">This site was created by <strong>Kyle Stern</strong>.</p>
     <details class="teacher no-print">
+      <summary>Read-aloud voice (teacher)</summary>
+      <p class="small">Choose the voice that reads questions out loud. Voices come from each computer, so the list can be different on a Chromebook, a Windows laptop, or a Mac. The class default is a US English male voice at a calm speed.</p>
+      <input id="voicePin" type="password" placeholder="Teacher code" autocomplete="off"> <button id="voiceUnlock" class="btn small-btn" type="button">Unlock</button>
+      <div id="voiceFields" class="voice-fields" hidden>
+        <label>Voice <select id="voiceSel"></select></label>
+        <label>Speed <input id="voiceRate" type="range" min="0.6" max="1.4" step="0.05"> <span id="voiceRateOut"></span></label>
+        <label>Pitch <input id="voicePitch" type="range" min="0.5" max="1.5" step="0.05"> <span id="voicePitchOut"></span></label>
+        <p><button id="voiceTest" class="btn small-btn" type="button">▶ Test</button> <button id="voiceSave" class="btn primary small-btn" type="button">Save for this computer</button> <button id="voiceReset" class="btn small-btn" type="button">Use the class default</button></p>
+        <p id="voiceNow" class="small"></p>
+        <p class="small muted">To make a voice the default on every student computer, put its name, speed, and pitch in the <code>voice</code> setting in config.js.</p>
+      </div>
+      <p id="voiceMsg" class="small"></p>
+    </details>
+    <details class="teacher no-print">
       <summary>Teacher reset</summary>
       <p class="small">Erases the exam saved on this computer so a student can start over with new numbers.</p>
       <input id="resetPin" type="password" placeholder="Reset code" autocomplete="off"> <button id="resetBtn" class="btn small-btn" type="button">Erase exam</button> <span id="resetMsg" class="small"></span>
@@ -239,11 +253,11 @@
       <button id="leaveBack" class="btn primary big-btn" type="button">Return to full screen and keep going</button>
     </div>
   </div>
-<script src="config.js?v=14"></script>
+<script src="config.js?v=15"></script>
 <script src="data.js?v=1"></script>
 <script src="ooh.js?v=1"></script>
 <script src="calc.js?v=1"></script>
 <script src="questions.js?v=31"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
