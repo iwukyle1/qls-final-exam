@@ -5,7 +5,7 @@ Created by Kyle Stern.
 
 Students live out the steps to becoming a multimillionaire, from graduation to retirement day.
 
-- **Choose a career** at the start: electrician, carpenter, HVAC, police officer, teacher, medical assistant, IT help desk, cosmetologist, retail manager — or **My own career**, where the student types any career and the site estimates a realistic starting job and pay for an 18-year-old (for example, Nurse → certified nursing assistant at $18.50/hour). That pay shows up in their paycheck math. Each career also has a **training path with typical student debt** (for example, bachelor's ≈ $29,500, law ≈ $130,000, medical ≈ $215,000) and an estimated salary once trained. The estimate rules (`EXAM_PAY_GUESS`, `EXAM_PATHS`) are at the top of `questions.js`, with sources.
+- **Choose a career** at the start: electrician, carpenter, HVAC, police officer, teacher, medical assistant, IT help desk, cosmetologist, retail manager — or **My own career**, where the student picks any of the 831 careers in the BLS **Occupational Outlook Handbook** (`ooh.js`). Pay once trained is the BLS 2025 national median pay, and student debt comes from the career's typical entry-level education. Career pay doesn't start until the student finishes school: until then they work a part-time job at the Illinois minimum wage ($15/hour, `EXAM_SCHOOL_JOB`) or a side hustle, which is what their first-paycheck math uses. Paid apprentices earn apprentice pay from the start. Each career also has a **training path with typical student debt** (for example, bachelor's ≈ $29,500, law ≈ $130,000, medical ≈ $215,000) and an estimated salary once trained. The estimate rules (`EXAM_PAY_GUESS`, `EXAM_PATHS`) are at the top of `questions.js`, with sources.
 - **7 chapters on a journey map:** 💼 First Paycheck (age 18, 12 pts) · 🏠 Plan Your Budget & Your Debt (19, 17) · 🧾 Tax Season (20, 11) · 🚗 First Car & Credit (21, 18) · 📈 Level Up With Data (24, 20) · 🌱 Start Investing (25, 17) · 🏖️ Retirement Day (67, 5).
 - **32 questions, 100 points:** 20 multiple choice (2 pts each) + 11 calculations (5 pts each) + a budget plan (5 pts), built for about 50 minutes.
 - **Budget plan with student loans (5 pts):** students give every dollar of their take-home pay a job, pay at least the 10-year loan payment, cover minimum needs (rent $1,000, food $350, transportation $250, phone $80), and save at least 10%. Points: balanced budget 2, loan payment 1, needs 1, savings 1. A live counter shows money left to assign and when they'd be debt-free. Minimums are in `EXAM_BUDGET_RULES`.
@@ -17,6 +17,8 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 - **Retirement Day finale** after submitting: their story recap, badges, grade, and a multimillionaire calculator.
 - **Every student gets different numbers** on the calculation questions, and the multiple-choice answers are shuffled. The printout shows a *version code*.
 - **No Check button** (`maxChecks: 0`): it works like a regular test, and every answer is graded when the student submits.
+- **One question at a time** for every student, with Back/Next and a jump menu. After submitting, everything shows at once for review.
+- **Built-in graphing calculator** (`calc.js`, works like a TI-84: Ans, powers, roots, logs, nCr, lists L1/L2, 1-Var Stats, LinReg, normalcdf, invNorm, binompdf/cdf, Y= graphing with TRACE). Its button appears only on calculation questions.
 - Progress bar, formula sheet, autosave, and save codes to switch devices. (No timer.)
 - **Submit & print** grades and locks the exam and opens the print window (students choose *Save as PDF*). The printout has the grade by part and every answer with ✓/✗.
 - After submitting, students see the answer key with worked solutions and a "multimillionaire plan" calculator.
@@ -34,7 +36,8 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 - `secondTryCredit` — credit for a correct 2nd check when `wrongCheckPenalty` is `0` (default `0.5`).
 - `showKeyAfterSubmit` — show correct answers + work on screen after submitting. Set to `false` if later periods might see a classmate's screen.
 - `printKey` — also print the correct answers on the PDF (default `false`).
-- `teacherPin` — PIN for **Teacher reset** at the bottom of the page (erases the exam on that computer so a student can retake it with new numbers). Change it before you publish; anyone who reads the code can see it.
+- `resetPinHash` / `accPinHash` — scrambled (SHA-256) versions of the Teacher reset code and the IEP/504 accommodations code. The codes themselves aren't stored in these public files.
+- **IEP/504 accommodations** (behind the accommodations code): extended time, breaks, no points off for leaving, fewer answer choices, fewer questions (one multiple-choice question removed per chapter; the grade is out of the points left), no points off for wrong checks, and extra checks (twice as many).
 
 ## Editing questions (`questions.js`)
 Chapters, stories, badges, and careers are at the top of the file. Multiple choice: the **first** choice in the list is the correct one (the site shuffles them).
