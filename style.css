@@ -26,7 +26,7 @@ main { padding: 22px 18px 40px; }
 .muted { color: var(--muted); }
 .small { font-size: .88rem; }
 .name-field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-weight: 600; margin-top: 12px; }
-.name-field input { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 240px; }
+.name-field input { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 200px; }
 
 .budget { position: sticky; top: 0; z-index: 5; padding: 14px 22px; box-shadow: 0 4px 12px rgba(20, 30, 50, .06); }
 .budget-row { display: flex; gap: 28px; flex-wrap: wrap; }
