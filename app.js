@@ -171,7 +171,7 @@
   }
   const newSeed = () => (Math.floor(Math.random() * 2 ** 31) ^ Date.now()) >>> 0;
   const retireAge = () => (S && S.retireAge) || 67;
-  const fresh = () => ({ v: 1, seed: newSeed(), name: "", period: "", career: null, retireAge: null, started: null, answers: {}, checks: {}, locked: false, final: null });
+  const fresh = () => ({ v: 1, seed: newSeed(), name: "", sid: "", period: "", career: null, retireAge: null, started: null, answers: {}, checks: {}, locked: false, final: null });
   const versionCode = () => S.seed.toString(36).toUpperCase().padStart(6, "0").slice(-6);
 
   // Remember every check and every submitted exam in this browser, so loading an old
@@ -205,7 +205,7 @@
   function rememberLock() {
     try {
       const all = JSON.parse(localStorage.getItem(LOCKS) || "{}");
-      all[S.seed] = { final: S.final, answers: S.answers, checks: S.checks, period: S.period };
+      all[S.seed] = { final: S.final, answers: S.answers, checks: S.checks, period: S.period, sid: S.sid };
       localStorage.setItem(LOCKS, JSON.stringify(all));
     } catch (e) { /* blocked */ }
   }
@@ -974,7 +974,7 @@
   function renderPrintSheet() {
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>`;
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>`;
     const dt = (x) => new Date(x).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
@@ -1141,7 +1141,7 @@
     } else $("halfNote").textContent = twoChecks ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
     document.querySelectorAll(".checkPts").forEach((el) => (el.textContent = penTxt(cpen())));
     document.querySelectorAll(".check-ack").forEach((el) => (el.hidden = !(cpen() > 0 && checkQs.length)));
-    $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
+    $("studentLine").textContent = started ? `${S.sid ? "ID " + S.sid + " · " : ""}${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
     if (Q.length) { if ($("qCount")) $("qCount").textContent = Q.length; if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
     renderCareers();
     renderRetire(); renderCity();
@@ -1570,6 +1570,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 3 && !S.career) return "Pick the career you want to start your journey with.";
     if (n === 3 && S.career === "custom" && ($("customTitle").value || "").trim().length < 2) return "Type the career you want (like “Nurse” or “Welder”).";
     if (n === 4 && !S.retireAge) return "Choose the age you want to retire (60–71).";
+    if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
   }
@@ -1586,6 +1587,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 1, then check the box to show you understand and accept them."; return; }
     if (needFS()) goFS();
     S.period = $("periodIn").value;
+    S.sid = ($("idIn").value || "").trim();
     S.started = Date.now();
     S.leaves = S.leaves || [];
     build();
@@ -1750,6 +1752,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     renderCareers();
     if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL();
     if (S.period) $("periodIn").value = S.period;
+    if (S.sid) $("idIn").value = S.sid;
+    $("idIn").addEventListener("input", (e) => { const v = e.target.value.replace(/\D/g, ""); if (v !== e.target.value) e.target.value = v; });
     save();
     render();
     setInterval(tick, 1000);
