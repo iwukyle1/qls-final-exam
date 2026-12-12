@@ -4,6 +4,13 @@
 //   Inflation (FRED: CPIAUCSL), new and used car prices (FRED: CUSR0000SETA01, CUSR0000SETA02)
 //   New car loan rates (FRED: TERMCBAUTO48NS)
 //   Zillow typical home values (ZHVI) and typical rents (ZORI) by metro
+// Once a year (the July 1 run, or any run with YEARLY=1), it also updates:
+//   State minimum wages (U.S. Department of Labor, State Minimum Wage Laws page)
+//   Pay in each metro compared with Chicago (BLS OEWS mean hourly wage, all jobs, via the BLS public API)
+//   Cost of living and goods prices by metro (BEA Regional Price Parities, via FRED: RPPALL*, RPPGOOD*)
+//   Federal tax brackets and standard deduction for the new tax year (indexed with chained CPI, FRED SUUR0000SA0,
+//   the way the IRS does it; check them against the IRS numbers when they come out)
+// Rent for a 2-bedroom in each city follows Zillow's rent index every month.
 // If a source fails or looks wrong, the previous value is kept.
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -48,6 +55,20 @@ const ok = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const r2 = (x) => Math.round(x * 100) / 100, r0 = (x) => Math.round(x);
 const ann = (ratePct, n) => { const i = ratePct / 1200; return i / (1 - Math.pow(1 + i, -n)); };
 const log = [];
+// metro area codes (CBSA) for each city, and the exam's starting numbers (HUD FY2027 2-bedroom rents; 2026 tax law)
+const CBSA = { "Chicago, IL": "16980", "New York, NY": "35620", "Los Angeles, CA": "31080", "Dallas, TX": "19100", "Houston, TX": "26420",
+  "Washington, DC": "47900", "Philadelphia, PA": "37980", "Miami, FL": "33100", "Atlanta, GA": "12060", "Boston, MA": "14460", "Phoenix, AZ": "38060",
+  "Las Vegas, NV": "29820", "Indianapolis, IN": "26900", "St. Louis, MO": "41180", "Pittsburgh, PA": "38300" };
+const STATE = { "Chicago, IL": "Illinois", "New York, NY": "New York", "Los Angeles, CA": "California", "Dallas, TX": "Texas", "Houston, TX": "Texas",
+  "Washington, DC": "District of Columbia", "Philadelphia, PA": "Pennsylvania", "Miami, FL": "Florida", "Atlanta, GA": "Georgia", "Boston, MA": "Massachusetts",
+  "Phoenix, AZ": "Arizona", "Las Vegas, NV": "Nevada", "Indianapolis, IN": "Indiana", "St. Louis, MO": "Missouri", "Pittsburgh, PA": "Pennsylvania" };
+const RENT2 = { "Chicago, IL": 2011, "New York, NY": 2971, "Los Angeles, CA": 2964, "Dallas, TX": 1807, "Houston, TX": 1497, "Washington, DC": 2438,
+  "Philadelphia, PA": 1860, "Miami, FL": 2564, "Atlanta, GA": 1762, "Boston, MA": 3008, "Phoenix, AZ": 1734, "Las Vegas, NV": 1686,
+  "Indianapolis, IN": 1536, "St. Louis, MO": 1349, "Pittsburgh, PA": 1389 };
+const TAX2026 = { year: 2026, STD: 16100, BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [null, 37]] };
+const now = new Date(), YEARLY = process.env.YEARLY === "1" || (now.getUTCMonth() === 6 && now.getUTCDate() <= 7) || !old.yearly;
+D.cityFacts ||= {};
+const fact = (name) => (D.cityFacts[name] ||= {});
 
 try {
   const m30 = latest(await fred("MORTGAGE30US")), m15 = latest(await fred("MORTGAGE15US"));
@@ -95,6 +116,81 @@ try {
   for (const [name, v] of Object.entries(z.values)) if (ok(v, 500, 8000)) { (D.homes.cities[name] ||= {}).rent1 = r0(v * 0.8 / 10) * 10; n++; }
   if (n) { D.homes.rentAsOf = z.asOf; log.push(`rents ${n} cities (${z.asOf})`); }
 } catch (e) { log.push("rents kept: " + e.message); }
+
+// rent for a 2-bedroom follows Zillow's rent index (the first Zillow number seen is the starting point)
+try {
+  const z = D.homes.cities; D.rentBase ||= {}; let n = 0;
+  for (const name of CITIES) {
+    const cur = z[name] && z[name].rent1; if (!cur) continue;
+    if (!D.rentBase[name]) D.rentBase[name] = cur;
+    const r2 = r0(RENT2[name] * cur / D.rentBase[name]); if (ok(r2, 600, 8000)) { fact(name).rent2 = r2; n++; }
+  }
+  if (n) log.push(`2-bedroom rents ${n} cities`);
+} catch (e) { log.push("2-bedroom rents kept: " + e.message); }
+
+if (YEARLY) {
+  // state minimum wages: the Department of Labor lists each state under its own heading with a "Basic Minimum Rate"
+  try {
+    const text = (await get("https://www.dol.gov/agencies/whd/minimum-wage/state")).replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ");
+    const ALL = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "District of Columbia", "Florida", "Georgia", "Hawaii",
+      "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri",
+      "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania",
+      "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "West Virginia", "Virginia", "Washington", "Wisconsin", "Wyoming"];
+    // every place a state name appears, then each "Basic Minimum Rate" belongs to the last state named before it
+    const marks = [];
+    for (const st of ALL) { const re = new RegExp(`(^|[^A-Za-z])(${st})(?![A-Za-z])`, "g"); let m; while ((m = re.exec(text))) marks.push([m.index + m[1].length, st]); }
+    marks.sort((a, b) => a[0] - b[0]);
+    const rate = {}, re = /Basic Minimum Rate[^$]{0,60}\$\s?(\d+(?:\.\d{1,2})?)/gi; let m;
+    while ((m = re.exec(text))) { let st = null; for (const [p, s2] of marks) { if (p > m.index) break; if (!(s2 === "Virginia" && text.slice(p - 5, p) === "West ")) st = s2; } if (st && rate[st] == null) rate[st] = Number(m[1]); }
+    const START = { Illinois: 15, "New York": 17, California: 16.9, Texas: 7.25, "District of Columbia": 18.4, Pennsylvania: 7.25, Florida: 15, Georgia: 7.25,
+      Massachusetts: 15, Arizona: 15.15, Nevada: 12, Indiana: 7.25, Missouri: 15 };
+    let n = 0;
+    for (const name of CITIES) {
+      const st = STATE[name]; if (rate[st] == null) continue;
+      const prev = fact(name).minWage || START[st];
+      let w = Math.max(7.25, rate[st]); // the federal minimum applies when a state's is lower
+      if (w < prev) w = prev; // minimum wages don't go down; keep a newer raise the page hasn't posted yet
+      if (w > prev * 1.3) continue; // a jump this big is probably a reading mistake; keep the old number
+      fact(name).minWage = w; n++;
+    }
+    if (n) { D.minWageAsOf = now.toISOString().slice(0, 7); log.push(`minimum wages ${n} cities`); }
+  } catch (e) { log.push("minimum wages kept: " + e.message); }
+
+  // pay in each metro compared with Chicago: BLS OEWS mean hourly wage for all jobs
+  try {
+    const ids = CITIES.map((c) => `OEUM${CBSA[c].padStart(7, "0")}00000000000003`);
+    const r = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seriesid: ids }) });
+    const js = await r.json(), wage = {};
+    for (const s of (js.Results && js.Results.series) || []) { const v = Number(s.data && s.data[0] && s.data[0].value); const c = CITIES[ids.indexOf(s.seriesID)]; if (c && ok(v, 10, 100)) wage[c] = v; }
+    if (wage["Chicago, IL"]) { let n = 0; for (const c of CITIES) if (wage[c]) { fact(c).pay = Math.round(wage[c] / wage["Chicago, IL"] * 1000) / 1000; n++; } D.payAsOf = "BLS OEWS"; log.push(`metro pay ${n} cities`); }
+    else log.push("metro pay kept: no Chicago data");
+  } catch (e) { log.push("metro pay kept: " + e.message); }
+
+  // cost of living (all items) and goods prices by metro: BEA Regional Price Parities via FRED
+  let nR = 0;
+  for (const c of CITIES) {
+    try {
+      const all = latest(await fred("RPPALL" + CBSA[c])), goods = latest(await fred("RPPGOOD" + CBSA[c]));
+      if (ok(all[1], 70, 140) && ok(goods[1], 70, 140)) { fact(c).col = r2(all[1]); fact(c).goods = r2(goods[1]); D.rppYear = all[0].slice(0, 4); nR++; }
+    } catch (e) { /* keep */ }
+  }
+  log.push(nR ? `price levels ${nR} cities (${D.rppYear})` : "price levels kept");
+
+  // federal tax brackets: the IRS raises them each year by chained CPI (Sept.–Aug. average), rounding down to $25 ($50 for the deduction)
+  try {
+    const year = now.getUTCFullYear();
+    if (year > TAX2026.year) {
+      const c = await fred("SUUR0000SA0");
+      const avg = (y) => { const rows = c.filter(([d]) => d >= `${y - 2}-09` && d < `${y - 1}-09`); return rows.length === 12 ? rows.reduce((t, r) => t + r[1], 0) / 12 : NaN; };
+      const f = avg(year) / avg(TAX2026.year);
+      if (ok(f, 1, 2)) {
+        D.tax = { year, STD: Math.floor(TAX2026.STD * f / 50) * 50, BR: TAX2026.BR.map(([hi, r]) => [hi == null ? null : Math.floor(hi * f / 25) * 25, r]), note: "estimated from inflation, like the IRS" };
+        log.push(`tax brackets ${year} (×${f.toFixed(4)})`);
+      }
+    }
+  } catch (e) { log.push("tax brackets kept: " + e.message); }
+  D.yearly = now.toISOString().slice(0, 10);
+}
 
 D.updated = new Date().toISOString().slice(0, 10);
 const changed = JSON.stringify({ ...D, updated: 0 }) !== JSON.stringify({ ...old, updated: 0 });
