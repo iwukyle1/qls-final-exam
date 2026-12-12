@@ -1574,7 +1574,13 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
   }
-  $("wizNext").addEventListener("click", () => { const m = wizCheck(wizStep); if (m) return wizMsg(m); showWiz(wizStep + 1); });
+  $("wizNext").addEventListener("click", () => {
+    const m = wizCheck(wizStep); if (m) return wizMsg(m);
+    if (wizStep === 1) { openModal("rulesConfirm"); $("rulesNo").focus(); return; } // make sure they really read the rules
+    showWiz(wizStep + 1);
+  });
+  $("rulesYes").addEventListener("click", () => { closeModal("rulesConfirm"); showWiz(2); });
+  $("rulesNo").addEventListener("click", () => { closeModal("rulesConfirm"); const s = document.querySelector('.wiz-step[data-step="1"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: "start" }); });
   $("wizBack").addEventListener("click", () => showWiz(wizStep - 1));
   $("startBtn").addEventListener("click", () => {
     for (let n = 1; n <= WIZ_N; n++) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
