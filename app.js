@@ -268,7 +268,12 @@
       return q;
     });
   }
-  const TOTAL = () => Q.reduce((s, q) => s + q.points, 0);
+  // life choices: 1 point each for answering (locking in a choice). Only the cards this student sees count.
+  const LC_PTS = 1;
+  const lcCards = () => { const ix = (c) => Q.findIndex((q) => q.id === afterOf(c)); return CHOICES.filter((c) => showChoice(c) && ix(c) >= 0).sort((x, y) => ix(x) - ix(y)); };
+  const lcDone = (c) => !!(S && S.choices && S.choices.final && S.choices.final[c.id]);
+  const lcGot = () => lcCards().filter(lcDone).length * LC_PTS;
+  const TOTAL = () => Q.reduce((s, q) => s + q.points, 0) + lcCards().length * LC_PTS;
 
   // ---------- answers ----------
   function parseNum(raw) {
@@ -1110,7 +1115,7 @@
             : `Savings: about <strong>${L.m(W.mo)} a month</strong> for ${yrs} before the wedding (ages ${W.from} to ${W.to}). You put in about <strong>${L.m(W.total)}</strong>, and interest adds the other ${L.m(W.cost - W.total)}.`} That's ${fromWants > 0.5 ? `${L.m(fromWants)} a month less for wants` : ""}${fromWants > 0.5 && fromInv > 0.5 ? " and " : ""}${fromInv > 0.5 ? `${L.m(fromInv)} a month less invested` : ""}. ${fromInv > 0.5 ? "Only the money you don't invest changes your Retirement Day." : "Your investing keeps going, so the wedding doesn't change your Retirement Day. You just have less fun money for a while."}</p>`;
       }
     }
-    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>not graded</strong></p>
+    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>${LC_PTS} point for answering</strong></p>
       <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett || c.edelman || c.ramsey || c.orman ? `<details class="lc-experts"><summary>💬 What would money experts say?</summary>${c.buffett ? `<p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>` : ""}${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
       <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
@@ -1244,10 +1249,11 @@
       const qs = Q.filter((q) => q.section === sec.id);
       return { id: sec.id, title: sec.title, age: sec.age, emoji: sec.emoji, badge: sec.badge, pts: qs.reduce((s, q) => s + q.points, 0), got: qs.reduce((s, q) => s + earned(q), 0), right: qs.filter((q) => earned(q) === q.points).length, n: qs.length };
     });
-    const raw = secs.reduce((s, x) => s + x.got, 0);
+    const lcN = lcCards().length, lcGotPts = lcGot();
+    const raw = secs.reduce((s, x) => s + x.got, 0) + lcGotPts;
     const leaves = (S.leaves || []).length, penalty = leavePts(), awayText = fmtDur(awayMs());
     const wrong = wrongChecks(), checkPen = wrong * cpen(), escs = escCount(), escPen = escPts();
-    return { secs, raw, leaves, penalty, awayText, wrong, checkPen, escs, escPen, got: Math.max(0, raw - penalty - checkPen - escPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
+    return { secs, lcN, lcGot: lcGotPts, raw, leaves, penalty, awayText, wrong, checkPen, escs, escPen, got: Math.max(0, raw - penalty - checkPen - escPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
   }
   // time on the exam, time away from it, and breaks
   function timeLine() {
@@ -1262,7 +1268,7 @@
     el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Points</span><b>${ptsTxt(total)} / ${G.total}</b></div>
       <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
-      <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}</tbody>
+      <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}${G.lcN ? `<tr><td>🔀 Life choices (${LC_PTS} point each for locking in an answer)</td><td class="num">${G.lcGot / LC_PTS} of ${G.lcN} answered</td><td class="num"><b>${ptsTxt(G.lcGot)}</b> / ${G.lcN * LC_PTS}</td></tr>` : ""}</tbody>
       <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
       <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${G.checkPen ? "−" + ptsTxt(G.checkPen) : "0"}</b></td></tr>
       <tr class="leave-row"><td>⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${G.leaves} time${G.leaves === 1 ? "" : "s"}${penaltyEach() ? ` (${ptsTxt(penaltyEach())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}</td><td class="num">${G.awayText} away</td><td class="num"><b>${G.penalty ? "−" + ptsTxt(G.penalty) : "0"}</b></td></tr>
@@ -1299,7 +1305,7 @@
     if (sub) {
       const got = G.secs.filter((x) => x.got / x.pts >= 0.8);
       const LR = lifeResult();
-      if (LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (not graded):</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</strong></p>`);
+      if (LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices (${LC_PTS} point each for answering):</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</strong></p>`);
       $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Badges earned (${got.length} of ${G.secs.length}):</strong> ${got.length ? got.map((x) => `${x.emoji} ${esc(x.badge)}`).join(" · ") : "none yet"}</p>`);
     }
   }
@@ -1360,11 +1366,11 @@
     $("stepNext").hidden = s.kind === "end";
     $("stepNext").textContent = i === STEPS.length - 2 ? "Finish →" : "Next →";
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
-    $("stepLabel").innerHTML = s.kind === "q" ? `Question <strong>${s.q.n}</strong> of ${Q.length} <span class="muted">· Chapter ${si}</span>` : s.kind === "lc" ? `🔀 Life choice <span class="muted">· not graded</span>` : `🏁 All done: review or submit`;
+    $("stepLabel").innerHTML = s.kind === "q" ? `Question <strong>${s.q.n}</strong> of ${Q.length} <span class="muted">· Chapter ${si}</span>` : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering</span>` : `🏁 All done: review or submit`;
     const blank = Q.filter((q) => !answered(q));
     // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
     const fin = (S.choices && S.choices.final) || {};
-    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} Question ${x.q.n}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (no points)` : "🏁 Review &amp; submit"}</option>`;
+    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} Question ${x.q.n}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (${LC_PTS} pt)` : "🏁 Review &amp; submit"}</option>`;
     $("stepJump").innerHTML = `<option value="">Go to a step…</option>` + SECTIONS.map((sec, k) => {
       const list = STEPS.filter((x) => x.sec === sec.id && x.kind !== "end");
       return list.length ? `<optgroup label="Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
@@ -2060,10 +2066,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const openModal = (id) => { $(id).hidden = false; };
   const closeModal = (id) => { $(id).hidden = true; };
   function askSubmit() {
-    const blank = Q.filter((q) => !answered(q));
-    $("submitInfo").innerHTML = blank.length
+    const blank = Q.filter((q) => !answered(q)), openLc = lcCards().filter((c) => !lcDone(c));
+    $("submitInfo").innerHTML = (blank.length
       ? `<p class="msg error">You left <strong>${blank.length} question${blank.length === 1 ? "" : "s"} blank</strong>: #${blank.map((q) => q.n).join(", #")}. Blank answers get 0 points.</p>`
-      : `<p class="msg ok">You answered all ${Q.length} questions. 👍</p>`;
+      : `<p class="msg ok">You answered all ${Q.length} questions. 👍</p>`)
+      + (openLc.length ? `<p class="msg error">You didn't lock in <strong>${openLc.length} life choice${openLc.length === 1 ? "" : "s"}</strong>: ${openLc.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering.</p>` : "");
     openModal("submitConfirm");
   }
   $("submitBtn").addEventListener("click", askSubmit);
