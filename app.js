@@ -504,6 +504,9 @@
   // a spouse's debts: the national averages (federal student loans, USAFacts June 2026; credit card balance, TransUnion Q2 2026;
   // card APR, Federal Reserve G.19 Q3 2026; this year's undergraduate federal loan rate)
   const SPOUSE_DEBT = { loan: 40800, loanRate: 0.0653, card: 6610, cardRate: 0.2236 };
+  // married couples share rent, utilities, internet, and groceries: a two-person household costs about $47,483 a year and a
+  // single-person household about $29,880 (CNBC), so each spouse's living costs are about 20% lower (23,742 ÷ 29,880 = 0.795)
+  const MARRIED_COST = 0.795;
   const WED_LOAN_APR = 0.12, WED_SAVE_APY = 0.04; // personal loan rate (2026 average, about 12%) and a high-yield savings account (about 4%)
   // what the side hustle money does: part pays for living expenses and fun; the rest pays off student loans first, then gets invested
   const HUSTLE_SAVE = 0.10; // while in school, 10% goes to paying off debt; 90% pays for living expenses and fun
@@ -570,6 +573,10 @@
     L.Sat = (age, pf) => Math.max(0, T0 * (pf == null ? payUp(age) : pf) - Exp0 * colUp(age)); // your part each month
     L.Mpay = (age, pf) => { const s = L.Sat(age, pf); return s + Math.min(s, E * (pf == null ? payUp(age) : pf)); }; // plus the employer match
     L.Mat = (age) => L.Mpay(age);
+    // married: each spouse's living costs are about 20% lower, so more of each paycheck can be invested
+    L.SatM = (age) => Math.max(0, T0 * payUp(age) - Exp0 * colUp(age) * MARRIED_COST);
+    L.MatM = (age) => { const s = L.SatM(age); return s + Math.min(s, E * payUp(age)); };
+    L.preM = (age) => { const left = Math.max(0, L.SatM(age) - L.P); return left + Math.min(left, E * payUp(age)); };
     L.pre = (age) => { if (age < L.start || age >= L.free) return 0; const left = Math.max(0, L.Sat(age) - L.P); return left + Math.min(left, E * payUp(age)); };
     const left0 = Math.max(0, L.S - L.P);
     L.flat = stream(L.M, L.free, R) + stream(left0 + Math.min(left0, E), L.start, L.free);
@@ -616,20 +623,20 @@
       const pmt = spDebt.loan * rl / (1 - Math.pow(1 + rl, -120));
       let lb = spDebt.loan, cb = spDebt.card, paid = null;
       for (let k = k0; k < kN; k++) {
-        const age = k / 12, s = L.Sat(age);
+        const age = k / 12, s = L.SatM(age);
         if (lb > 0.005 || cb > 0.005) {
           lb *= 1 + rl; cb *= 1 + rc;
           const lp = Math.min(lb, pmt, s); lb -= lp; let left = s - lp; // the loan's monthly payment first
           const cp = Math.min(cb, left); cb -= cp; left -= cp; // then everything else to the card until it's gone
           if (lb <= 0.005 && cb <= 0.005 && paid == null) paid = age + 1 / 12;
           out.push(left + Math.min(left, E * payUp(age))); // whatever is left of the 20% gets invested, with the match
-        } else out.push(L.Mat(age));
+        } else out.push(L.MatM(age));
       }
       return { at: (age) => out[Math.round(age * 12) - k0] || 0, paid: paid == null ? mAge : paid, pmt };
     })();
-    const household = (useMarry, useKids) => gsum((age) => {
-      let inv = age >= L.free ? L.Mat(age) : L.pre(age);
+    const hInt = (useMarry, useKids) => (age) => {
       const wed = useMarry && married && age >= mAge;
+      let inv = wed ? (age >= L.free ? L.MatM(age) : age >= L.start ? L.preM(age) : 0) : age >= L.free ? L.Mat(age) : L.pre(age);
       if (wed && !(useKids && spouseHome(age))) inv += spInv.at(age);
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv * (wed ? 1 : 0.5); // saving up for the wedding (split with your partner), or paying off the wedding loan
       if (useKids) for (const b of kAges) {
@@ -640,9 +647,12 @@
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
       if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
       return Math.max(0, inv) * (wed ? 0.5 : 1); // married: your half of the household
-    }, Math.min(L.start, mAge), R);
+    };
+    const household = (useMarry, useKids) => gsum(hInt(useMarry, useKids), Math.min(L.start, mAge), R);
     const hM = household(true, false), hK = household(true, true);
-    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
+    // your spouse's half: their half of everything the two of you invest after the wedding (they bring debts, not savings)
+    const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
+    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
     // health care in retirement: Medicare starts at 65; Fidelity's 2026 estimate for costs Medicare doesn't cover
     // (grown 5% a year to your retirement). Retiring before 65 means buying your own coverage until Medicare.
     {
@@ -1271,6 +1281,13 @@
       }
     }
     h += `<p class="finale-net${FV < 0 ? " in-debt" : ""}">Your ${hh ? "half of your household's " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : FV < 0 ? " — <strong>in debt</strong>" : ""}</p>`;
+    if (hh && FV > -1) {
+      const sp = Math.max(0, LR.L.fam.spouseShare || 0), both = FV + sp;
+      h += `<div class="finale-pkg"><p class="finale-pkg-h">💍 You and your spouse's final retirement package</p>
+        <table class="lc-table"><tbody><tr><td>Your half</td><td class="num">${d0(FV)}</td></tr><tr><td>Your spouse's half (what the two of you saved together after the wedding)</td><td class="num">${d0(sp)}</td></tr></tbody>
+        <tfoot><tr><td><strong>Together, on Retirement Day</strong></td><td class="num"><strong>${d0(both)}</strong></td></tr></tfoot></table>
+        <p class="finale-net">You and your spouse retire with <strong>${d0(both)}</strong> together.${both >= 2e6 ? " You're <strong>multimillionaires</strong>! 🎉" : both >= 1e6 ? " You're millionaires! 🎉" : ""} This is the money the two of you will live on for the rest of your lives.</p></div>`;
+    }
     const goal = 2e6, y = f.years;
     const L1 = f.L1 || 0, ly = f.free - f.start, gr = (yy) => Math.pow(1 + i, 12 * Math.max(0, yy)), FV1 = L1 * ann(ly) * gr(y);
     const needS = Math.ceil(((goal - FV1) / ann(y) - E) / 10) * 10;
