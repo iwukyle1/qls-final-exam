@@ -503,7 +503,7 @@ window.EXAM_SECTIONS = [
       hint: "How many standard deviations away from the mean are $300 and $500? Use the 68–95–99.7 rule.",
       explain: "$300 and $500 are each $100 = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean, so a $500 grocery line covers almost every month." },
 
-    { id: "s9", section: "data", type: "num", points: 5, goal: "Stocks drop some years. Knowing how often helps you stay calm and keep investing.", formulaHelp: "On the TI-84: 2nd → VARS (DISTR) → normalcdf(lower, upper, μ, σ). Use −1E99 or 1E99 for “no limit.” Then × 100 for a percent.",
+    { id: "s9", section: "data", type: "num", points: 5, goal: "Stocks drop some years. Knowing how often helps you stay calm and keep investing.", calcHelp: "ncdf", formulaHelp: "normalcdf(lower, upper, μ, σ) × 100. Less than a number: lower = −1E99. More than a number: upper = 1E99. On the 🧮 Calculator, press normalcdf(, fill in the boxes, then Paste.",
       gen(R) {
         // the normal CDF (Abramowitz & Stegun 7.1.26 for erf; error under 0.0000002)
         const erf = (x) => { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
