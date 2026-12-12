@@ -7,15 +7,68 @@
   const CAREERS = window.EXAM_CAREERS;
   const GUESS = window.EXAM_PAY_GUESS || [];
   const FALLBACK = window.EXAM_PAY_FALLBACK || { startAs: "entry-level worker", wage: 16 };
+  // ---------- careers from the BLS Occupational Outlook Handbook (ooh.js) ----------
+  // each row: [OOH name, median yearly pay (0 = not reported), entry-level education code, on-the-job training code]
+  const OOH = (window.EXAM_OOH && window.EXAM_OOH.rows) || [];
+  const OOH_EDU = { D: "Doctoral or professional degree", M: "Master's degree", B: "Bachelor's degree", A: "Associate's degree", P: "Postsecondary nondegree award", S: "Some college, no degree", H: "High school diploma or equivalent", N: "No formal educational credential" };
+  const oohByName = {};
+  OOH.forEach((r) => { oohByName[r[0].toLowerCase()] = r; });
+  // "Accountants and auditors" -> "Accountant"; "Heating, air conditioning, and refrigeration mechanics and installers" -> "... mechanic"
+  function oohSingular(name) {
+    const fixed = { "police and detectives": "Police officer", "police and sheriff's patrol officers": "Police officer", "clergy": "Member of the clergy", "transit and railroad police": "Transit and railroad police officer", "computer occupations, all other": "Computer worker", "mathematical science occupations, all other": "Mathematical science worker" };
+    if (fixed[name.toLowerCase()]) return fixed[name.toLowerCase()];
+    const helper = /^Helpers--(.*)$/.exec(name);
+    if (helper) { const t = oohSingular(helper[1].charAt(0).toUpperCase() + helper[1].slice(1)); return t + " helper"; }
+    const college = /^(.*?) (?:instructors and )?teachers, postsecondary(, all other)?$/i.exec(name);
+    if (college) return "College " + (/^English/.test(college[1]) ? college[1] : college[1].charAt(0).toLowerCase() + college[1].slice(1)) + " teacher";
+    // job nouns ("electricians", "assemblers"), not describing words ("surfaces", "systems", "electronics")
+    const role = (w) => /(ers|ors|ists|ians|ants|ents|eers|ees|mechanics|men|aides|nurses|cooks|chefs|clerks|guards|pilots|models|judges|surgeons|actuaries|secretaries|attendants|orderlies|midwives|bellhops|wardens|detectives|chauffeurs|hosts|hostesses|waitresses|tutors|coaches|scouts|umpires|referees|officials|mates|captains|sailors|persons|magistrates|technologists|athletes|chiropractors|podiatrists|veterinarians|economists|architects|analysts|specialists|therapists|hygienists|dentists|pharmacists|artists|journalists|stonemasons|blockmasons|brickmasons|masons|glaziers|roustabouts|fallers|bakers|butchers|tellers|typists|cashiers|dishwashers|bartenders|janitors|maids|housekeepers|sheriffs|jailers|bailiffs|paramedics|opticians|audiologists|dietitians|nutritionists|pathologists|sonographers|phlebotomists|anesthetists|practitioners|lifeguards|ushers|roofers|tapers|riggers|millwrights|boilermakers|pipelayers|paperhangers|machinists|welders|helpers|planners|editors|curators|archivists|librarians|historians|geographers|foresters|physicists|chemists|biologists|surveyors|cartographers|drafters|engineers|programmers|developers|administrators|managers|supervisors|executives|directors|producers|composers|singers|musicians|dancers|choreographers|actors|competitors|trainers|instructors|educators|counselors|psychologists|workers|assistants|technicians|operators|tenders|setters|installers|repairers|servicers|painters|carpenters|plumbers|electricians|drivers|conductors|dispatchers|controllers|agents|keyers|processors|receptionists|collectors|adjusters|examiners|investigators|underwriters|accountants|auditors|consultants|statisticians|mathematicians|inspectors|testers|sorters|samplers|weighers|graders|cutters|trimmers|servers|stockers|fillers|packers|movers|loaders|cleaners|officers|firefighters|physicians|optometrists|teachers|scientists|designers|writers|authors|translators|interpreters|reporters|appraisers|assessors|brokers|carriers|monitors|screeners|aides|laborers|landscapers|groundskeepers|farmers|ranchers|fishers|hunters|loggers|breeders|caretakers|groomers|sitters|nannies|barbers|hairdressers|hairstylists|cosmetologists|manicurists|pedicurists|embalmers|undertakers|morticians|arrangers|coordinators|recruiters|fundraisers|promoters|demonstrators|displayers|announcers|jockeys|photographers|animators|illustrators|sculptors|editors|anthropologists|archeologists|astronomers|meteorologists|sociologists|zoologists|hydrologists|epidemiologists|microbiologists|biochemists|biophysicists|geoscientists|psychiatrists|neurologists|cardiologists|dermatologists|radiologists|anesthesiologists|ophthalmologists|obstetricians|gynecologists|pediatricians|orthodontists|prosthodontists|lawyers|clerks|representatives|concierges|guides|paramedics)$/i.test(w) && !/(ics|ss)$/i.test(w.replace(/(mechanics|paramedics)$/i, "x"));
+    const one = (w) => /people$/i.test(w) ? w.replace(/people$/i, "person") : /men$/i.test(w) ? w.replace(/men$/i, "man") : /(ies)$/i.test(w) ? w.replace(/ies$/i, "y") : /(ch|sh|ss|x)es$/i.test(w) ? w.replace(/es$/i, "") : /ves$/i.test(w) && /midwives/i.test(w) ? w.replace(/ves$/i, "fe") : /s$/i.test(w) ? w.slice(0, -1) : w;
+    const last = (s) => s.trim().split(/\s+/).pop();
+    let part = name; const re = /,? (?:and|or) |, /g; let m;
+    while ((m = re.exec(name))) { const left = name.slice(0, m.index); if (role(last(left))) { part = left; break; } }
+    // singularize the last job noun that ends the phrase or comes right before a comma ("Bus drivers, school")
+    const of = /^(.*?)(\S+)( of .*)$/.exec(part);
+    if (of && role(of[2])) return of[1] + one(of[2]) + of[3];
+    const segs = part.split(", ");
+    for (let k = segs.length - 1; k >= 0; k--) { const w = last(segs[k]); if (role(w)) { segs[k] = segs[k].replace(new RegExp(w + "$"), one(w)); return segs.join(", "); } }
+    return part;
+  }
+  function oohFind(t) {
+    const k = String(t || "").trim().toLowerCase();
+    if (!k) return null;
+    return oohByName[k] || OOH.find((r) => oohSingular(r[0]).toLowerCase() === k) || null;
+  }
+  function oohCareer(r) {
+    const [name, pay, edu, train, hourly] = r, single = oohSingular(name);
+    const path = edu === "D" ? (/orthodont|prosthodont|dentist/i.test(name) ? "dent" : /physician|surgeon|pediatrician|anesthesiolog|cardiolog|dermatolog|neurolog|psychiatr|radiolog|ophthalmolog|obstetric|patholog/i.test(name) ? "med" : /lawyer|judge/i.test(name) ? "law" : /pharmacist/i.test(name) ? "pharm" : /veterinarian/i.test(name) ? "vet" : "doct")
+      : edu === "M" ? "master" : edu === "B" ? "bach" : edu === "A" ? "assoc" : edu === "P" ? "cert" : edu === "S" ? "somecc" : train === "A" ? "apprentice" : "somecc";
+    const guess = GUESS.find((g) => g.match.test(name));
+    // BLS gives only an hourly median for a few careers (like actors): assume full time, 2,080 hours a year
+    const salary = pay > 0 ? pay : hourly > 0 ? Math.round((hourly * 2080) / 10) * 10 : (guess || FALLBACK).salary;
+    let startAs, wage;
+    if (["apprentice", "somecc", "cert"].includes(path)) {
+      // no long school: start in the field, at about 60% of the median hourly pay (at least $15.50, at most $24)
+      startAs = `${single} ${train === "A" ? "apprentice" : "trainee"}`;
+      wage = Math.min(24, Math.max(15.5, Math.round((salary / 2080) * 0.6 * 4) / 4));
+    } else if (guess) { startAs = guess.startAs; wage = guess.wage; }
+    else { startAs = FALLBACK.startAs; wage = FALLBACK.wage; }
+    return { title: single, startAs, wage, path, salary, ooh: { name, pay, hourly: hourly || 0, edu: OOH_EDU[edu] || "", train } };
+  }
   // estimate the starting job and pay for a career the student typed
   function estimate(title) {
+    const hit = oohFind(title);
+    if (hit) return oohCareer(hit);
     const r = GUESS.find((g) => g.match.test(title)) || FALLBACK;
     const same = r.startAs.toLowerCase().replace(/ (apprentice|trainee)$/, "") === title.toLowerCase().replace(/ (apprentice|trainee)$/, "");
     return { startAs: same ? undefined : r.startAs, wage: r.wage, path: r.path, salary: r.salary };
   }
+  // until they finish school, students work a part-time minimum-wage job (paid apprentices earn apprentice pay)
+  const SCHOOL_JOB = window.EXAM_SCHOOL_JOB || { startAs: "part-time retail worker", wage: 15 };
+  const atStart = (c) => (c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }));
   function careerOf() {
-    if (S && S.career === "custom" && S.custom && S.custom.title) return Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title));
-    return CAREERS.find((c) => c.id === S.career) || CAREERS[0];
+    if (S && S.career === "custom" && S.custom && S.custom.title) return atStart(Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title))); // an OOH match replaces the title with its singular form
+    return atStart(CAREERS.find((c) => c.id === S.career) || CAREERS[0]);
   }
   const KEY = "qls-final-exam";
   const LOCKS = "qls-final-exam-locks";
@@ -139,10 +192,24 @@
   }
 
   // ---------- build this student's version of the exam ----------
+  // accommodation "fewer questions": drop the last multiple-choice question in each chapter that no other question builds on
+  const DROP_FEWER = (() => {
+    const used = new Set(QDEFS.map((d) => d.uses).filter(Boolean)), out = new Set();
+    SECTIONS.forEach((sec) => { const mc = QDEFS.filter((d) => d.section === sec.id && d.type === "mc" && !used.has(d.id)); if (mc.length > 1) out.add(mc[mc.length - 1].id); });
+    return out;
+  })();
+  const activeDefs = () => (S && S.acc && S.acc.fewer ? QDEFS.filter((d) => !DROP_FEWER.has(d.id)) : QDEFS);
+  // a life choice shows after its question; if that question was removed, after the closest earlier question still on the exam
+  function afterOf(c) {
+    if (Q.some((q) => q.id === c.after)) return c.after;
+    const i = QDEFS.findIndex((d) => d.id === c.after);
+    for (let k = i; k >= 0; k--) if (Q.some((q) => q.id === QDEFS[k].id)) return QDEFS[k].id;
+    return Q.length ? Q[0].id : c.after;
+  }
   function build() {
     const rs = SECTIONS.find((x) => x.id === "retire"); if (rs) rs.age = retireAge();
     const built = {}; // earlier questions, so a question can use a previous answer
-    Q = QDEFS.map((d, n) => {
+    Q = activeDefs().map((d, n) => {
       const rand = mulberry(S.seed ^ hash(d.id));
       const q = Object.assign({ n: n + 1 }, d);
       if (d.type === "mc") {
@@ -224,7 +291,8 @@
 
   const checksOf = (q) => S.checks[q.id] || [];
   // a question can turn on its own Check button (checks: 2) even when the exam's default is 0
-  const maxChecksOf = (q) => (q.checks != null ? q.checks : CFG.maxChecks);
+  // with a wrong-check penalty, a question that has a Check button gets as many checks as it's worth in points
+  const maxChecksOf = (q) => { const n = q.checks != null ? q.checks : CFG.maxChecks; const base = n > 0 && (CFG.wrongCheckPenalty == null || Number(CFG.wrongCheckPenalty) > 0) ? q.points : n; return base > 0 && S && S.acc && S.acc.extraChecks ? base * 2 : base; };
   // points a question earns right now (used for the grade)
   function earned(q) {
     // Graded on the answer showing now. A wrong check before getting it right lowers the most it can earn.
@@ -236,10 +304,12 @@
   function creditMult(q) {
     const c = checksOf(q), firstOk = c.findIndex((x) => x.ok);
     const wrongBefore = firstOk < 0 ? c.length : firstOk;
-    return wrongBefore === 0 || CHECK_PEN > 0 ? 1 : maxChecksOf(q) >= 2 ? CFG.secondTryCredit : 0;
+    return wrongBefore === 0 || CHECK_PEN_CFG > 0 ? 1 : maxChecksOf(q) >= 2 ? CFG.secondTryCredit : 0;
   }
-  // each wrong check takes CHECK_PEN points off the total score; a correct check costs nothing
-  const CHECK_PEN = CFG.wrongCheckPenalty != null ? Number(CFG.wrongCheckPenalty) : 1;
+  // each wrong check takes cpen() points off the total score; a correct check costs nothing
+  const CHECK_PEN_CFG = CFG.wrongCheckPenalty != null ? Number(CFG.wrongCheckPenalty) : 1;
+  // accommodation: no points off for wrong checks
+  const cpen = () => (S && S.acc && S.acc.noCheckPen ? 0 : CHECK_PEN_CFG);
   const wrongChecksOf = (q) => checksOf(q).filter((x) => !x.ok).length;
   const wrongChecks = () => Q.reduce((s, q) => s + wrongChecksOf(q), 0);
   const penTxt = (n) => `${ptsTxt(n)} point${n === 1 ? "" : "s"}`;
@@ -283,11 +353,13 @@
       const pts = qs.reduce((s, q) => s + q.points, 0);
       html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
-      html += qs.map((q) => renderQ(q) + CHOICES.filter((c) => c.after === q.id).map(choiceCard).join("")).join("");
+      html += qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id).map(choiceCard).join("")).join("");
       html += `</section>`;
     });
     $("exam").innerHTML = html;
+    buildSteps();
     observeChapters();
+    applyStep(false);
   }
   // ---------- read aloud (text to speech) for any question or life choice ----------
   const canSpeak = () => "speechSynthesis" in window;
@@ -334,15 +406,17 @@
   // side hustle ideas: one that fits the student's career, plus ones anyone can do (pay per hour after expenses, today's dollars)
   const HUSTLE_KEEP = 0.75; // share kept after self-employment and income taxes
   function hustleOpts(c) {
-    const t = `${c.title || ""} ${c.startAs || ""}`, out = [];
+    // students still in school can only do hustles an 18-year-old can do; career side jobs come with an apprenticeship
+    const t = c.inSchool ? "" : `${c.title || ""} ${c.startAs || ""}`, out = [];
     if (c.path === "apprentice" || /electric|carpent|hvac|plumb|weld|mechanic|construct|roof|mason/i.test(t)) out.push({ key: "trade", name: "Side jobs in my trade", label: "Do small side jobs in my trade on weekends", rate: Math.round(35 * K) });
     if (/teach|educat|aide|tutor|professor|coach/i.test(t)) out.push({ key: "tutor", name: "Tutoring", label: "Tutor students after school", rate: Math.round(28 * K) });
     if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) out.push({ key: "clients", name: "Private salon clients", label: "Do hair and nails for my own clients", rate: Math.round(30 * K) });
     if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support/i.test(t)) out.push({ key: "techfix", name: "Computer repair", label: "Fix computers and set up home Wi-Fi for neighbors", rate: Math.round(30 * K) });
     if (/medic|nurs|health|dental|pharm|patient|hospital|cna/i.test(t)) out.push({ key: "shifts", name: "Extra health care shifts", label: "Pick up extra shifts through a health care staffing app", rate: Math.round(25 * K) });
     if (/police|officer|sheriff|security|fire|emt/i.test(t)) out.push({ key: "security", name: "Private security shifts", label: "Work private security shifts at events", rate: Math.round(30 * K) });
-    if (/retail|sales|store|business|manag|market/i.test(t)) out.push({ key: "resell", name: "Online reselling", label: "Buy and resell clothes and sneakers online", rate: Math.round(18 * K) });
-    out.push({ key: "drive", name: "Rideshare or delivery driving", label: "Drive for Uber, Lyft, or DoorDash", rate: Math.round(15 * K) });
+    if (c.inSchool || /retail|sales|store|business|manag|market/i.test(t)) out.push({ key: "resell", name: "Online reselling", label: "Buy and resell clothes and sneakers online", rate: Math.round(18 * K) });
+    if (c.inSchool) out.push({ key: "tutorkids", name: "Tutoring younger students", label: "Tutor middle school students in math or reading", rate: Math.round(18 * K) });
+    out.push({ key: "drive", name: "Food delivery driving", label: "Deliver food for DoorDash or Uber Eats", rate: Math.round(15 * K) });
     out.push({ key: "pets", name: "Dog walking and pet sitting", label: "Walk dogs and pet-sit on apps like Rover", rate: Math.round(18 * K) });
     return out;
   }
@@ -407,9 +481,10 @@
     // side hustle: invested after taxes from the age you're fully trained, for the years the student picks
     const hOpt = hustleOpts(careerOf()).find((o) => o.key === ch.hustle);
     const hHrs = [5, 10, 15, 20].includes(Number(ch.hustleHrs)) ? Number(ch.hustleHrs) : 10;
-    const hYrs = clampAge(ch.hustleYrs, 1, Math.max(1, R - L.start), 5);
+    const hYrs = clampAge(ch.hustleYrs, 1, Math.max(1, R - 18), 5);
     const hMo = hOpt ? hOpt.rate * hHrs * 52 / 12 * HUSTLE_KEEP : 0;
-    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: hOpt ? L.gstream(hMo, L.start, L.start + hYrs, 18) : 0 };
+    // a side hustle can start at 18, while the student is still in school
+    L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: hOpt ? L.gstream(hMo, 18, 18 + hYrs, 18) : 0 };
     // emergency fund: months of expenses (needs + wants, about 80% of take-home) saved in a money market
     // account at about 4% before investing starts; the fund stays there and counts toward net worth
     L.efExp = F.takeHome * 0.8 * up(L.free, L.start);
@@ -467,13 +542,13 @@
     const ch = S.choices || {}, managed = ch.lc_fund === "managed";
     const L = managed ? lifePlan(0.07) : L8;
     L.feeCost = L.base - L8.base; // negative: what the 1% fee costs on the base plan
-    const order = (id) => Q.findIndex((q) => q.id === id);
+    const order = (id) => QDEFS.findIndex((q) => q.id === id);
     const items = CHOICES.slice().sort((x, y) => order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
         if (!ch.hustle) return { c, opt: null, delta: 0 };
         const H = L.hustle;
         if (!H.opt) return { c, opt: { key: "none", label: "No side hustle", note: "That's fine: your main job and your 20% can still get you there. A side hustle is a way to get there faster." }, delta: 0 };
-        return { c, opt: { key: H.opt.key, label: `${H.opt.name}, ${H.hrs} hours a week for ${H.yrs} ${H.yrs === 1 ? "year" : "years"}`, note: `You invest about ${L.m(H.monthly)} a month after taxes from age ${L.start} to ${L.start + H.yrs}, and it keeps growing until you retire.` }, delta: H.delta };
+        return { c, opt: { key: H.opt.key, label: `${H.opt.name}, ${H.hrs} hours a week for ${H.yrs} ${H.yrs === 1 ? "year" : "years"}`, note: `You invest about ${L.m(H.monthly)} a month after taxes from age 18 to ${18 + H.yrs}, and it keeps growing until you retire.` }, delta: H.delta };
       }
       if (c.home) {
         if (!ch.aptType && !ch.homeType) return { c, opt: null, delta: 0 };
@@ -503,7 +578,7 @@
   // after a choice is locked in: what every option would have done to Retirement Day, so students can see which is best
   const cmpCache = { key: "", map: {} };
   function optionDeltas(field, itemId, keys) {
-    const ck = JSON.stringify([S.choices, S.career, S.retireAge, S.customTitle]);
+    const ck = JSON.stringify([S.choices, S.career, S.retireAge, S.custom]);
     if (cmpCache.key !== ck) { cmpCache.key = ck; cmpCache.map = {}; }
     const mk = field + "|" + itemId + "|" + keys.join(",");
     if (cmpCache.map[mk]) return cmpCache.map[mk];
@@ -570,7 +645,7 @@
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
       body = `<div class="lc-options"><label class="lc-opt${hk === "none" ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="none"${hk === "none" ? " checked" : ""}${dis}> <span>No side hustle. I'll focus on my main job.</span></label>${opts.map((o) => `<label class="lc-opt${hk === o.key ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="${o.key}"${hk === o.key ? " checked" : ""}${dis}> <span>${esc(o.label)} <span class="muted">(about ${money0(o.rate)} an hour)</span></span></label>`).join("")}</div>`;
-      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - L.start)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus 25% for taxes = about <strong>${L.m(H.monthly)} a month</strong> to invest.</p>`;
+      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - 18)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus 25% for taxes = about <strong>${L.m(H.monthly)} a month</strong> to invest.</p>`;
     } else if (c.kids) {
       const n = ch.kids == null ? "" : String(ch.kids), F = L ? L.fam : null;
       body = `<div class="lc-fields"><label>How many kids? <select data-lc="kids"${dis}><option value=""${n === "" ? " selected" : ""}>Choose…</option>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}"${n === String(k) ? " selected" : ""}>${k}</option>`).join("")}</select></label>`;
@@ -656,7 +731,7 @@
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
     const checkBtn = !S.locked && maxChecksOf(q) > 0 && (st === "open" || st === "retry")
-      ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again" : "Check"}</button>${CHECK_PEN > 0 ? `<span class="check-warn">⚠️ A wrong check takes ${penTxt(CHECK_PEN)} off your score. A correct check costs nothing.</span>` : ""}` : "";
+      ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again" : "Check"}</button>${cpen() > 0 ? `<span class="check-warn">⚠️ A wrong check takes ${penTxt(cpen())} off your score. A correct check costs nothing.</span>` : ""}` : "";
     return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${speakBtn(`q-${q.id}`)}${q.prompt}${q.goal ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}" aria-live="polite">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
   }
   function feedback(q, st) {
@@ -668,12 +743,22 @@
       return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
     }
     const wc = wrongChecksOf(q);
-    if (CHECK_PEN > 0) {
-      if (st === "right") return `<span class="mark ok">✓ Correct — ${q.points} of ${q.points} points</span>${wc ? ` <span class="muted small d-block">Your wrong check${wc === 1 ? "" : "s"} took ${penTxt(wc * CHECK_PEN)} off your score.</span>` : ""}`;
-      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">Your wrong checks took ${penTxt(wc * CHECK_PEN)} off your score. You can still change your answer — it will be graded when you submit.</span>`;
+    if (CHECK_PEN_CFG > 0 && cpen() === 0) {
+      // accommodation: wrong checks cost nothing
+      if (st === "right") return `<span class="mark ok">✓ Correct — ${q.points} of ${q.points} points</span>`;
+      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
       if (st === "retry") {
         const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
-        return `<span class="mark no">✗ Not quite. −${penTxt(CHECK_PEN)}.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer. You can check again, but another wrong check takes ${penTxt(CHECK_PEN)} more off your score.</span>`;
+        return `<span class="mark no">✗ Not quite.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer and check again. You have ${maxChecksOf(q) - c.length} check${maxChecksOf(q) - c.length === 1 ? "" : "s"} left, and wrong checks don't cost you points.</span>`;
+      }
+      return "";
+    }
+    if (cpen() > 0) {
+      if (st === "right") return `<span class="mark ok">✓ Correct — ${q.points} of ${q.points} points</span>${wc ? ` <span class="muted small d-block">Your wrong check${wc === 1 ? "" : "s"} took ${penTxt(wc * cpen())} off your score.</span>` : ""}`;
+      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">Your wrong checks took ${penTxt(wc * cpen())} off your score. You can still change your answer — it will be graded when you submit.</span>`;
+      if (st === "retry") {
+        const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
+        return `<span class="mark no">✗ Not quite. −${penTxt(cpen())}.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer. You have ${maxChecksOf(q) - c.length} check${maxChecksOf(q) - c.length === 1 ? "" : "s"} left, but another wrong check takes ${penTxt(cpen())} more off your score.</span>`;
       }
       return "";
     }
@@ -704,7 +789,7 @@
     });
     const raw = secs.reduce((s, x) => s + x.got, 0);
     const leaves = (S.leaves || []).length, penalty = leavePts(), awayText = fmtDur(awayMs());
-    const wrong = wrongChecks(), checkPen = wrong * CHECK_PEN;
+    const wrong = wrongChecks(), checkPen = wrong * cpen();
     return { secs, raw, leaves, penalty, awayText, wrong, checkPen, got: Math.max(0, raw - penalty - checkPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
   }
   function renderGradeBox(G, el, submitted) {
@@ -715,7 +800,7 @@
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
       <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}</tbody>
       ${G.leaves ? `<tr class="leave-row"><td>⚠️ Left the exam ${G.leaves} time${G.leaves === 1 ? "" : "s"} (new tab, window, app, minimized, or full screen exit)</td><td class="num">${G.awayText} away</td><td class="num"><b>−${ptsTxt(G.penalty)}</b></td></tr>` : ""}
-      ${G.checkPen ? `<tr class="leave-row"><td>❌ Wrong checks: ${G.wrong} (${penTxt(CHECK_PEN)} off each)</td><td class="num"></td><td class="num"><b>−${ptsTxt(G.checkPen)}</b></td></tr>` : ""}
+      ${G.checkPen ? `<tr class="leave-row"><td>❌ Wrong checks: ${G.wrong} (${penTxt(cpen())} off each)</td><td class="num"></td><td class="num"><b>−${ptsTxt(G.checkPen)}</b></td></tr>` : ""}
       <tfoot><tr><td>Total</td><td></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>`;
   }
 
@@ -730,7 +815,7 @@
       Q.filter((q) => q.section === sec.id).forEach((q) => {
         const e = earned(q), c = checksOf(q);
         const w = c.filter((x) => !x.ok).length;
-        const tries = c.length ? ` <span class="muted">(checked ${c.length}×${w && CHECK_PEN ? `, ${w} wrong: −${penTxt(w * CHECK_PEN)}` : ""})</span>` : "";
+        const tries = c.length ? ` <span class="muted">(checked ${c.length}×${w && cpen() ? `, ${w} wrong: −${penTxt(w * cpen())}` : ""})</span>` : "";
         h += `<tr><td class="ps-n">${q.n}.</td><td class="ps-q">${stripLong(q.prompt)}<div class="ps-a"><strong>Answer:</strong> ${shownAnswer(q, S.answers[q.id])}${tries}${CFG.printKey && sub && e < q.points ? `<br><strong>Correct:</strong> ${correctShown(q)}` : ""}</div></td><td class="ps-pts ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)}/${q.points}</td></tr>`;
       });
       h += `</tbody></table>`;
@@ -764,11 +849,75 @@
   function observeChapters() {
     if (!("IntersectionObserver" in window)) return;
     if (observer) observer.disconnect();
+    if (stepMode()) return; // one question at a time: the current step sets the chapter
     observer = new IntersectionObserver((entries) => {
       entries.forEach((e) => { if (e.isIntersecting) { currentSec = e.target.id.replace("sec-", ""); markCurrent(); } });
     }, { rootMargin: "-45% 0px -50% 0px" });
     document.querySelectorAll("#exam .section").forEach((el) => observer.observe(el));
   }
+  // ---------- one question at a time (for every student until they submit) ----------
+  let STEPS = [];
+  const stepMode = () => !!(S && S.started && !S.locked) && !window.QLS_ALL_QUESTIONS; // QLS_ALL_QUESTIONS: used only by automated tests
+  const isCalcQ = (q) => !!q && (q.type === "num" || q.type === "budget");
+  function buildSteps() {
+    STEPS = [];
+    SECTIONS.forEach((sec) => {
+      Q.filter((q) => q.section === sec.id).forEach((q) => {
+        STEPS.push({ kind: "q", id: q.id, sec: sec.id, q });
+        CHOICES.filter((c) => afterOf(c) === q.id).forEach((c) => STEPS.push({ kind: "lc", id: c.id, sec: sec.id, c }));
+      });
+    });
+    STEPS.push({ kind: "end", id: "end", sec: SECTIONS[SECTIONS.length - 1].id });
+  }
+  const stepIdx = () => { const i = STEPS.findIndex((s) => s.id === S.stepAt); return i < 0 ? 0 : i; };
+  function applyStep(scroll) {
+    let st = $("stepStyle");
+    if (!st) { st = document.createElement("style"); st.id = "stepStyle"; document.head.appendChild(st); }
+    const nav = $("stepNav");
+    if (!stepMode() || !STEPS.length) {
+      st.textContent = ""; if (nav) nav.hidden = true;
+      if (window.QLSCalc) window.QLSCalc.setAvailable(false);
+      return;
+    }
+    const i = stepIdx(), s = STEPS[i], first = STEPS.findIndex((x) => x.sec === s.sec) === i;
+    // show only this step's chapter, and in it only this question or life choice (the chapter story shows with its first step)
+    st.textContent = s.kind === "end" ? "#exam .section{display:none!important}"
+      : `#exam .section:not(#sec-${s.sec}){display:none!important}#sec-${s.sec} .q:not(#q-${s.id}),#sec-${s.sec} .lc-card:not(#lc-${s.id}){display:none!important}${first ? "" : `#sec-${s.sec} .scene,#sec-${s.sec} .tips{display:none!important}`}`;
+    $("submitCard").hidden = s.kind !== "end";
+    nav.hidden = false;
+    $("stepBack").disabled = i === 0;
+    $("stepNext").hidden = s.kind === "end";
+    $("stepNext").textContent = i === STEPS.length - 2 ? "Finish →" : "Next →";
+    const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
+    $("stepLabel").innerHTML = s.kind === "q" ? `Question <strong>${s.q.n}</strong> of ${Q.length} <span class="muted">· Chapter ${si}</span>` : s.kind === "lc" ? `🔀 Life choice <span class="muted">· not graded</span>` : `🏁 All done: review or submit`;
+    const blank = Q.filter((q) => !answered(q));
+    $("stepJump").innerHTML = `<option value="">Go to a question…</option>` + Q.map((q) => `<option value="${q.id}"${S.stepAt === q.id ? " selected" : ""}>${answered(q) ? "✓" : "○"} Question ${q.n}</option>`).join("");
+    $("stepLeft").textContent = s.kind === "end" ? (blank.length ? `${blank.length} question${blank.length === 1 ? "" : "s"} still blank: ${blank.map((q) => q.n).join(", ")}` : "Every question is answered.") : "";
+    currentSec = s.sec; markCurrent();
+    if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && isCalcQ(s.q));
+    if (scroll) {
+      const top = $("exam").getBoundingClientRect().top + window.scrollY - (($("bar") && $("bar").offsetHeight) || 0) - 10;
+      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+      const el = s.kind === "q" ? $("q-" + s.id) : s.kind === "lc" ? $("lc-" + s.id) : $("submitCard");
+      const h = el && el.querySelector("input, button, select");
+      if (h && s.kind === "q" && h.focus) try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+  }
+  function goStep(i) {
+    i = Math.max(0, Math.min(STEPS.length - 1, i));
+    S.stepAt = STEPS[i].id; save(); applyStep(true);
+  }
+  document.addEventListener("click", (e) => {
+    if (!stepMode()) return;
+    if (e.target.closest("#stepNext")) return goStep(stepIdx() + 1);
+    if (e.target.closest("#stepBack")) return goStep(stepIdx() - 1);
+    const stop = e.target.closest("#road .stop");
+    if (stop) { e.preventDefault(); const i = STEPS.findIndex((s) => s.sec === stop.dataset.sec); if (i >= 0) goStep(i); }
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "stepJump" || !stepMode() || !e.target.value) return;
+    const i = STEPS.findIndex((s) => s.id === e.target.value); if (i >= 0) goStep(i);
+  });
   function renderBar() {
     renderRoad();
     const n = Q.filter(answered).length;
@@ -798,21 +947,27 @@
     $("barSubmit").hidden = !!S.locked;
     $("doneCard").hidden = !S.locked;
     $("formulaBtn").hidden = !CFG.showFormulaSheet;
-    const checkQs = QDEFS.map((d, i) => ({ d, n: i + 1 })).filter((x) => maxChecksOf(x.d) > 0);
+    const DEFS = Q.length ? Q : QDEFS;
+    const checkQs = DEFS.map((d, i) => ({ d, n: i + 1 })).filter((x) => maxChecksOf(x.d) > 0);
     document.querySelectorAll(".check-note").forEach((el) => (el.hidden = checkQs.length === 0));
     // questions that build on an earlier answer (uses: "<id>") and the questions they build on get a Check button
-    const nOf = (id) => QDEFS.findIndex((d) => d.id === id) + 1;
-    const links = QDEFS.map((d, i) => (d.uses ? `question ${i + 1} uses your answer to question ${nOf(d.uses)}` : "")).filter(Boolean);
+    const nOf = (id) => DEFS.findIndex((d) => d.id === id) + 1;
+    const links = DEFS.map((d, i) => (d.uses ? `question ${i + 1} uses your answer to question ${nOf(d.uses)}` : "")).filter(Boolean);
     const joinAnd = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1]);
     if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Some answers build on each other: ${links.join("; ")}. Questions ${joinAnd(checkQs.map((x) => String(x.n)))} have a Check button so you can make sure an answer is right before you build on it.`;
     const twoChecks = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2;
-    if (CHECK_PEN > 0) {
-      $("checkRule").innerHTML = `<strong>⚠️ Each wrong check takes ${penTxt(CHECK_PEN)} off your score. A correct check costs nothing.</strong> Only check when you're sure.`;
-      $("halfNote").textContent = twoChecks ? "You get 2 checks per question." : "You get one check per question.";
+    if (CHECK_PEN_CFG > 0 && cpen() === 0) {
+      $("checkRule").innerHTML = `<strong>Your accommodation: wrong checks don't cost you any points.</strong>`;
+      $("halfNote").textContent = `You get ${joinAnd([...new Set(checkQs.map((x) => maxChecksOf(x.d)))].sort((p, q) => q - p).map((n) => `${n} checks`))} per question.`;
+    } else if (cpen() > 0) {
+      $("checkRule").innerHTML = `<strong>⚠️ Each wrong check takes ${penTxt(cpen())} off your score. A correct check costs nothing.</strong> Only check when you're sure.`;
+      const pairs = [...new Set(checkQs.map((x) => `${maxChecksOf(x.d)} checks on a ${x.d.points}-point question`))];
+      $("halfNote").textContent = S && S.acc && S.acc.extraChecks ? `Your accommodation doubles your checks (${joinAnd(pairs)}).` : `You get as many checks as the question is worth in points (${joinAnd(pairs)}).`;
     } else $("halfNote").textContent = twoChecks ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
-    document.querySelectorAll(".checkPts").forEach((el) => (el.textContent = penTxt(CHECK_PEN)));
-    document.querySelectorAll(".check-ack").forEach((el) => (el.hidden = !(CHECK_PEN > 0 && checkQs.length)));
+    document.querySelectorAll(".checkPts").forEach((el) => (el.textContent = penTxt(cpen())));
+    document.querySelectorAll(".check-ack").forEach((el) => (el.hidden = !(cpen() > 0 && checkQs.length)));
     $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
+    if (Q.length) { $("qCount").textContent = Q.length; $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
     renderCareers();
     renderRetire();
     if (!started) return;
@@ -998,12 +1153,12 @@
   // career picker
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>Starting pay: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">as ${esc(aJob(c))}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
-      `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">type it — we'll estimate your pay</span></button>`;
+    $("careerGrid").innerHTML = CAREERS.map(atStart).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? "part-time, minimum wage" : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+      `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
     $("careerSummary").hidden = !pick;
-    if (pick) $("careerSummary").innerHTML = careerSummaryHTML(pick);
+    if (pick) $("careerSummary").innerHTML = careerSummaryHTML(atStart(pick));
     if (document.activeElement !== $("customTitle")) $("customTitle").value = cu.title || "";
     showEstimate();
   }
@@ -1023,16 +1178,18 @@
   // what a career pays at the start, what training costs, and what it pays once trained
   function careerSummaryHTML(c, est) {
     const F = window.EXAM_FINANCE(c), yr = Math.round(c.wage * 2080 / 100) * 100;
-    return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p><table class="cs-table"><tbody>
-      <tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>
+    const src = c.ooh ? `<p class="cs-src">📘 From the U.S. Bureau of Labor Statistics <strong>Occupational Outlook Handbook</strong>: <em>${esc(c.ooh.name)}</em>. ${c.ooh.pay ? `National median pay: <strong>${money0(c.ooh.pay)} a year</strong>.` : c.ooh.hourly ? `BLS lists only an hourly median: <strong>${money(c.ooh.hourly)} an hour</strong>, so the yearly pay assumes full time (2,080 hours). Many people in this career work part time.` : "BLS doesn't publish a median pay for this career, so the pay is a classroom estimate."} Typical entry-level education: ${esc(c.ooh.edu)}.${window.EXAM_OOH && window.EXAM_OOH.asOf ? ` <span class="muted">(${esc(window.EXAM_OOH.asOf)})</span>` : ""}</p>` : est ? `<p class="cs-src muted">This career isn't on the Handbook list, so this is a rougher classroom estimate. Pick a career from the list for Handbook pay.</p>` : "";
+    return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p>${src}<table class="cs-table"><tbody>
+      ${c.inSchool ? `<tr><td>💵 While you're in school</td><td><strong>${money(c.wage)}/hour</strong> at a part-time job (the Illinois minimum wage), or a side hustle<br><span class="muted">Your career pay doesn't start until you finish your training at age ${F.startAge}.</span></td></tr>` : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes</span></td></tr>
     </tbody></table>`;
   }
+  if ($("oohList") && OOH.length) $("oohList").innerHTML = OOH.map((r) => `<option value="${esc(r[0])}"></option>`).join("");
   $("customTitle").addEventListener("input", () => {
     if (S.started) return;
-    const t = $("customTitle").value.trim().slice(0, 40);
+    const t = $("customTitle").value.trim().slice(0, 150);
     S.custom = { title: t ? t.charAt(0).toUpperCase() + t.slice(1) : "" };
     save(); showEstimate();
   });
@@ -1109,8 +1266,9 @@
   $("leaveBack").addEventListener("click", () => { if (needFS() && !inFS()) goFS(); setTimeout(() => backOnExam(true), 300); });
 
   // ---------- accommodations (IEP / 504), set by the teacher with the PIN ----------
-  const ACC_NAMES = { time: "extended time", breaks: "breaks", noPenalty: "no points off for leaving the exam", reduced: "fewer answer choices", readAloud: "read aloud" };
-  function accList() { const A = (S && S.acc) || {}; const out = []; if (A.time > 1) out.push(`${A.time}× ${ACC_NAMES.time}`); ["breaks", "noPenalty", "reduced"].forEach((k) => A[k] && out.push(ACC_NAMES[k])); return out; }
+  const ACC_NAMES = { time: "extended time", breaks: "breaks", noPenalty: "no points off for leaving the exam", reduced: "fewer answer choices", fewer: "fewer questions", noCheckPen: "no points off for wrong checks", extraChecks: "extra checks", readAloud: "read aloud" };
+  const ACC_KEYS = ["breaks", "noPenalty", "reduced", "fewer", "noCheckPen", "extraChecks"];
+  function accList() { const A = (S && S.acc) || {}; const out = []; if (A.time > 1) out.push(`${A.time}× ${ACC_NAMES.time}`); ACC_KEYS.forEach((k) => A[k] && out.push(ACC_NAMES[k])); return out; }
   function applyAcc() {
     const A = (S && S.acc) || {};
     const mins = Math.round(CFG.examMinutes * (A.time || 1));
@@ -1141,12 +1299,12 @@
     if (!code || !(await accCodeOK(code))) { $("accMsg").hidden = false; $("accMsg").textContent = "That code isn't right."; $("accFields").disabled = true; return; }
     $("accMsg").hidden = true; $("accFields").disabled = false; $("accPin").value = "";
     const A = S.acc || {};
-    $("accTime").value = String(A.time || 1); ["breaks", "noPenalty", "reduced"].forEach((k) => ($("acc_" + k).checked = !!A[k]));
+    $("accTime").value = String(A.time || 1); ACC_KEYS.forEach((k) => ($("acc_" + k).checked = !!A[k]));
   });
   $("accSave").addEventListener("click", () => {
     if (S.started && !S.locked && $("acc_reduced").checked !== !!(S.acc && S.acc.reduced)) { /* changing answer choices mid-exam rebuilds the questions */ }
-    S.acc = { time: Number($("accTime").value) || 1, breaks: $("acc_breaks").checked, noPenalty: $("acc_noPenalty").checked, reduced: $("acc_reduced").checked };
-    save(); build(); if (S.started) render(); applyAcc(); renderLeaveNote();
+    S.acc = { time: Number($("accTime").value) || 1 }; ACC_KEYS.forEach((k) => (S.acc[k] = $("acc_" + k).checked));
+    save(); build(); render(); applyAcc(); renderLeaveNote();
     $("accFields").disabled = true; $("accMsg").hidden = false; $("accMsg").textContent = "Saved. The panel is locked again.";
   });
   $("textBtn").addEventListener("click", () => { S.textSize = ((S.textSize || 0) + 1) % 3; save(); applyAcc(); });
