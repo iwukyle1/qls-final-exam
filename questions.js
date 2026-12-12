@@ -126,26 +126,26 @@ window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 350, phone: 100, 
 
 window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
-    story: "You just graduated from high school! You got hired as <strong>{aJob}</strong>{goal}, and you're taking classes at community college. Payday is here — let's see what you really take home." },
+    story: "You graduated! You work as <strong>{aJob}</strong>{goal} and take community college classes. Payday is here." },
   { id: "budget", age: 19, emoji: "🏠", title: "Plan Your Budget & Your Debt", short: "Budget", badge: "Budget Boss",
-    story: "Time to plan ahead. To become {aCareer}, you'll go through <strong>{path}</strong>. Students on that path typically finish with about <strong>{debt}</strong> in student loans. When you're fully trained, you'll earn about <strong>{salary} a year</strong> — about <strong>{takeHome} a month</strong> after taxes. Can you pay back your loans <em>and</em> stay on track to be a multimillionaire? Paying off debt means less money for wants for a while, but being debt-free is the first step to a multimillionaire net worth." },
+    story: "To become {aCareer}, you'll do <strong>{path}</strong>. Student loans: about <strong>{debt}</strong>. Pay once trained: <strong>{salary} a year</strong> (<strong>{takeHome} a month</strong> after taxes)." },
   { id: "taxes", age: 20, emoji: "🧾", title: "Tax Season", short: "Taxes", badge: "Tax Pro",
-    story: "It's April and you're filing your own taxes for the first time. Knowing how taxes work means you keep more of what you earn." },
+    story: "It's April. You file your own taxes for the first time." },
   { id: "credit", age: 21, emoji: "🚗", title: "Your First Car & Credit", short: "Credit", badge: "Credit Champion",
-    story: "You need a reliable car to get to work, a credit card offer just showed up in the mail, and you have some student loans. Borrow smart — debt can slow down your journey." },
+    story: "You need a car, and you have student loans. Borrow smart." },
   { id: "data", age: 24, emoji: "📈", title: "Level Up With Data", short: "Data", badge: "Data Detective",
-    story: "You got promoted! Your boss picked you because you can read data and make smart decisions about pay, people, and money. Time to prove it." },
+    story: "You got promoted because you're good with data. Prove it!" },
   { id: "invest", age: 25, emoji: "🌱", title: "Start Investing", short: "Invest", badge: "Smart Investor",
-    story: "You sign up for your company's 401k. Before you choose your investments, you study the advice of the late <strong>Warren Buffett</strong> (1930–2026), one of the greatest investors of all time. Your money is about to start working for <em>you</em>.",
+    story: "You join your company's 401(k). First, learn from the great investor <strong>Warren Buffett</strong> (1930–2026).",
     // Warren Buffett's advice (sources: Berkshire Hathaway shareholder letters 1988, 2013, 2017)
     tips: [
-      ["🗓️", "Start early", "Buffett bought his first stock when he was 11 years old. The earlier you start, the more years compounding has to work."],
-      ["📈", "Buy the whole market, cheaply", "In his 2013 letter, Buffett wrote that his wife's inheritance should go 90% into a very low-cost S&P 500 index fund and 10% into short-term government bonds. He said most people don't need to pick individual stocks."],
-      ["💸", "Watch out for fees", "In 2007, Buffett bet $1 million that a low-cost S&P 500 index fund would beat a group of hedge funds (which charge high fees) over 10 years. From 2008 to 2017 the index fund gained 125.8%. The best hedge-fund group gained 87.7%. Buffett won, and the money went to charity."],
-      ["⏳", "Be patient", "“Our favorite holding period is forever,” Buffett wrote in 1988. Buy good investments and hold them for a long time instead of trying to time the market."],
+      ["🗓️", "Start early", "Buffett bought his first stock at age 11. More years means more compounding."],
+      ["📈", "Buy the whole market, cheaply", "Buffett said most people should buy a low-cost S&P 500 index fund, not pick stocks."],
+      ["💸", "Watch out for fees", "Buffett bet $1 million that a low-fee index fund would beat high-fee hedge funds over 10 years. He won: 125.8% vs. 87.7%."],
+      ["⏳", "Be patient", "“Our favorite holding period is forever.” Buy and hold."],
     ] },
   { id: "retire", age: 67, emoji: "🏖️", title: "Retirement Day", short: "Retire", badge: "Multimillionaire",
-    story: "Fast-forward to your retirement party at age {retireAge}. Everyone you love is there. One question left: <strong>did you reach the goal Mr. Stern and your teacher set for you and become a multimillionaire?</strong>" },
+    story: "It's your retirement party at age {retireAge}. <strong>Did you become a multimillionaire?</strong>" },
 ];
 
 (function () {
@@ -155,7 +155,7 @@ window.EXAM_SECTIONS = [
   window.EXAM_QUESTIONS = [
     /* ===================== Chapter 1 · Age 18 · First Paycheck ===================== */
     { id: "b1", section: "job", type: "mc", points: 2, goal: "Budgeting with your take-home pay keeps you from spending money you never actually get, so there's money left to invest.",
-      prompt: "Your first pay stub shows two amounts. Which one is your <strong>“take-home pay”</strong> — the one you should use to make a budget?",
+      prompt: "Which amount on your pay stub is your <strong>take-home pay</strong>?",
       choices: ["Net pay", "Gross pay", "Your hourly wage", "Your yearly salary"],
       hint: "Which pay is left after taxes and other deductions come out?",
       explain: "Net pay is what's left after taxes and deductions — the money you can actually spend, save, and invest." },
@@ -165,9 +165,9 @@ window.EXAM_SECTIONS = [
         const h = R.inSchool ? R.int(12, R.maxHours) : R.int(18, 28), w = R.wage; // students in school work 20 hours a week or less
         const pay = h * w * 2;
         return {
-          prompt: `As ${R.aJob}, you work <strong>${h} hours per week</strong> at <strong>${R.money(w)} per hour</strong>. You get paid <strong>every 2 weeks</strong>. What is your <strong>gross pay</strong> on one paycheck?`,
+          prompt: `You work <strong>${h} hours a week</strong> at <strong>${R.money(w)} an hour</strong>. You get paid <strong>every 2 weeks</strong>. Find your <strong>gross pay</strong> for one paycheck.`,
           answer: pay, unit: "$", decimals: 2, tol: 0.011, gross: pay,
-          checkWhy: "The next question uses this answer, so check it before you move on.",
+          checkWhy: "The next question uses this answer.",
           work: [`One week: ${h} hours × ${R.money(w)} = ${R.money(h * w)}`, `Two weeks: ${R.money(h * w)} × 2 = <strong>${R.money(pay)}</strong>`],
           diag(v) {
             if (near(v, h * w)) return "That's one week of pay. You get paid every 2 weeks.";
@@ -183,7 +183,7 @@ window.EXAM_SECTIONS = [
         const pq = R.prev.b5, gross = pq.gross;
         const tax = gross * 0.0765;
         return {
-          prompt: `Use your <strong>gross pay from question ${pq.n}</strong> (that same paycheck). Employees pay <strong>7.65%</strong> of their pay in payroll (FICA) taxes: 6.2% for Social Security and 1.45% for Medicare. How much is taken out of this paycheck for payroll taxes?`,
+          prompt: `Payroll (FICA) tax is <strong>7.65%</strong>. Find the payroll tax on your <strong>gross pay from question ${pq.n}</strong>.`,
           answer: tax, unit: "$", decimals: 2, tol: 0.011,
           work: [`Gross pay from question ${pq.n}: ${R.money(gross)}`, `Payroll tax: 7.65% = 0.0765`, `${R.money(gross)} × 0.0765 = <strong>${R.money(tax)}</strong>`],
           diag(v) {
@@ -201,8 +201,8 @@ window.EXAM_SECTIONS = [
 
     /* ===================== Chapter 2 · Age 19 · Budget ===================== */
     { id: "b3", section: "budget", type: "mc", points: 2, goal: "Covering needs first and keeping wants in check is what frees up the 20% that can make you a multimillionaire.",
-      prompt: "You decide to use a <strong>50/30/20 budget</strong>. Which of your expenses belongs in the <strong>50% (needs)</strong> category?",
-      choices: ["Your share of the rent", "A streaming subscription", "Concert tickets", "New name-brand shoes"],
+      prompt: "In a <strong>50/30/20 budget</strong>, which one is a <strong>need</strong> (the 50%)?",
+      choices: ["Rent", "A streaming service", "Concert tickets", "Name-brand shoes"],
       hint: "Needs are things you must pay for to live and work.",
       explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
 
@@ -211,9 +211,9 @@ window.EXAM_SECTIONS = [
         const M = R.fin.takeHome;
         const save = M * 0.2;
         return {
-          prompt: `Once you're fully trained, your <strong>take-home pay is ${R.money(M)} per month</strong>. Using a <strong>50/30/20 budget</strong>, how many dollars should go toward <strong>savings and paying off debt</strong> each month?`,
+          prompt: `Your take-home pay is <strong>${R.money(M)} a month</strong>. In a <strong>50/30/20 budget</strong>, how much goes to <strong>savings and debt</strong> (the 20%)?`,
           answer: save, unit: "$", decimals: 2, tol: 0.011, monthly: save,
-          checkWhy: "Your retirement question at the end uses this answer, so check it before you move on.",
+          checkWhy: "Your last question uses this answer.",
           work: ["50/30/20: 50% needs, 30% wants, 20% savings, investing & extra debt payments", `20% of ${R.money(M)} = 0.20 × ${R.money(M)} = <strong>${R.money(save)}</strong>`],
           diag(v) {
             if (near(v, M * 0.5)) return "That's the 50% for needs. Savings and investing is the 20%.";
@@ -228,7 +228,7 @@ window.EXAM_SECTIONS = [
       gen(R) {
         const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100, interest = total - F.debt;
         return {
-          prompt: `Your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans has an interest rate of <strong>${R.fmt(F.rate, 2)}%</strong>. On the standard <strong>10-year plan</strong>, your payment is <strong>${R.money(P)} per month</strong>. If you make every payment for 10 years, how much <strong>interest</strong> will you pay in total?`,
+          prompt: `Student loans: <strong>${R.money(F.debt).replace(".00", "")}</strong> at <strong>${R.fmt(F.rate, 2)}%</strong>. You pay <strong>${R.money(P)} a month</strong> for <strong>10 years</strong>. Find the total <strong>interest</strong> you pay.`,
           answer: interest, unit: "$", decimals: 2, tol: 1.0,
           work: ["10 years × 12 payments = 120 payments", `Total paid: ${R.money(P)} × 120 = ${R.money(total)}`, `Interest = total paid − amount borrowed = ${R.money(total)} − ${R.money(F.debt)} = <strong>${R.money(interest)}</strong>`,
             "Paying extra each month pays the loan off sooner and cuts the interest."],
@@ -251,14 +251,13 @@ window.EXAM_SECTIONS = [
         const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
         const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale) / 10) * 10));
         return {
-          prompt: `<strong>Build your monthly budget</strong> for when you're fully trained. Your take-home pay is <strong>${R.money(F.takeHome)}</strong> a month. Give every dollar a job so your budget follows <strong>all four rules</strong>:
+          prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong>. Follow all 4 rules:
             <ol class="bud-rules">
-              <li><strong>Every dollar has a job:</strong> your categories add up to exactly ${R.money(F.takeHome)} (a zero-based budget).</li>
-              <li><strong>Pay your loans:</strong> a student loan payment of at least ${R.money(F.payment)}. You can pay extra to be debt-free sooner!</li>
-              <li><strong>Cover your needs:</strong> rent &amp; utilities at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Your take-home pay is tight, so these minimums assume extra roommates and taking the bus.)</em>" : " <em>(These are real Chicago-area costs for sharing a 2-bedroom apartment and driving an older car.)</em>"}</li>
-              <li><strong>Pay your future self:</strong> savings &amp; investing of at least ${R.money(saveMin)} (10% of take-home) — the multimillionaire habit.</li>
-            </ol>
-            <p class="muted">Heads up: while you're paying off your loans, you won't have as much left for wants. That's the trade-off that gets you debt-free, and once your loans are gone, that money goes to investing.</p>`,
+              <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
+              <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ""}</li>
+              <li><strong>Save:</strong> at least ${R.money(saveMin)} (10%).</li>
+            </ol>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
           mins: { rent: B.rent, food: B.food, transport: B.transport, phone: B.phone },
         };
@@ -266,87 +265,96 @@ window.EXAM_SECTIONS = [
 
     /* ===================== Chapter 3 · Age 20 · Taxes ===================== */
     { id: "t1", section: "taxes", type: "mc", points: 2, goal: "With brackets, earning more always leaves you more money to invest, so raises and better careers are always worth it.",
-      prompt: "The federal income tax uses tax brackets, so people with higher incomes pay a higher percent of their income. What kind of tax is this?",
+      prompt: "People with higher incomes pay a higher tax rate. What kind of tax is this?",
       choices: ["Progressive", "Regressive", "Proportional (flat)", "Sales tax"],
       hint: "Which kind of tax rate goes up as income goes up?",
       explain: "A progressive tax takes a larger percent from higher incomes. A regressive tax takes a larger percent from lower incomes, and a proportional tax takes the same percent from everyone." },
 
     { id: "t2", section: "taxes", type: "mc", points: 2, goal: "Turning down a raise to “avoid a higher bracket” throws away money you could invest. A raise always means more take-home pay.",
-      prompt: "Your coworker turned down a raise because it would “put him in a higher tax bracket.” Which statement about <strong>marginal tax rates</strong> is true?",
+      prompt: "Your coworker turned down a raise to avoid a “higher tax bracket.” What is true?",
       choices: [
-        "Income is split into brackets and each part is taxed at its own bracket's rate, so a raise never lowers your take-home pay",
-        "All of your income is taxed at the rate of your highest bracket",
-        "A raise can make your take-home pay go down",
-        "Everyone pays the same percent of their income",
+        "Only the income in the higher bracket is taxed more, so a raise always helps",
+        "All of your income is taxed at your highest rate",
+        "A raise can lower your take-home pay",
+        "Everyone pays the same percent",
       ],
       hint: "Think of filling up the first “bucket” at the lowest rate, then the next bucket at the next rate…",
       explain: "Only the dollars inside each bracket are taxed at that bracket's rate. Your coworker should have taken the raise!" },
 
-    { id: "t4", section: "taxes", type: "mc", points: 2, goal: "Choosing the deduction that saves you the most tax leaves more money for your future.",
-      prompt: "Your itemized deductions add up to <strong>$9,800</strong>. The standard deduction for a single filer is <strong>more than $15,000</strong>. What should you do?",
-      choices: [
-        "Take the standard deduction, because it is larger",
-        "Itemize, because itemizing is always better",
-        "Take both deductions",
-        "Take neither deduction",
-      ],
-      hint: "You pick ONE: the standard deduction or itemized deductions. Which lowers your taxable income more?",
-      explain: "You choose the larger one. The standard deduction (over $15,000) is bigger than $9,800, so it lowers your taxable income more." },
-
-    { id: "t6", section: "taxes", type: "num", points: 5, goal: "Small wants add up. Knowing the real cost with tax helps you decide if a purchase is worth more than investing that money.", formulaHelp: "Total cost = price × (1 + tax rate), with the tax rate as a decimal",
+    { id: "t3", section: "taxes", type: "num", points: 5, goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Taxable income = salary − standard deduction. Tax each slice at its bracket's rate, then add the slices.",
       gen(R) {
-        const P = R.pick([59.99, 79.99, 89.95, 99.55, 119.99, 129.5, 149.99]);
-        const rate = 10.25;
-        const total = r2(P * 1.1025);
+        // 2026 federal brackets, single filer, and the 2026 standard deduction (IRS, Oct 2025, with the One Big Beautiful Bill changes)
+        const STD = 16100, BR = [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]];
+        const sal = Math.round(R.fin.salary), ti = Math.max(0, sal - STD);
+        const slices = []; let lo = 0, tax = 0;
+        for (const [hi, rate] of BR) { if (ti <= lo) break; const amt = Math.min(ti, hi) - lo; const t = r2(amt * rate / 100); slices.push([lo, Math.min(ti, hi), rate, amt, t]); tax += t; lo = hi; }
+        tax = r2(tax);
+        const d0 = (x) => R.money(x).replace(".00", ""), top = slices.length ? slices[slices.length - 1][2] : 10;
+        const onSal = (x) => { let l = 0, t = 0; for (const [hi, rate] of BR) { if (x <= l) break; t += (Math.min(x, hi) - l) * rate / 100; l = hi; } return t; };
+        const rows = BR.map(([hi, rate], k) => `<tr><td>${rate}%</td><td>${k === 0 ? "$0" : d0(BR[k - 1][0] + 1)} ${hi === Infinity ? "and up" : "to " + d0(hi)}</td></tr>`).join("");
         return {
-          prompt: `Your tax refund came in, so you buy wireless headphones for <strong>${R.money(P)}</strong> in a town where the sales tax is <strong>${rate}%</strong>. What is the <strong>total cost</strong>, including sales tax?`,
-          answer: total, unit: "$", decimals: 2, tol: 0.011,
-          work: [`Sales tax: ${R.money(P)} × 0.1025 = ${R.money(P * 0.1025)}`, `Total: ${R.money(P)} + ${R.money(P * 0.1025)} = <strong>${R.money(total)}</strong>`, `(Shortcut: ${R.money(P)} × 1.1025 = ${R.money(total)})`],
+          prompt: `You earn <strong>${d0(sal)} a year</strong>. First subtract the <strong>${d0(STD)} standard deduction</strong>. Then use the table to find your <strong>federal income tax</strong>.
+            <table class="tax-table"><thead><tr><th>Rate</th><th>Taxable income (single, 2026)</th></tr></thead><tbody>${rows}</tbody></table>`,
+          answer: tax, unit: "$", decimals: 0, tol: 1,
+          work: [`Taxable income: ${d0(sal)} − ${d0(STD)} = ${d0(ti)}`].concat(slices.map(([a, b, rate, amt, t]) => `${rate}% of ${d0(amt)} (${d0(a)} to ${d0(b)}) = ${R.money(t)}`), [`Total tax = <strong>${R.money(tax)}</strong>`]),
           diag(v) {
-            if (near(v, P * 0.1025)) return "That's only the sales tax. Add it to the price to get the total cost.";
-            if (near(v, P + rate)) return "10.25% is a percent of the price, not $10.25. Multiply the price by 0.1025.";
-            if (near(v, P * 1.025) || near(v, P * 0.01025 + P)) return "10.25% as a decimal is 0.1025.";
-            return "Total = price + (price × 0.1025), or price × 1.1025.";
+            if (near(v, ti * top / 100, 1)) return `Only the part of your income in the ${top}% bracket is taxed at ${top}%. Tax each slice at its own rate.`;
+            if (near(v, sal * top / 100, 1)) return "Subtract the standard deduction first. Then tax each slice at its own rate.";
+            if (near(v, onSal(sal), 1)) return `Subtract the ${d0(STD)} standard deduction first.`;
+            if (near(v, ti * 0.1, 1)) return "Only the first $12,400 is taxed at 10%. The next slices have higher rates.";
+            if (near(v, ti, 1)) return "That's your taxable income. Now find the tax on it, slice by slice.";
+            return `Taxable income = ${d0(sal)} − ${d0(STD)}. Then tax each slice and add.`;
           },
         };
       } },
 
+    { id: "t4", section: "taxes", type: "mc", points: 2, goal: "Choosing the deduction that saves you the most tax leaves more money for your future.",
+      prompt: "Your itemized deductions are <strong>$9,800</strong>. The standard deduction is <strong>$16,100</strong>. What should you do?",
+      choices: [
+        "Take the standard deduction (it's larger)",
+        "Itemize (it's always better)",
+        "Take both",
+        "Take neither",
+      ],
+      hint: "You pick ONE. Which lowers your taxable income more?",
+      explain: "Choose the larger one. $16,100 is more than $9,800, so the standard deduction lowers your taxable income more." },
+
     /* ===================== Chapter 4 · Age 21 · Car & Credit ===================== */
     { id: "c1", section: "credit", type: "mc", points: 2, goal: "Comparing loans by principal, rate and term keeps you from overpaying for a car, money that could be growing in your 401(k).",
-      prompt: "The car loan paperwork lists three basic parts of the loan. What are they?",
+      prompt: "What are the three basic parts of a loan?",
       choices: ["Principal, interest rate, and term", "Principal, credit score, and cosigner", "Mortgage, auto loan, and student loan", "Down payment, fees, and taxes"],
       hint: "How much you borrow, what it costs per year, and how long you have to pay it back.",
       explain: "Principal = amount borrowed, interest rate = the cost of borrowing, term = how long you have to repay." },
 
     { id: "c2", section: "credit", type: "mc", points: 2, goal: "Missing payments on a secured loan can cost you the car and hurt your credit, which makes every future loan cost more.",
-      prompt: "Your car loan is a <strong>secured loan</strong>. Why is that less risky for the lender?",
+      prompt: "Your car loan is a <strong>secured loan</strong>. Why is it less risky for the lender?",
       choices: [
-        "The lender can take the collateral (your car) if you don't repay",
-        "The lender is allowed to do a background check",
-        "Secured loans never charge interest",
-        "Secured loans are always paid back early",
+        "The lender can take the car if you don't pay",
+        "The lender can do a background check",
+        "Secured loans have no interest",
+        "Secured loans are always paid early",
       ],
       hint: "What is the loan “secured” by?",
       explain: "A secured loan is backed by collateral. If the borrower doesn't pay, the lender can take the collateral — for example, repossess the car." },
 
     { id: "c3", section: "credit", type: "mc", points: 2, goal: "Comparing APRs, not just interest rates, finds the cheapest loan, so less of your money goes to interest.",
-      prompt: "The dealer offers a 6.9% interest rate, but the paperwork shows a 7.3% <strong>APR</strong>. Why is the APR different?",
+      prompt: "The interest rate is 6.9%, but the <strong>APR</strong> is 7.3%. Why?",
       choices: [
-        "APR includes the interest rate plus fees, so it shows the full yearly cost of borrowing",
+        "APR includes fees, so it shows the full yearly cost",
         "APR is always lower than the interest rate",
-        "APR only applies to savings accounts",
-        "The dealer made a mistake — they should always match",
+        "APR is only for savings accounts",
+        "The dealer made a mistake",
       ],
       hint: "Think about loans that have an origination fee.",
       explain: "APR adds fees (like origination fees) to the interest rate, so it is usually a bit higher and shows the true yearly cost." },
 
     { id: "c5", section: "credit", type: "mc", points: 2, goal: "Compound interest builds wealth when you invest and drains it when you carry debt. Multimillionaires stay on the investing side.",
-      prompt: "Compound interest earns “interest on interest.” When do you <strong>want</strong> compound interest?",
+      prompt: "When do you <strong>want</strong> compound interest (interest on interest)?",
       choices: [
-        "When you are investing — but not when you are borrowing",
-        "When you are borrowing — but not when you are investing",
-        "Always, both when borrowing and investing",
-        "Never — simple interest is always better for you",
+        "When investing, not when borrowing",
+        "When borrowing, not when investing",
+        "Always",
+        "Never",
       ],
       hint: "Compounding makes balances grow faster. Do you want money you OWE or money you OWN to grow faster?",
       explain: "Compounding makes balances grow faster. That's great for your investments, but it makes debts like credit cards grow faster too." },
@@ -356,7 +364,7 @@ window.EXAM_SECTIONS = [
         const P = R.step(4000, 12000, 500), rate = R.step(4.5, 9.5, 0.1), t = R.int(2, 5);
         const I = P * (rate / 100) * t;
         return {
-          prompt: `You borrow <strong>${R.money(P).replace(".00", "")}</strong> from a credit union for a used car at a <strong>simple interest</strong> rate of <strong>${R.fmt(rate, 1)}%</strong> for <strong>${t} years</strong>. How much <strong>interest</strong> will you pay? Use I = Prt.`,
+          prompt: `Car loan: <strong>${R.money(P).replace(".00", "")}</strong> at <strong>${R.fmt(rate, 1)}% simple interest</strong> for <strong>${t} years</strong>. Find the <strong>interest</strong>. (I = Prt)`,
           answer: I, unit: "$", decimals: 2, tol: 0.011,
           work: ["I = P × r × t", `I = ${R.money(P)} × ${R.fmt(rate / 100, 3)} × ${t} = <strong>${R.money(I)}</strong>`],
           diag(v) {
@@ -373,7 +381,7 @@ window.EXAM_SECTIONS = [
         const P = R.step(6000, 15000, 1000), rate = R.pick([3.6, 4.2, 4.5, 4.8, 5.4, 6]), t = R.int(3, 5);
         const A = P * Math.pow(1 + rate / 100 / 12, 12 * t);
         return {
-          prompt: `You have <strong>${R.money(P).replace(".00", "")}</strong> in student loans at <strong>${R.fmt(rate, 1)}%</strong> interest, <strong>compounded monthly</strong>. If you make no payments while you finish school, how much will you owe in <strong>${t} years</strong>?`,
+          prompt: `Student loans: <strong>${R.money(P).replace(".00", "")}</strong> at <strong>${R.fmt(rate, 1)}%</strong>, <strong>compounded monthly</strong>. You pay nothing for <strong>${t} years</strong>. How much do you owe then?`,
           answer: A, unit: "$", decimals: 2, tol: 1.0,
           work: ["A = P(1 + r/n)<sup>nt</sup>", `P = ${R.money(P)}, r = ${R.fmt(rate / 100, 3)}, n = 12 (monthly), t = ${t}`,
             `A = ${R.money(P)}(1 + ${R.fmt(rate / 100, 3)}/12)<sup>12×${t}</sup> = ${R.money(P)}(${R.fmt(1 + rate / 1200, 5)})<sup>${12 * t}</sup>`, `A = <strong>${R.money(A)}</strong>`],
@@ -390,46 +398,46 @@ window.EXAM_SECTIONS = [
 
     /* ===================== Chapter 5 · Age 24 · Data ===================== */
     { id: "s1", section: "data", type: "mc", points: 2, goal: "Comparing jobs by the numbers helps you choose a career that can make you a multimillionaire.",
-      prompt: "You're comparing job offers in a spreadsheet to pick the one that builds wealth fastest. Which column is a <strong>quantitative</strong> variable?",
+      prompt: "Which column in a job-offer spreadsheet is <strong>quantitative</strong>?",
       choices: ["Starting salary", "Office zip code", "Company name", "Job title"],
       hint: "A quantitative variable is a number where it makes sense to find an average. Does an “average zip code” make sense?",
       explain: "You can find the average starting salary, so it is quantitative. A zip code is written with digits, but an average zip code means nothing, so it's categorical." },
 
     { id: "s2", section: "data", type: "mc", points: 2, goal: "Following “gurus” instead of evidence is how people lose money. Smart investors check whether results could just be luck.",
-      prompt: "A social media “stock guru” says he can predict whether the market goes up or down each day. He was right on <strong>8 of 12 days</strong>. A simulation of someone <em>just guessing</em> gives a <strong>p-value of about 0.19</strong>. What should you conclude?",
+      prompt: "A “stock guru” called the market right on <strong>8 of 12 days</strong>. A simulation of guessing gives a <strong>p-value of 0.19</strong>. What should you conclude?",
       choices: [
-        "Getting 8 or more right just by guessing is not unusual, so this is NOT convincing evidence he can predict the market",
-        "This is convincing evidence that he can predict the market",
-        "There is a 19% chance that he can predict the market",
-        "He was right 67% of the time, so you should follow his advice",
+        "Not convincing: a guesser does this often",
+        "Convincing: he can predict the market",
+        "There's a 19% chance he can predict the market",
+        "He was right 67% of the time, so follow him",
       ],
       hint: "A p-value is only “small” (convincing) if it's less than about 0.05. Is 0.19 small?",
       explain: "A p-value of 0.19 means a guesser gets 8 or more right about 19% of the time — that happens a lot. No convincing evidence. (And remember: nobody can reliably time the market!)" },
 
     { id: "s4", section: "data", type: "mc", points: 2, goal: "Knowing your normal range of spending lets you budget with confidence and invest the rest.",
-      prompt: "You track your monthly grocery spending so you can budget and invest the rest. It is approximately <strong>Normal</strong> with a mean of <strong>$400</strong> and a standard deviation of <strong>$50</strong>. About what percent of months do you spend between <strong>$300 and $500</strong>?",
+      prompt: "Monthly grocery spending is <strong>Normal</strong>: mean <strong>$400</strong>, SD <strong>$50</strong>. About what percent of months are between <strong>$300 and $500</strong>?",
       choices: ["95%", "68%", "99.7%", "50%"],
       hint: "How many standard deviations away from the mean are $300 and $500? Use the 68–95–99.7 rule.",
       explain: "$300 and $500 are each $100 = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean, so a $500 grocery line covers almost every month." },
 
     { id: "s5", section: "data", type: "mc", points: 2, goal: "Daily spending habits and savings go together. Small choices change how much you can invest.",
-      prompt: "For 20 cities, the correlation between the number of fast-food restaurants per 10,000 people and average household savings is <strong>r = −0.66</strong>. Which statement is correct?",
+      prompt: "In 20 cities, fast-food restaurants and household savings have <strong>r = −0.66</strong>. Which is correct?",
       choices: [
-        "There is a moderate, negative, linear association, but it does not prove fast food causes lower savings",
-        "There is a strong, positive, linear association",
-        "Opening more fast-food restaurants will cause people to save less",
-        "66% of people who eat fast food have lower savings",
+        "Moderate, negative, linear, but it doesn't prove cause",
+        "Strong, positive, linear",
+        "More fast food will cause people to save less",
+        "66% of fast-food eaters save less",
       ],
       hint: "The sign of r gives the direction, the size gives the strength. And correlation is not causation.",
       explain: "r is negative and about 0.66 in size, so the association is moderate and negative. Correlation alone never proves that one variable causes the other." },
 
     { id: "s6", section: "data", type: "mc", points: 2, goal: "Experience raises your pay, and more pay means more to invest. The slope shows what each year of experience is worth.",
-      prompt: "At your company, salary is predicted from years of experience with <strong>ŷ = 38,000 + 2,150x</strong>, where x = years of experience and ŷ = predicted salary in dollars. What does the <strong>slope</strong> mean?",
+      prompt: "Salary model: <strong>ŷ = 38,000 + 2,150x</strong> (x = years of experience). What does the <strong>slope</strong> mean?",
       choices: [
-        "For each additional year of experience, predicted salary increases by about $2,150",
-        "Everyone at the company earns $2,150 per year",
-        "For each additional $1 of salary, experience increases by 2,150 years",
-        "A new employee with 0 years of experience earns exactly $2,150",
+        "Each extra year adds about $2,150 to predicted salary",
+        "Everyone earns $2,150 a year",
+        "Each extra $1 adds 2,150 years of experience",
+        "A new worker earns exactly $2,150",
       ],
       hint: "Slope = change in the response variable (y) for each 1-unit increase in the explanatory variable (x). Use the word “predicted.”",
       explain: "The slope 2,150 means the model predicts about $2,150 more salary, on average, for each additional year of experience." },
@@ -441,7 +449,7 @@ window.EXAM_SECTIONS = [
         let off = R.step(-6000, 6000, 50); if (Math.abs(off) < 1200) off = off < 0 ? -2350 : 2850;
         const actual = pred + off;
         return {
-          prompt: `Using <strong>ŷ = 38,000 + 2,150x</strong>, you look up a coworker who has <strong>${x} years</strong> of experience and an actual salary of <strong>${R.money(actual).replace(".00", "")}</strong>. Calculate the <strong>residual</strong> for this coworker, in dollars.`,
+          prompt: `Use <strong>ŷ = 38,000 + 2,150x</strong>. A coworker with <strong>${x} years</strong> of experience earns <strong>${R.money(actual).replace(".00", "")}</strong>. Find the <strong>residual</strong>.`,
           answer: off, unit: "$", decimals: 2, tol: 0.011,
           work: [`Predicted: ŷ = 38,000 + 2,150(${x}) = ${R.money(pred).replace(".00", "")}`, `Residual = actual − predicted = ${R.money(actual).replace(".00", "")} − ${R.money(pred).replace(".00", "")} = <strong>${R.money(off).replace(".00", "")}</strong>`,
             off < 0 ? "Negative residual: this coworker earns LESS than the model predicts — time to ask for a raise!" : "Positive residual: this coworker earns MORE than the model predicts."],
@@ -460,7 +468,7 @@ window.EXAM_SECTIONS = [
         let x = R.int(84, 99);
         const z = (x - mean) / sd;
         return {
-          prompt: `To earn a raise, you take your company's skills certification exam. Scores have a <strong>mean of ${mean}</strong> and a <strong>standard deviation of ${sd}</strong>. You scored <strong>${x}</strong>. Find your <strong>z-score</strong>.`,
+          prompt: `Test scores: <strong>mean ${mean}</strong>, <strong>SD ${sd}</strong>. You scored <strong>${x}</strong>. Find your <strong>z-score</strong>.`,
           answer: z, unit: "", decimals: 2, tol: 0.0101,
           work: ["z = (score − mean) ÷ standard deviation", `z = (${x} − ${mean}) ÷ ${sd} = ${x - mean} ÷ ${sd} = <strong>${R.fmt(z, 2)}</strong>`,
             `Your score is ${R.fmt(z, 2)} standard deviations above the mean. Raise earned! 🎉`],
@@ -475,57 +483,57 @@ window.EXAM_SECTIONS = [
 
     /* ===================== Chapter 6 · Age 25 · Investing ===================== */
     { id: "i1", section: "invest", type: "mc", points: 2, goal: "Saving keeps money safe; investing makes it grow. Multimillionaires invest.",
-      prompt: "Your friend says, “Why invest? I just keep my money in savings.” Which statement describes <strong>investing</strong> rather than saving?",
+      prompt: "Which describes <strong>investing</strong>, not saving?",
       choices: [
-        "It uses assets like stocks and bonds, goes up and down with the market, and aims for higher long-term growth",
-        "It is meant for short-term goals, like a phone next month",
-        "It has almost no risk and your balance never goes down",
-        "It keeps your money in a checking account",
+        "Stocks and bonds: goes up and down, but grows more over time",
+        "For short-term goals, like a phone next month",
+        "No risk: the balance never goes down",
+        "Money kept in checking",
       ],
       hint: "Saving = safe and short-term. Investing = some risk, long-term, higher average returns.",
       explain: "Investing uses stocks, bonds, and funds. Values go up and down, but over long periods investing has grown much faster than savings." },
 
     { id: "i2", section: "invest", type: "mc", points: 2, goal: "Money that grows slower than inflation loses buying power. Investing is how you beat inflation over time.",
-      prompt: "Your friend's savings account earns <strong>1%</strong> a year and inflation is <strong>2%</strong> a year. In the future, your friend's money will…",
+      prompt: "Savings earns <strong>1%</strong> a year. Inflation is <strong>2%</strong> a year. Over time, the money will…",
       choices: ["buy less than it does today", "buy more than it does today", "buy exactly the same amount", "double every year"],
       hint: "Are prices going up faster or slower than the account?",
       explain: "Prices rise 2% a year but the money only grows 1%, so it loses purchasing power. That's why you invest to beat inflation." },
 
     { id: "i3", section: "invest", type: "mc", points: 2, goal: "The growth factor shows how fast your money multiplies. Steady growth over many years is how hundreds become millions.",
-      prompt: "Your 401k balance is $500.00, $530.00, $561.80, $595.51 in years 0, 1, 2, 3. What is the <strong>growth factor</strong>?",
+      prompt: "Your 401(k): $500.00, $530.00, $561.80, $595.51 (years 0–3). What is the <strong>growth factor</strong>?",
       choices: ["1.06", "0.06", "6", "30"],
       hint: "The growth factor is what you MULTIPLY by each year: divide one year's balance by the year before.",
       explain: "530 ÷ 500 = 1.06, and 561.80 ÷ 530 = 1.06. The growth factor is 1.06, which means a 6% annual return." },
 
     { id: "i4", section: "invest", type: "mc", points: 2, goal: "Only exponential growth can turn monthly deposits into millions. Put your retirement money where it compounds.",
-      prompt: "You're deciding where to put money for retirement. Which choice grows <strong>exponentially</strong>?",
+      prompt: "Which grows <strong>exponentially</strong>?",
       choices: [
-        "$75 invested in an index fund that averages 6% returns per year",
-        "$10 in a jar, adding $10 more every month",
-        "$75 in a checking account with no interest",
-        "A side job that pays $3,000 per month",
+        "$75 in an index fund earning 6% a year",
+        "$10 in a jar, plus $10 each month",
+        "$75 in checking with no interest",
+        "A side job paying $3,000 a month",
       ],
       hint: "Exponential growth multiplies by the same factor each time. Linear growth adds the same amount each time.",
       explain: "Growing 6% a year means multiplying by 1.06 each year — a constant growth factor, so it's exponential. Adding $10 each month is linear." },
 
     { id: "i5", section: "invest", type: "mc", points: 2, goal: "An index fund spreads your money over hundreds of companies, so one company failing can't wipe out your retirement.",
-      prompt: "Warren Buffett told the trustee of his wife's inheritance to put 90% of it in a low-cost <strong>S&P 500 index fund</strong>. Why is an S&P 500 index fund usually less risky than putting all your 401k money into one company's stock?",
+      prompt: "Why is an <strong>S&P 500 index fund</strong> less risky than one company's stock?",
       choices: [
-        "It spreads your money across about 500 companies, so one company doing badly doesn't sink you (diversification)",
-        "Index funds are guaranteed to never lose money",
-        "Index funds are insured by the FDIC like a bank account",
-        "Index funds only buy bonds",
+        "It spreads your money over about 500 companies (diversification)",
+        "It can never lose money",
+        "It is FDIC insured like a bank account",
+        "It only buys bonds",
       ],
       hint: "Remember the jelly beans: choosing 1 bean vs. choosing 50.",
       explain: "An index fund owns many companies at once. That's diversification: losses in some companies are balanced by gains in others." },
 
     { id: "i6", section: "invest", type: "mc", points: 2, goal: "Low fees can mean hundreds of thousands of dollars more on retirement day.",
-      prompt: "Warren Buffett won a $1 million bet that a low-cost S&P 500 index fund would beat a group of high-fee hedge funds over 10 years. Your 401k offers Fund A, an actively managed fund with a <strong>2% yearly fee</strong>, and Fund B, an S&P 500 index fund with a <strong>0.05% fee</strong>. Over 40 years, what does Fund A's higher fee do?",
+      prompt: "Fund A charges a <strong>2%</strong> yearly fee. Index Fund B charges <strong>0.05%</strong>. Over 40 years, what does Fund A's fee do?",
       choices: [
-        "It lowers the growth factor every single year, which can cost hundreds of thousands of dollars by retirement",
-        "It costs exactly 2% of your money one time",
-        "Nothing — fees don't affect exponential growth",
-        "Fund A will definitely earn more because you pay more",
+        "Lowers your growth every year, costing a lot by retirement",
+        "Costs 2% one time",
+        "Nothing: fees don't matter",
+        "Earns more because it costs more",
       ],
       hint: "A 7% return with a 2% fee means a growth factor of 1.05 instead of about 1.07 — every year.",
       explain: "Fees are taken every year, so they shrink the growth factor (1.07 → 1.05). Over 40 years of compounding, that becomes huge. That's exactly why Buffett's low-cost index fund beat the hedge funds." },
@@ -537,7 +545,7 @@ window.EXAM_SECTIONS = [
         const V = r2(C * (1 + pct / 100) + R.pick([0.17, 0.43, 0.68, 0.91]));
         const roi = ((V - C) / C) * 100;
         return {
-          prompt: `Just like your 401k project, you paid <strong>${R.money(C)}</strong> for shares of one stock. They are now worth <strong>${R.money(V)}</strong>. What is your <strong>return on investment (ROI)</strong> as a percent?`,
+          prompt: `You paid <strong>${R.money(C)}</strong> for a stock. It's now worth <strong>${R.money(V)}</strong>. Find your <strong>ROI</strong> as a percent.`,
           answer: roi, unit: "%", decimals: 2, tol: 0.0101,
           work: ["ROI = (Value today − Cost) ÷ Cost × 100", `Gain/loss = ${R.money(V)} − ${R.money(C)} = ${R.money(V - C)}`, `ROI = ${R.money(V - C)} ÷ ${R.money(C)} × 100 = <strong>${R.fmt(roi, 2)}%</strong>`],
           diag(v) {
@@ -605,10 +613,10 @@ window.EXAM_SECTIONS = [
           <ol class="rd-steps">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>
           <details class="rd-assume" open><summary>The assumptions behind these numbers</summary><ul>${assumptions.map((x) => `<li>${x}</li>`).join("")}</ul></details>`;
         const loanLine = extra > 0
-          ? `Your loan payment of <strong>${R.money(P)}</strong> a month is more than your 20%, so the extra <strong>${R.money(extra)}</strong> came out of your wants: less money for fun for those 10 years, but it got you out of debt.`
-          : `Your loan payment of <strong>${R.money(P)}</strong> a month came out of that 20%, and the rest went to your emergency fund and other savings goals. Paying off debt meant less money for wants for a while.`;
+          ? `Your loan payment (<strong>${R.money(P)}</strong>) was more than your 20%, so <strong>${R.money(extra)}</strong> a month came out of wants.`
+          : `Your loan payment (<strong>${R.money(P)}</strong>) came out of that 20%.`;
         return {
-          prompt: `Here's how it all adds up. For the first <strong>10 years</strong> after your training (age ${start} to ${free}), your 20% from <strong>question ${pq.n}</strong> paid off your <strong>${R.money(F.debt).replace(".00", "")}</strong> in student loans. ${loanLine} Then you invested your <strong>full 20% every month</strong> in an S&P 500 index fund in your 401(k), your <strong>employer added a match</strong>, and it grew about <strong>8% a year</strong> until you retired. Your Retirement Day numbers, and the assumptions behind them, are in the box below.<br><br><strong>Question:</strong> How much of your net worth came from <strong>compound growth</strong>, money you never put in? First find the total money invested (the amount going in each month × 12 × the years you invest), then subtract it from your net worth.`,
+          prompt: `Age ${start} to ${free}: your 20% from <strong>question ${pq.n}</strong> paid off your loans. ${loanLine} After that, you invested the full 20% plus your <strong>employer's match</strong>, growing <strong>8% a year</strong>. Your numbers are in the box below.<br><br>How much of your net worth is <strong>compound growth</strong> (money you never put in)? <em>Net worth − total money invested.</em>`,
           reveal, revealLocked: `🔒 Check your answer to <strong>question ${pq.n}</strong> to open your Retirement Day numbers.`,
           answer: growth, unit: "$", decimals: 0, tol: 1, tolNote: "Answers within $1 count as correct.",
           finale: { S, P, M, match: E, E, start, free, years, put, debt: F.debt, extra, FV },
@@ -711,7 +719,7 @@ window.EXAM_CHOICES = [
       { key: "cashout", label: "Take the money out of my 401(k) early.", eff: (L) => -L.lump(3000 / 0.68, L.free + 2),
         note: "Worst choice: after a 10% penalty and income taxes, you must take out about $1.47 for every $1 you need, and it stops growing." },
     ] },
-  { id: "lc_marry", after: "t6", emoji: "💍", title: "Will you get married?",
+  { id: "lc_marry", after: "t3", emoji: "💍", title: "Will you get married?",
     buffett: 'Buffett said the most important decision you will make in life is who you marry.',
     edelman: 'Edelman encourages couples to agree on their goals and build one financial plan together.',
     ramsey: 'Ramsey tells married couples to combine their money and make a budget together every month.',
