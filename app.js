@@ -294,7 +294,7 @@
     speechSynthesis.cancel(); document.querySelectorAll(".speaking").forEach((x) => x.classList.remove("speaking"));
     if (wasMe) return;
     const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open])").forEach((x) => x.remove());
-    const text = clone.innerText.replace(/[🎯🔀📊💵🎓💼💳🚀🤝💍🚗🏠👶📉🛟💬]/gu, "").replace(/\$/g, " dollars ").replace(/\s+/g, " ").trim();
+    const text = clone.innerText.replace(/[🎯🔀📊💵🎓💼💳🚀🤝💍🚗🏠👶📉🛟💬🎲🪙🛡️]/gu, "").replace(/\$/g, " dollars ").replace(/\s+/g, " ").trim();
     const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.lang = "en-US";
     u.onend = u.onerror = () => b.classList.remove("speaking");
     b.classList.add("speaking"); speechSynthesis.speak(u);
@@ -380,6 +380,11 @@
     const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) * grow(R - mAge) : 0;
     const hM = household(true, false) - wedding, hK = household(true, true) - wedding;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM };
+    // life insurance starts when your first child is born, or when you marry, or at 30
+    L.insAge = L.fam.kids ? { age: Math.min(...L.fam.kAges), reason: "Your first child is born" } : L.fam.married ? { age: L.fam.mAge, reason: "You just got married" } : { age: 30, reason: "You're 30" };
+    L.insAge.age = Math.max(L.start, Math.min(R - 1, L.insAge.age));
+    // whole life cash value: about half of each premium builds cash value at about 3% a year
+    L.cashValue = (prem, age) => { let t = 0; for (let k = Math.round(age * 12), e = Math.round(R * 12); k < e; k++) t += prem * 0.5 * up(k / 12, 18) * Math.pow(1.0025, e - k - 1); return t; };
     // college: save in a 529 from birth to 18; the money is spent on college instead of growing for retirement
     const col = COLLEGE[ch.college] || 0, cost18 = (b) => 4 * col * Math.pow(1 + RAISE, Math.max(0, b - 18));
     L.fam.college = kids ? ch.college : null;
