@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 <header class="masthead">
@@ -48,10 +48,10 @@
     <div class="wiz-step" data-step="2" hidden>
     <h3>Step 2: IEP / 504 accommodations</h3>
     <p class="muted small">Only for students with an IEP or 504 plan. Your teacher types a code to set them up. Everyone else can skip to Step 3.<span id="accWait"> Check the box in Step 1 first.</span></p>
-    <details class="acc-panel no-print" id="accPanel" hidden>
-      <summary>♿ Accommodations (IEP / 504) — teacher only</summary>
+    <div class="acc-panel no-print" id="accPanel" hidden>
+      <p class="acc-title">♿ Accommodations (IEP / 504) — teacher only</p>
       <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
-      <div class="acc-pin"><label>Teacher code <input id="accPin" type="password" inputmode="numeric" autocomplete="off"></label> <button id="accUnlock" class="btn small-btn" type="button">Unlock</button></div>
+      <div class="acc-pin"><label for="accPin"><strong>Teacher: type the IEP / 504 accommodations code</strong></label><div class="acc-pin-row"><input id="accPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Accommodations code" aria-label="IEP / 504 accommodations code"> <button id="accUnlock" class="btn primary small-btn" type="button">Unlock</button></div></div>
       <fieldset id="accFields" disabled>
         <legend class="sr-only">Accommodations</legend>
         <label>Extended time <select id="accTime"><option value="1">None</option><option value="1.5">1.5× time</option><option value="2">2× time</option></select></label>
@@ -62,7 +62,7 @@
       </fieldset>
       <p id="accMsg" class="msg" hidden></p>
       <p id="accSummary" class="small"></p>
-    </details>
+    </div>
     </div>
     <div class="wiz-step" data-step="3" hidden>
     <h3>Step 3: Choose your career</h3>
@@ -231,6 +231,6 @@
 <script src="config.js?v=14"></script>
 <script src="data.js?v=1"></script>
 <script src="questions.js?v=27"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
