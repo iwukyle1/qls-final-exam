@@ -830,3 +830,6 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 
 .finale-pkg { border: 3px solid var(--gold); background: #fffaf0; border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
 .finale-pkg-h { font-size: 1.15rem; font-weight: 800; margin: 0 0 6px; }
+
+.ef-box { display: flex; flex-direction: column; }
+.ef-note { font-size: .78rem; color: var(--muted); }
