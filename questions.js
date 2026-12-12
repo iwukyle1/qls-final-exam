@@ -767,7 +767,7 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman stresses investing early and steadily, so extra income put to work young has the most time to grow.',
     ramsey: 'Ramsey often tells people to take extra jobs and work hard for a while to get out of debt and build wealth faster.',
     orman: 'Orman encourages earning more and using it to build security first: an emergency fund and retirement savings.',
-    ask: (L) => `Will you earn extra money on the side? You can start now, while you're still in school. Whatever you earn after taxes gets invested, starting at age 18.`,
+    ask: (L) => `Will you earn extra money on the side? You can start now, while you're still in school. Whatever you keep after costs and taxes goes to <strong>paying off your student loans</strong> first. Once you're debt-free, it gets invested.`,
     story: () => `Pay is an estimate per hour after expenses like gas or supplies. About 25% goes to self-employment and income taxes, and the rest is invested. Like your pay, side-hustle pay goes up 3% a year.`,
     options: [] },
   { id: "lc_efund", after: "d2", emoji: "🛟", title: "Build an emergency fund",
