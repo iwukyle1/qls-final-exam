@@ -236,8 +236,13 @@
   function creditMult(q) {
     const c = checksOf(q), firstOk = c.findIndex((x) => x.ok);
     const wrongBefore = firstOk < 0 ? c.length : firstOk;
-    return wrongBefore === 0 ? 1 : maxChecksOf(q) >= 2 ? CFG.secondTryCredit : 0;
+    return wrongBefore === 0 || CHECK_PEN > 0 ? 1 : maxChecksOf(q) >= 2 ? CFG.secondTryCredit : 0;
   }
+  // each wrong check takes CHECK_PEN points off the total score; a correct check costs nothing
+  const CHECK_PEN = CFG.wrongCheckPenalty != null ? Number(CFG.wrongCheckPenalty) : 1;
+  const wrongChecksOf = (q) => checksOf(q).filter((x) => !x.ok).length;
+  const wrongChecks = () => Q.reduce((s, q) => s + wrongChecksOf(q), 0);
+  const penTxt = (n) => `${ptsTxt(n)} point${n === 1 ? "" : "s"}`;
   // "right" = checked correct and unchanged, "out" = no checks left, "retry" = wrong check, "open"
   function status(q) {
     const c = checksOf(q);
@@ -595,7 +600,7 @@
     const fb = feedback(q, st);
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
     const checkBtn = !S.locked && maxChecksOf(q) > 0 && (st === "open" || st === "retry")
-      ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again (½ credit)" : "Check"}</button>` : "";
+      ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again" : "Check"}</button>${CHECK_PEN > 0 ? `<span class="check-warn">⚠️ A wrong check takes ${penTxt(CHECK_PEN)} off your score. A correct check costs nothing.</span>` : ""}` : "";
     return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${speakBtn(`q-${q.id}`)}${q.prompt}${q.goal ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}" aria-live="polite">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
   }
   function feedback(q, st) {
@@ -605,6 +610,16 @@
       const e = earned(q);
       if (q.type === "budget") return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
       return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
+    }
+    const wc = wrongChecksOf(q);
+    if (CHECK_PEN > 0) {
+      if (st === "right") return `<span class="mark ok">✓ Correct — ${q.points} of ${q.points} points</span>${wc ? ` <span class="muted small d-block">Your wrong check${wc === 1 ? "" : "s"} took ${penTxt(wc * CHECK_PEN)} off your score.</span>` : ""}`;
+      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">Your wrong checks took ${penTxt(wc * CHECK_PEN)} off your score. You can still change your answer — it will be graded when you submit.</span>`;
+      if (st === "retry") {
+        const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
+        return `<span class="mark no">✗ Not quite. −${penTxt(CHECK_PEN)}.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer. You can check again, but another wrong check takes ${penTxt(CHECK_PEN)} more off your score.</span>`;
+      }
+      return "";
     }
     if (st === "right") return `<span class="mark ok">✓ Correct${creditMult(q) < 1 ? ` on your 2nd try — ${half} of ${q.points} points` : ` — ${q.points} of ${q.points} points`}</span>`;
     if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
@@ -633,7 +648,8 @@
     });
     const raw = secs.reduce((s, x) => s + x.got, 0);
     const leaves = (S.leaves || []).length, penalty = leavePts(), awayText = fmtDur(awayMs());
-    return { secs, raw, leaves, penalty, awayText, got: Math.max(0, raw - penalty), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
+    const wrong = wrongChecks(), checkPen = wrong * CHECK_PEN;
+    return { secs, raw, leaves, penalty, awayText, wrong, checkPen, got: Math.max(0, raw - penalty - checkPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
   }
   function renderGradeBox(G, el, submitted) {
     const F = S.final;
@@ -643,6 +659,7 @@
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
       <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}</tbody>
       ${G.leaves ? `<tr class="leave-row"><td>⚠️ Left the exam ${G.leaves} time${G.leaves === 1 ? "" : "s"} (new tab, window, app, minimized, or full screen exit)</td><td class="num">${G.awayText} away</td><td class="num"><b>−${ptsTxt(G.penalty)}</b></td></tr>` : ""}
+      ${G.checkPen ? `<tr class="leave-row"><td>❌ Wrong checks: ${G.wrong} (${penTxt(CHECK_PEN)} off each)</td><td class="num"></td><td class="num"><b>−${ptsTxt(G.checkPen)}</b></td></tr>` : ""}
       <tfoot><tr><td>Total</td><td></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>`;
   }
 
@@ -656,7 +673,8 @@
       h += `<h3>${sec.emoji} Chapter ${si + 1} · Age ${sec.age}: ${esc(sec.title)}</h3><table class="ps-table"><tbody>`;
       Q.filter((q) => q.section === sec.id).forEach((q) => {
         const e = earned(q), c = checksOf(q);
-        const tries = c.length ? ` <span class="muted">(checked ${c.length}×)</span>` : "";
+        const w = c.filter((x) => !x.ok).length;
+        const tries = c.length ? ` <span class="muted">(checked ${c.length}×${w && CHECK_PEN ? `, ${w} wrong: −${penTxt(w * CHECK_PEN)}` : ""})</span>` : "";
         h += `<tr><td class="ps-n">${q.n}.</td><td class="ps-q">${stripLong(q.prompt)}<div class="ps-a"><strong>Answer:</strong> ${shownAnswer(q, S.answers[q.id])}${tries}${CFG.printKey && sub && e < q.points ? `<br><strong>Correct:</strong> ${correctShown(q)}` : ""}</div></td><td class="ps-pts ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)}/${q.points}</td></tr>`;
       });
       h += `</tbody></table>`;
@@ -731,7 +749,13 @@
     const links = QDEFS.map((d, i) => (d.uses ? `question ${i + 1} uses your answer to question ${nOf(d.uses)}` : "")).filter(Boolean);
     const joinAnd = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1]);
     if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Some answers build on each other: ${links.join("; ")}. Questions ${joinAnd(checkQs.map((x) => String(x.n)))} have a Check button so you can make sure an answer is right before you build on it.`;
-    $("halfNote").textContent = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2 ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
+    const twoChecks = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2;
+    if (CHECK_PEN > 0) {
+      $("checkRule").innerHTML = `<strong>⚠️ Each wrong check takes ${penTxt(CHECK_PEN)} off your score. A correct check costs nothing.</strong> Only check when you're sure.`;
+      $("halfNote").textContent = twoChecks ? "You get 2 checks per question." : "You get one check per question.";
+    } else $("halfNote").textContent = twoChecks ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
+    document.querySelectorAll(".checkPts").forEach((el) => (el.textContent = penTxt(CHECK_PEN)));
+    document.querySelectorAll(".check-ack").forEach((el) => (el.hidden = !(CHECK_PEN > 0 && checkQs.length)));
     $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
     renderCareers();
     renderRetire();
@@ -1084,8 +1108,34 @@
     if (needFS() && !inFS()) goFS();
   });
 
-  // start
+  // start page: one step per screen (1 rules, 2 accommodations, 3 career, 4 retirement age, 5 get ready)
+  let wizStep = 1;
+  const WIZ_N = 5;
+  const wizMsg = (t) => { $("startMsg").hidden = !t; $("startMsg").textContent = t || ""; };
+  function showWiz(n) {
+    wizStep = Math.max(1, Math.min(WIZ_N, n));
+    document.querySelectorAll(".wiz-step").forEach((el) => (el.hidden = Number(el.dataset.step) !== wizStep));
+    $("wizProgress").textContent = `Step ${wizStep} of ${WIZ_N}`;
+    $("wizHero").hidden = wizStep !== 1;
+    $("wizBack").hidden = wizStep === 1;
+    $("wizNext").hidden = wizStep === WIZ_N;
+    $("startBtn").hidden = wizStep !== WIZ_N;
+    wizMsg("");
+    const card = $("startCard"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "start" });
+    const head = document.querySelector(`.wiz-step[data-step="${wizStep}"] h3`); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
+  }
+  function wizCheck(n) {
+    if (n === 1 && !$("ackLeave").checked) return "Read the rules, then check the box to show you understand and accept them.";
+    if (n === 3 && !S.career) return "Pick the career you want to start your journey with.";
+    if (n === 3 && S.career === "custom" && ($("customTitle").value || "").trim().length < 2) return "Type the career you want (like “Nurse” or “Welder”).";
+    if (n === 4 && !S.retireAge) return "Choose the age you want to retire (60–71).";
+    if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
+    return "";
+  }
+  $("wizNext").addEventListener("click", () => { const m = wizCheck(wizStep); if (m) return wizMsg(m); showWiz(wizStep + 1); });
+  $("wizBack").addEventListener("click", () => showWiz(wizStep - 1));
   $("startBtn").addEventListener("click", () => {
+    for (let n = 1; n <= WIZ_N; n++) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
     if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (60–71)."; return; }
     if (S.career === "custom") {
