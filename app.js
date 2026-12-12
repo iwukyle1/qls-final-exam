@@ -67,15 +67,20 @@
   const SCHOOL_JOB = window.EXAM_SCHOOL_JOB || { startAs: "part-time retail worker", wage: 15 };
   // the city a student lives in changes pay (BLS metro pay compared with Chicago), income taxes, and rent
   const cityOf = () => (window.EXAM_CITIES || [])[Number(S && S.city) || 0] || { name: "Chicago, IL", pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15 };
-  const localize = (c) => {
-    const C = cityOf(), p = C.pay || 1;
+  const localize = (c, C) => {
+    C = C || cityOf(); const p = C.pay || 1;
     const wage = c.inSchool ? Math.max(C.minWage || 0, Math.round(SCHOOL_JOB.wage * p * 4) / 4) : Math.round(c.wage * p * 4) / 4;
     return Object.assign({}, c, { salary: Math.round(c.salary * p / 100) * 100, wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
   };
-  const atStart = (c) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }));
+  const atStart = (c, C) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }), C);
   function careerOf() {
     if (S && S.career === "custom" && S.custom && S.custom.title) return atStart(Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title))); // an OOH match replaces the title with its singular form
     return atStart(CAREERS.find((c) => c.id === S.career) || CAREERS[0]);
+  }
+  // the same career if the student lived in Chicago (to compare)
+  function careerIn(C) {
+    if (S && S.career === "custom" && S.custom && S.custom.title) return atStart(Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title)), C);
+    return atStart(CAREERS.find((c) => c.id === S.career) || CAREERS[0], C);
   }
   const KEY = "qls-final-exam";
   const LOCKS = "qls-final-exam-locks";
@@ -110,7 +115,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / 2011,
+      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / 2011, goodsF: (cityOf().goods || 107.3) / 107.3,
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -1223,7 +1228,31 @@
     const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     sel.disabled = !!S.started;
-    $("cityNote").innerHTML = `💵 Pay: ${C.pay === 1 ? "the Chicago-area level" : `about ${pct(C.pay)} ${C.pay > 1 ? "more" : "less"} than in Chicago`} · 🏠 Rent for a 2-bedroom: about ${money0(C.rent2)} a month · 🧾 State and city income tax: ${C.inc ? `about ${(C.inc * 100).toFixed(1).replace(/\.0$/, "")}%` : "none"} · 🏡 Typical home: about ${money0(C.value)}`;
+    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 350, phone: 100 };
+    const mins = (X) => ({ rent: BR0.rent * (X.rent2 || 2011) / 2011, food: BR0.food * (X.goods || 107.3) / 107.3, transport: BR0.transport * (X.goods || 107.3) / 107.3, phone: BR0.phone * (X.goods || 107.3) / 107.3 });
+    const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
+    const vs = (x, unit) => (Math.abs(x - 1) < 0.005 ? "the same as Chicago" : `about <strong>${pct(x)} ${x > 1 ? "more" : "less"}</strong> than Chicago${unit || ""}`);
+    const here = k > 0, picked = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
+    let inc = "";
+    if (picked) {
+      const cH = careerOf(), cC = careerIn(CHI), FH = window.EXAM_FINANCE(cH), FC = window.EXAM_FINANCE(cC);
+      inc = `<tr><td>💼 Your pay as ${esc(aCareer(cH))}</td><td><strong>${money0(cH.salary)} a year</strong>, ${money0(FH.takeHome)} a month after taxes</td>${here ? `<td>${money0(cC.salary)} a year, ${money0(FC.takeHome)} a month</td>` : ""}</tr>`;
+    }
+    $("cityNote").innerHTML = `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "Argo is in the Chicago area."}</strong></p>
+      <ul class="city-facts">
+        <li>💵 <strong>Pay:</strong> ${vs(C.pay)}${here ? " (average pay for all jobs)" : ""}</li>
+        <li>🛒 <strong>Cost of living:</strong> ${vs((C.col || 103.6) / (CHI.col || 103.6))} (all prices, including rent)</li>
+        <li>🧾 <strong>State and city income tax:</strong> ${C.inc ? `about ${(C.inc * 100).toFixed(1).replace(/\.0$/, "")}% of your pay` : "none"}</li>
+        <li>🏡 <strong>Typical home:</strong> about ${money0(C.value)}${here ? ` (Chicago: ${money0(CHI.value)})` : ""}</li>
+      </ul>
+      <table class="cs-table city-table"><thead><tr><th>Each month</th><th>${esc(C.name)}</th>${here ? "<th>Chicago</th>" : ""}</tr></thead><tbody>
+        ${inc}
+        <tr><td>🏠 Rent (your share of a 2-bedroom)</td><td>at least ${r10(mH.rent)}</td>${here ? `<td>${r10(mC.rent)}</td>` : ""}</tr>
+        <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
+        <tr><td>🚗 Transportation</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
+        <tr><td>📱 Phone &amp; internet</td><td>at least ${r10(mH.phone)}</td>${here ? `<td>${r10(mC.phone)}</td>` : ""}</tr>
+      </tbody></table>
+      <p>Your budget question uses these minimums.${picked ? "" : " Pick a career below to see your pay here."}</p>`;
   }
   if ($("citySel")) $("citySel").addEventListener("change", (e) => {
     if (S.started) return;
@@ -1243,7 +1272,7 @@
   $("careerGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-career]");
     if (!b || S.started) return;
-    S.career = b.dataset.career; save(); renderCareers();
+    S.career = b.dataset.career; save(); renderCareers(); renderCity();
     if (S.career === "custom") $("customTitle").focus();
   });
   function showEstimate() {
@@ -1252,6 +1281,7 @@
     const c = careerOf();
     const F = window.EXAM_FINANCE(c);
     $("customEstimate").innerHTML = careerSummaryHTML(c, true);
+    renderCity();
   }
   // what a career pays at the start, what training costs, and what it pays once trained
   function careerSummaryHTML(c, est) {
