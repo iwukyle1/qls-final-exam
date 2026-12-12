@@ -501,6 +501,7 @@
     ["tuition", `Pay for tuition and fees only (about ${k$(12300)} a year in today's prices). My kids cover housing and food with work, grants, or smaller loans.`, "A middle path: your kids graduate with less debt, and you keep more for retirement."],
     ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
   ];
+  const WED_LOAN_APR = 0.12, WED_SAVE_APY = 0.04; // personal loan rate (2026 average, about 12%) and a high-yield savings account (about 4%)
   // what the side hustle money does: part pays for living expenses and fun; the rest pays off student loans first, then gets invested
   const HUSTLE_SAVE = 0.10; // while in school, 10% goes to paying off debt; 90% pays for living expenses and fun
   const HUSTLE_SAVE_OPTS = [10, 20, 50, 75, 100]; // after school, the student picks the share for loans (then investing)
@@ -583,19 +584,22 @@
     const kids = Math.max(0, Math.min(6, Number(ch.kids) || 0));
     const kAges = famKidAges(kids, ch, R);
     const spouse = married && kids ? (ch.spouse || "work") : "work";
-    // the wedding is paid from savings, then the couple refills savings over 1-3 years (the student picks how long),
-    // from wants, from what they invest, or half and half (the student picks). Only the part taken from investing
-    // changes Retirement Day.
+    // the wedding: the student either saves up for it ahead of time (in a savings account at about 4%) or takes out
+    // a personal loan (about 12% APR, the 2026 average) and pays it off after the wedding. The student picks how many
+    // years (1-3) and where the monthly money comes from: wants, what they invest, or half and half.
+    // Only the part taken from investing changes Retirement Day.
     const wedCost = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) : 0;
     const wedYrs = [1, 2, 3].includes(Number(ch.wedYrs)) ? Number(ch.wedYrs) : 2, wedInv = [0, 50, 100].includes(Number(ch.wedRefill)) ? Number(ch.wedRefill) / 100 : 0.5;
-    const wedMo = wedCost / (12 * wedYrs);
-    L.wed = { cost: wedCost, yrs: wedYrs, inv: wedInv, mo: wedMo };
+    const wedLoan = ch.wedPay === "loan", wedN = 12 * wedYrs, wr = wedLoan ? WED_LOAN_APR / 12 : WED_SAVE_APY / 12;
+    const wedMo = wedLoan ? wedCost * wr / (1 - Math.pow(1 + wr, -wedN)) : wedCost * wr / (Math.pow(1 + wr, wedN) - 1);
+    const wedFrom = wedLoan ? mAge : Math.max(18, mAge - wedYrs), wedTo = wedLoan ? mAge + wedYrs : mAge;
+    L.wed = { cost: wedCost, yrs: wedYrs, inv: wedInv, mo: wedMo, loan: wedLoan, total: wedMo * wedN, from: wedFrom, to: wedTo };
     const first = kids ? Math.min(...kAges) : 99, youngest5 = kids ? Math.max(...kAges) + 5 : 0;
     const spouseHome = (age) => kids && married && age >= first && (spouse === "home" || (spouse === "k5" && age < youngest5));
     const household = (useMarry, useKids) => gsum((age) => {
       let inv = age >= L.free ? L.M * payUp(age) : L.pre(age);
       if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * payUp(age);
-      if (useMarry && married && age >= mAge && age < mAge + wedYrs) inv -= wedMo * wedInv; // refilling savings after the wedding
+      if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv; // saving up for the wedding, or paying off the wedding loan
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
         let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
@@ -872,10 +876,13 @@
       if (c.id === "lc_efund" && L) { const md = ch.efMode; body += `<p class="lc-q"><strong>Fill the fund first, or build it and invest at the same time?</strong></p><div class="lc-options">${[["first", "Fill my emergency fund first, then start investing."], ["split", "Do both: half of my 20% to the fund and half to my 401(k), so I still get the full match."]].map(([k, t]) => `<label class="lc-opt${md === k ? " picked" : ""}"><input type="radio" name="lcs-efMode" value="${k}"${md === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
-        const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv;
-        body += `<p class="lc-q"><strong>Your wedding (about ${L.m(W.cost)} by then, since prices rise) is paid from your savings. How will you refill your savings, and how fast?</strong></p>
-          <div class="lc-fields"><label>Refill it from <select data-lc="wedRefill"${dis}>${[[0, "our wants (less fun money)"], [50, "half wants, half what we invest"], [100, "what we invest (invest less for a while)"]].map(([v, t]) => `<option value="${v}"${Math.round(W.inv * 100) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label><label>Refill it in <select data-lc="wedYrs"${dis}>${[1, 2, 3].map((y) => `<option value="${y}"${W.yrs === y ? " selected" : ""}>${y} year${y === 1 ? "" : "s"}</option>`).join("")}</select></label></div>
-          <p class="muted">That's about <strong>${L.m(W.mo)} a month</strong> for ${W.yrs} year${W.yrs === 1 ? "" : "s"}: ${fromWants > 0.5 ? `${L.m(fromWants)} less for wants` : ""}${fromWants > 0.5 && fromInv > 0.5 ? " and " : ""}${fromInv > 0.5 ? `${L.m(fromInv)} less invested` : ""}. ${fromInv > 0.5 ? "Only the money you don't invest changes your Retirement Day." : "Your investing keeps going, so the wedding doesn't change your Retirement Day. You just have less fun money for a while."}</p>`;
+        const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
+        body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise). How will you pay for it?</strong></p>
+          <div class="lc-options">${[["save", `Save up for it ahead of time in a savings account (about ${Math.round(WED_SAVE_APY * 100)}% interest).`], ["loan", `Take out a personal loan and pay it off after the wedding (about ${Math.round(WED_LOAN_APR * 100)}% interest).`]].map(([k, t]) => `<label class="lc-opt${(W.loan ? "loan" : "save") === k ? " picked" : ""}"><input type="radio" name="lcs-wedPay" value="${k}"${(W.loan ? "loan" : "save") === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>
+          <div class="lc-fields"><label>${W.loan ? "Pay it off in" : "Save up over"} <select data-lc="wedYrs"${dis}>${[1, 2, 3].map((y) => `<option value="${y}"${W.yrs === y ? " selected" : ""}>${y} year${y === 1 ? "" : "s"}</option>`).join("")}</select></label><label>The money comes from <select data-lc="wedRefill"${dis}>${[[0, "our wants (less fun money)"], [50, "half wants, half what we invest"], [100, "what we invest (invest less for a while)"]].map(([v, t]) => `<option value="${v}"${Math.round(W.inv * 100) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>
+          <p class="muted">${W.loan
+            ? `Loan payments: about <strong>${L.m(W.mo)} a month</strong> for ${yrs} after the wedding (ages ${W.from} to ${W.to}). You pay back about <strong>${L.m(W.total)}</strong> in all, so the loan costs you about ${L.m(W.total - W.cost)} in interest.`
+            : `Savings: about <strong>${L.m(W.mo)} a month</strong> for ${yrs} before the wedding (ages ${W.from} to ${W.to}). You put in about <strong>${L.m(W.total)}</strong>, and interest adds the other ${L.m(W.cost - W.total)}.`} That's ${fromWants > 0.5 ? `${L.m(fromWants)} a month less for wants` : ""}${fromWants > 0.5 && fromInv > 0.5 ? " and " : ""}${fromInv > 0.5 ? `${L.m(fromInv)} a month less invested` : ""}. ${fromInv > 0.5 ? "Only the money you don't invest changes your Retirement Day." : "Your investing keeps going, so the wedding doesn't change your Retirement Day. You just have less fun money for a while."}</p>`;
       }
     }
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>not graded</strong></p>
