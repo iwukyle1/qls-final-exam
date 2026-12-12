@@ -29,9 +29,10 @@ window.EXAM_CONFIG = {
   maxLeavePenalty: 20,        // the most that can be taken off in total
   requireFullscreen: true,    // ask for full screen (skipped on devices that can't do it)
 
-  // Typed in the "Teacher reset" box at the bottom of the page to erase a
-  // student's exam on that computer (for example, if they need to retake it).
-  teacherPin: "3376",
+  // "Teacher reset" box at the bottom of the page: erases a student's exam on that computer
+  // (for example, if they need to retake it). Only a scrambled version (SHA-256 of "qls-reset:" + the code)
+  // is stored here, so the code can't be read from this public file. To change it, ask for a new resetPinHash.
+  resetPinHash: "c115c1cdd3fd6c74868c92047c9cc88299b8377903c6e1173dbc3f729434fa6e",
 
   // Accommodations (IEP / 504) code. Only a scrambled version (SHA-256 of "qls-acc:" + the code) is stored here,
   // so the code itself can't be read from this public file. The teacher types the code to unlock the panel.
