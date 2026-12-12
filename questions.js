@@ -6,6 +6,7 @@
    12 calculation questions      (5 points each)  = 60 points
     1 budget plan with student loans             =  5 points
    Total                                          = 105 points
+   + 1 point for each life choice the student locks in (23 or 24 cards)
 
    Multiple choice: the FIRST choice listed is always the correct one.
    The site shuffles the choices for every student.
