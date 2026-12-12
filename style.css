@@ -778,3 +778,7 @@ html.text-xl { font-size: 130%; }
 @media (min-width: 1000px) { body.calc-open .wrap { margin-right: 370px; } body.calc-open .calc-fab { display: none; } }
 .voice-fields label { display: block; margin: 6px 0; }
 .voice-fields select { max-width: 100%; }
+.tax-table { border-collapse: collapse; margin: 8px 0 0; font-size: .95rem; }
+.tax-table th, .tax-table td { border: 1px solid #c9d3e0; padding: 3px 10px; text-align: left; }
+.tax-table th { background: #eef3fa; }
+#stepJump optgroup { font-style: normal; }
