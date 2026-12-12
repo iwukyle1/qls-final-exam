@@ -226,7 +226,7 @@ window.EXAM_FINANCE = function (c) {
 //   phone: a phone plan plus a share of home internet
 // These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
 // and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
-window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, saveShare: 0.10 }; // health: out-of-pocket care (CMS 2024 average)
+window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, saveShare: 0.10, efShare: 0.05 }; // health: out-of-pocket care (CMS 2024 average)
 
 window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
@@ -349,10 +349,10 @@ window.EXAM_SECTIONS = [
     { id: "d2", section: "budget", type: "budget", points: 5, goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
       gen(R) {
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
-        const saveMin = Math.ceil(F.takeHome * B0.saveShare);
+        const saveMin = Math.ceil(F.takeHome * B0.saveShare), efMin = Math.ceil(F.takeHome * (B0.efShare || 0.05));
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
         const keys = ["rent", "food", "transport", "insurance", "phone", "health"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
-        const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
+        const room = F.takeHome - F.payment - saveMin - efMin, scale = Math.min(1, room / need0), tight = scale < 1;
         const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : R.goodsF || 1)) / 10) * 10));
         return {
           prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong> (after taxes and ${R.money(F.health.total)} for health &amp; dental insurance). Follow all 4 rules:
@@ -360,9 +360,10 @@ window.EXAM_SECTIONS = [
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
               <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation (gas, upkeep, fares) at least ${R.money(B.transport)}, car &amp; renters insurance at least ${R.money(B.insurance)}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
-              <li><strong>Save:</strong> at least ${R.money(saveMin)} (10%).</li>
-            </ol>`,
-          takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
+              <li><strong>Save:</strong> savings &amp; investing at least ${R.money(saveMin)} (10%), and your emergency fund at least ${R.money(efMin)} (5%).</li>
+            </ol>
+            <p class="small">🧭 <strong>This budget is your plan for life.</strong> Your loan payment, savings &amp; investing, emergency fund, and living costs (needs + wants) are used in all of your Retirement Day numbers. Paying extra on your loan gets you debt-free sooner. Once your emergency fund is full, that money gets invested.</p>`,
+          takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin, efMin,
           mins: { rent: B.rent, food: B.food, transport: B.transport, insurance: B.insurance, phone: B.phone, health: B.health },
         };
       } },
@@ -804,10 +805,10 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman says to keep an emergency cash reserve, but not to let extra money sit idle. Invest the rest for long-term growth.',
     ramsey: 'Ramsey’s Baby Step 1 is a $1,000 starter fund. After all non-mortgage debt is paid off, Baby Step 3 builds a full 3 to 6 months of expenses.',
     orman: 'Orman recommends a bigger cushion than most: at least 8 months of expenses, because job searches can take a long time.',
-    ask: (L) => `You <strong>must</strong> save an emergency fund of 3 months to 1 year of expenses (about ${L.m(L.efExp)} a month for you at age ${L.free}). How many months will you save?`,
-    story: (L) => `An emergency fund covers a job loss, a car repair, or a medical bill so you never have to sell investments or use a credit card. Starting at age ${L.free}, you can put all of your 20% into a high-yield money market account (about 4% a year) until the fund is full and then start investing, or split it: half to the fund and half to your 401(k) (you still get the full match) until the fund is full. The fund stays in the money market account, earning interest, and counts toward your net worth.`,
+    ask: (L) => `You <strong>must</strong> save an emergency fund of 3 months to 1 year of living costs (about ${L.m(L.efExp)} a month for you, from your budget in question 7). Your budget puts <strong>${L.m(L.efC)} a month</strong> into it. How many months will you save?`,
+    story: (L) => `An emergency fund covers a job loss, a car repair, or a medical bill so you never have to sell investments or use a credit card. Starting at age ${L.start}, the emergency fund line in your budget goes into a high-yield money market account (about 4% a year) until the fund is full. After that, that money gets invested in your 401(k). The fund stays in the money market account, earning interest, and counts toward your net worth.`,
     options: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => ({ key: String(m), label: (L) => `${m === 12 ? "1 year (12 months)" : `${m} months`}: save ${L.m(L.efAmt(m))}, which takes about ${L.efTime(m)}.`, eff: (L) => L.efund(m),
-      note: m === 3 ? "The minimum. You start investing sooner, but a long job search could empty it." : m <= 5 ? "A middle ground between safety and starting to invest." : m === 6 ? "A common goal: you're protected for half a year, and you start investing a little later." : m === 8 ? "Suze Orman's suggestion: a bigger cushion for a long job search, but more money sits in savings instead of growing in your 401(k)." : m === 12 ? "The biggest cushion: a whole year of protection. It takes the longest to build, and that money grows slowly in savings instead of in your 401(k)." : "A big cushion: very safe, but it takes longer to start investing, and more money grows slowly in savings." })) },
+      note: m === 3 ? "The minimum. Less of your money sits in cash, but a long job search could empty it." : m <= 5 ? "A middle ground between safety and starting to invest." : m === 6 ? "A common goal: you're protected for half a year, but your emergency fund line stays out of your 401(k) for longer." : m === 8 ? "Suze Orman's suggestion: a bigger cushion for a long job search, but more money sits in savings instead of growing in your 401(k)." : m === 12 ? "The biggest cushion: a whole year of protection. It takes the longest to build, and that money grows slowly in savings instead of in your 401(k)." : "A big cushion: very safe, but it takes longer to start investing, and more money grows slowly in savings." })) },
   { id: "lc_bet", after: "b6", emoji: "🎲", title: "A friend sends you a betting app",
     buffett: 'Buffett got rich by owning great businesses for decades, not by betting on what happens next.',
     edelman: 'Edelman says wealth comes from investing steadily for decades, not from looking for quick wins.',
@@ -829,12 +830,12 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to pause all investing, even the match, until every debt except your house is paid off (Baby Step 2).',
     orman: 'Orman says to always contribute enough to get the full employer match.',
     ask: (L) => `Your job matches your 401(k) up to <strong>${L.m(L.E)} a month</strong> from day one. Get it now, even while paying off loans?`,
-    story: (L) => `Your 20% goes to your student loans for 10 years. Getting the full match now means putting in ${L.m(L.E)} a month of your own, so you'd have ${L.m(L.E)} less for wants.`,
+    story: (L) => `Your budget from question 7 pays ${L.m(L.Lp)} a month on your student loans until about age ${Math.round(L.paid)}, and puts ${L.m(L.bud.save)} a month into savings &amp; investing. Keep investing while you pay off your loans, or pause investing and spend that money on wants until the loans are gone?`,
     options: [
-      { key: "yes", label: "Yes, get the match now and spend less on wants.", eff: (L) => L.gstream(2 * L.E, L.start, L.free),
-        note: "Smart. A match is an instant 100% return, and it gets 10 extra years to grow." },
-      { key: "no", label: "No, wait until my loans are paid off.", eff: () => 0,
-        note: "You'll get the match later, but you miss 10 years of free money and growth." },
+      { key: "yes", label: "Yes, keep investing and get the match while I pay off my loans.", eff: () => 0,
+        note: "Smart. A match is an instant 100% return, and the money gets extra years to grow." },
+      { key: "no", label: "No, pause investing (and the match) until my loans are paid off.", eff: (L) => -L.gsum(L.pre, L.start, L.paid),
+        note: "You'll start later, and you miss years of free money and growth." },
     ] },
   { id: "lc_bonus", after: "t2", emoji: "🎁", title: "Surprise! A bonus",
     buffett: 'Pay yourself first: Buffett’s habit was to save and invest before spending, not to spend first and save what’s left.',
