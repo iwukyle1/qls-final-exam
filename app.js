@@ -340,6 +340,12 @@
     const CAR = { used: { pay: 542, years: 5, cycle: 8 }, new: { pay: 765, years: 6, cycle: 10 }, lease: { pay: 617, years: 3, cycle: 3 } };
     const carPay = (k, age) => { const c = CAR[k], y = (age - f.free) % c.cycle; return y < c.years ? c.pay * up(age, 18) : 0; };
     L.carCost = (k) => gsum((age) => carPay(k, age) - carPay("used", age), f.free, R);
+    // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
+    L.at = (amt, age) => amt * up(age, 18);
+    L.lump = (amt, age) => (age < R ? amt * up(age, 18) * grow(R - age) : 0);
+    L.expAt = (age) => F.takeHome * 0.8 * up(age, L.start); // monthly needs + wants at an age
+    // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
+    L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
     L.gstream = (amt, a, b, ref) => gsum((age) => amt * up(age, ref == null ? L.start : ref), Math.max(a, 0), b);
     L.flat = stream(L.M, L.free, R);
     L.base = L.gstream(L.M, L.free, R);
@@ -469,7 +475,7 @@
     const res = lifeResult(), L = res ? res.L : null;
     const ch = S.choices || {}, key = ch[c.id], lock = S.locked, dis = lock ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : c.hustle || c.home ? "Pick an option" : "Pick one"} to see what it does to your net worth on Retirement Day.</p>`;
+    const effect = item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`;
     let body = "";
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
@@ -503,14 +509,14 @@
         const p = Math.round(L.fam.pmt529(F.kAges[0]) || (4 * COLLEGE.full * Math.pow(1 + RAISE, Math.max(0, F.kAges[0] - 18))) / L.ann(18));
         body += `<p class="lc-q"><strong>Will you save for your ${F.kids === 1 ? "child's" : "kids'"} college, or will ${F.kids === 1 ? "they" : "your kids"} take out student loans?</strong> Many parents save in a <strong>529 college savings plan</strong>, which grows tax-free when it's used for college. ${cl === "tuition" ? "Paying tuition only" : "Paying for all of it"} for child 1 means saving about <strong>${L.m(cl === "tuition" ? p * COLLEGE.tuition / COLLEGE.full : p)} a month</strong> from birth to age 18, since college prices go up too.</p>`;
         body += `<div class="lc-options">${COLLEGE_OPTS.map(([k, t]) => `<label class="lc-opt${cl === k ? " picked" : ""}"><input type="radio" name="lcs-college" value="${k}"${cl === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
-        body += it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see what it does to your net worth on Retirement Day.</p>`;
+        body += it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see the result.</p>`;
       }
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       if (c.id === "lc_efund" && L) { const md = ch.efMode; body += `<p class="lc-q"><strong>Fill the fund first, or build it and invest at the same time?</strong></p><div class="lc-options">${[["first", "Fill my emergency fund first, then start investing."], ["split", "Do both: half of my 20% to the fund and half to my 401(k), so I still get the full match."]].map(([k, t]) => `<label class="lc-opt${md === k ? " picked" : ""}"><input type="radio" name="lcs-efMode" value="${k}"${md === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
     }
-    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>doesn't affect your score</strong>, only your Retirement Day net worth</p>
+    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>not graded</strong></p>
       <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett ? `<p class="lc-buffett">💬 <strong>Warren Buffett tip:</strong> ${esc(c.buffett)}</p>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
       <div id="lce-${c.id}">${effect}</div></div>`;
