@@ -1516,6 +1516,24 @@
     const DK = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1, gC = CHI.goods || 107.3, rC = CHI.rent2 || 2011;
     const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, insurance: (BR0.insurance || 0) * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC });
     const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
+    // housing rises with pay so needs come to about half of take-home pay (see EXAM_HOUSING)
+    const picked0 = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
+    // can this career pay the real cost of living here? needs (at their real minimums) + loan payment + 10% savings + 5% emergency fund
+    const B0 = window.EXAM_BUDGET_RULES || {}, sum10 = (m) => Object.keys(m).reduce((t, k) => t + Math.floor(m[k] / 10) * 10, 0);
+    const shortBy = (X, car) => { const F = window.EXAM_FINANCE(car); return sum10(mins(X)) + F.payment + Math.ceil(F.takeHome * (B0.saveShare || 0.1)) + Math.ceil(F.takeHome * (B0.efShare || 0.05)) - F.takeHome; };
+    let warn = "";
+    if (picked0) {
+      const gap = shortBy(C, careerOf());
+      if (gap > 0) {
+        const ok = CITIES.filter((X) => X !== C && shortBy(X, careerIn(X)) <= 0).map((X) => esc(X.name));
+        warn = `<div class="city-warn">⚠️ <strong>You can't afford to live in ${esc(C.name)} as ${esc(aCareer(careerOf()))}.</strong> Your needs, student loan payment, and savings come to about <strong>${money0(Math.ceil(gap))} a month more</strong> than you take home. On the final, your needs would be cut below what they really cost (roommates, the bus, and no extras). ${ok.length ? `With this career, you <em>can</em> afford: ${ok.join(", ")}. ` : ""}Pick a different city or a career that pays more.</div>`;
+      }
+    }
+    const needsFor = (m, car) => { const f10 = {}; Object.keys(m).forEach((k) => (f10[k] = Math.floor(m[k] / 10) * 10)); return picked0 && window.EXAM_NEEDS ? window.EXAM_NEEDS(window.EXAM_FINANCE(car).takeHome, f10) : f10; };
+    const nH = needsFor(mH, picked0 ? careerOf() : null), nC = needsFor(mC, picked0 ? careerIn(CHI) : null);
+    const upH = nH.rent > Math.floor(mH.rent / 10) * 10;
+    Object.keys(nH).forEach((k) => (mH[k] = nH[k])); Object.keys(nC).forEach((k) => (mC[k] = nC[k]));
+    const hH = mH.rent, hC = mC.rent;
     const vs = (x, unit) => (Math.abs(x - 1) < 0.005 ? "the same as Chicago" : `about <strong>${pct(x)} ${x > 1 ? "more" : "less"}</strong> than Chicago${unit || ""}`);
     const here = k > 0, picked = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
     let inc = "";
@@ -1523,7 +1541,8 @@
       const cH = careerOf(), cC = careerIn(CHI), FH = window.EXAM_FINANCE(cH), FC = window.EXAM_FINANCE(cC);
       inc = `<tr><td>💼 Your pay as ${esc(aCareer(cH))}${cH.district ? `<br><span class="small">first-year pay at ${esc(cH.district)}</span>` : ""}</td><td><strong>${money0(cH.salary)} a year</strong>, ${money0(FH.takeHome)} a month after taxes</td>${here ? `<td>${money0(cC.salary)} a year, ${money0(FC.takeHome)} a month</td>` : ""}</tr>`;
     }
-    $("cityNote").innerHTML = `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "These are Chicago's numbers."}</strong></p>
+    if ($("careerWarn")) $("careerWarn").innerHTML = warn;
+    $("cityNote").innerHTML = warn + `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "These are Chicago's numbers."}</strong></p>
       <ul class="city-facts">
         <li>💵 <strong>Pay:</strong> ${vs(C.pay)}${here ? " (average pay for all jobs)" : ""}</li>
         <li>🛒 <strong>Cost of living:</strong> ${vs((C.col || 103.6) / (CHI.col || 103.6))} (all prices, including rent)</li>
@@ -1533,7 +1552,7 @@
       <table class="cs-table city-table"><thead><tr><th>Each month</th><th>${esc(C.name)}</th>${here ? "<th>Chicago</th>" : ""}</tr></thead><tbody>
         ${inc}
         <tr><td>⏱️ Minimum wage (your pay while in school)</td><td><strong>${money(C.minWage)} an hour</strong>${C.minWage <= 7.25 ? " (the federal minimum)" : ""}</td>${here ? `<td>${money(CHI.minWage)}</td>` : ""}</tr>
-        <tr><td>🏠 Rent (your share of a 2-bedroom)</td><td>at least ${r10(mH.rent)}</td>${here ? `<td>${r10(mC.rent)}</td>` : ""}</tr>
+        <tr><td>🏠 Housing (rent &amp; utilities)${upH ? `<br><span class="small">set so your needs come to about half of your take-home pay</span>` : picked0 ? `<br><span class="small">your share of a 2-bedroom (at your pay, needs are more than half of what you take home)</span>` : `<br><span class="small">your share of a 2-bedroom; needs go up with your pay</span>`}</td><td>at least ${r10(hH)}</td>${here ? `<td>${r10(hC)}</td>` : ""}</tr>
         <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
         <tr><td>🚗 Transportation (gas, upkeep, fares)</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
         <tr><td>🛡️ Car &amp; renters insurance</td><td>at least ${r10(mH.insurance)}</td>${here ? `<td>${r10(mC.insurance)}</td>` : ""}</tr>
