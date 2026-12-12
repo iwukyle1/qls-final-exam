@@ -163,6 +163,9 @@ window.EXAM_TAX = {
   year: 2026, STD: 16100, ssBase: 184500,
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
   federal(salary) { const ti = Math.max(0, salary - this.STD); let lo = 0, t = 0; for (const [hi, r] of this.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
+  // married filing jointly (IRS Rev. Proc. 2025-32): one return for the household's combined income
+  MFJ: { STD: 32200, BR: [[24800, 10], [100800, 12], [211400, 22], [403550, 24], [512450, 32], [768700, 35], [Infinity, 37]] },
+  federalMFJ(income) { const ti = Math.max(0, income - this.MFJ.STD); let lo = 0, t = 0; for (const [hi, r] of this.MFJ.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
 };
 // Health and dental care (2026). Worker share of employer premiums, per month:
 //   KFF 2026 Employer Health Benefits Survey: workers pay $1,672 a year for single coverage and $7,471 for family.
@@ -216,7 +219,9 @@ window.EXAM_FINANCE = function (c) {
   const takeHome = Math.round((taxable - federal - fica - state) / 12 / 10) * 10;
   // take-home pay each month for any yearly salary, run through the same tax brackets (used when raises push pay up:
   // each extra dollar is taxed at your top bracket, so take-home pay grows a little slower than pay)
-  const takeHomeOf = (sal) => { const tx = sal - 12 * health.total; return (tx - T.federal(tx) - (Math.min(tx, T.ssBase) * 0.062 + tx * 0.0145) - tx * (c.inc == null ? 0.0495 : c.inc)) / 12; };
+  // joint: married filing jointly with a spouse who earns about the same; this returns your half of the household's take-home
+  // (federal tax on the combined income with the joint brackets, split in half; Social Security, Medicare, and state tax are per person)
+  const takeHomeOf = (sal, joint) => { const tx = sal - 12 * health.total, fed = joint ? T.federalMFJ(2 * tx) / 2 : T.federal(tx); return (tx - fed - (Math.min(tx, T.ssBase) * 0.062 + tx * 0.0145) - tx * (c.inc == null ? 0.0495 : c.inc)) / 12; };
   const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12) };
   return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, startAge: p.startAge || 22 };
 };
@@ -911,7 +916,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey tells married couples to combine their money and make a budget together every month.',
     orman: 'Orman encourages couples to be completely open about money, and suggests a joint account plus a personal account for each partner.',
     ask: (L) => `Will you get married? Your spouse earns about what you earn, but brings the average American's debts: about ${L.m(40800 * L.K)} in student loans and ${L.m(6610 * L.K)} on a credit card. Your spouse's savings pay those off first, then get invested. Married couples share rent, utilities, and groceries, so each of you spends about <strong>20% less</strong> on living costs and can invest more. You share everything, so your Retirement Day counts <strong>your half</strong>.`,
-    story: (L) => `Married couples file taxes together, share costs, and build a household net worth. The average U.S. wedding costs about ${L.m(34200 * L.K)}. You either save up for it ahead of time or take out a loan and pay it off after.`,
+    story: (L) => `Married couples file taxes together (\u201cmarried filing jointly\u201d), share costs, and build a household net worth. The joint tax brackets are about twice as wide as the single ones, so two people who earn about the same pay about the same tax together as they did single; after the wedding, your raises are taxed with the joint brackets. The average U.S. wedding costs about ${L.m(34200 * L.K)}. You either save up for it ahead of time or take out a loan and pay it off after.`,
     age: { key: "marryAge", label: "Age when you get married", min: 18, max: 60, def: 28, show: (ch) => ch.lc_marry && ch.lc_marry !== "no" },
     options: [
       { key: "no", label: "No, I'll stay single.", eff: () => 0,
@@ -1069,5 +1074,9 @@ window.EXAM_CITIES = [
   if (D.tax && Array.isArray(D.tax.BR) && Number(D.tax.STD) > 0) {
     window.EXAM_TAX.year = D.tax.year; window.EXAM_TAX.STD = Number(D.tax.STD);
     window.EXAM_TAX.BR = D.tax.BR.map(([hi, r]) => [hi == null ? Infinity : Number(hi), Number(r)]);
+    // joint brackets: from the data file if it has them, otherwise grown by the same inflation as the single brackets
+    const MJ = window.EXAM_TAX.MFJ, f = Number(D.tax.STD) / 16100;
+    if (Array.isArray(D.tax.BR_MFJ) && Number(D.tax.STD_MFJ) > 0) { MJ.STD = Number(D.tax.STD_MFJ); MJ.BR = D.tax.BR_MFJ.map(([hi, r]) => [hi == null ? Infinity : Number(hi), Number(r)]); }
+    else if (f > 0 && f !== 1) { MJ.STD = Math.round(MJ.STD * f / 50) * 50; MJ.BR = MJ.BR.map(([hi, r]) => [hi === Infinity ? hi : Math.round(hi * f / 50) * 50, r]); }
   }
 })();
