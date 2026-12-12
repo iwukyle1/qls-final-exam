@@ -39,4 +39,9 @@ window.EXAM_CONFIG = {
   // so the code itself can't be read from this public file. The teacher types the code to unlock the panel.
   // To change it, ask for a new accPinHash.
   accPinHash: "9af2623bad8b7da237d4f2101198b882f7fbfe32d75c1b88b0567dd613061a1f",
+
+  // Read-aloud voice for every student. Voices come from each student's device (Chromebook, Windows, Mac).
+  // names: exact voice names to try first, in order (the teacher voice panel at the bottom of the page shows them).
+  // gender: "male" or "female" — used when none of the names is on a device. rate: speed (1 = normal). pitch: 1 = normal.
+  voice: { names: ["Microsoft Guy Online (Natural) - English (United States)", "Microsoft Andrew Online (Natural) - English (United States)", "Microsoft David - English (United States)", "Google UK English Male", "Alex", "Daniel"], gender: "male", rate: 0.95, pitch: 0.95 },
 };
