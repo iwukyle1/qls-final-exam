@@ -713,3 +713,10 @@ html.text-xl { font-size: 130%; }
 .lc-edelman { border-left-color: #1a5fd0; background: #f2f6ff; }
 .lc-ramsey { border-left-color: #1f7a3a; background: #f1faf3; }
 .lc-orman { border-left-color: #b3261e; background: #fff4f2; }
+
+.check-warn { display: block; margin-top: 4px; font-size: 0.85em; color: #9a3412; }
+.wiz-progress { margin: 0 0 4px; font-weight: 700; color: #475569; font-size: 0.9em; letter-spacing: 0.02em; }
+.wiz-nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wiz-step h3:focus { outline: none; }
+.ready-box { margin: 14px 0; padding: 12px 16px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
+.ready-box ul { margin: 6px 0 8px 18px; }
