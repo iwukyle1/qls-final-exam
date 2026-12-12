@@ -707,3 +707,9 @@ html.text-xl { font-size: 130%; }
 .lc-more p { margin: 6px 0 0; }
 :focus-visible { outline: 3px solid #1a5fd0; outline-offset: 2px; }
 .lc-buffett { margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #c99a00; background: #fffaf0; border-radius: 6px; font-size: .93rem; }
+.lc-experts { margin: 0 0 8px; }
+.lc-experts summary { cursor: pointer; font-weight: 700; color: #8a5a00; }
+.lc-experts .lc-buffett { margin: 6px 0 0; }
+.lc-edelman { border-left-color: #1a5fd0; background: #f2f6ff; }
+.lc-ramsey { border-left-color: #1f7a3a; background: #f1faf3; }
+.lc-orman { border-left-color: #b3261e; background: #fff4f2; }
