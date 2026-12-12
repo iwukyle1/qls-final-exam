@@ -704,6 +704,13 @@
     const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
     L.careMo = careCost(); L.kidMo = kidCost();
+    // vacations: cost per person per trip (today's dollars), for you, your spouse after the wedding, and kids at home;
+    // married: your half of the household's trips. It comes out of what you invest.
+    { const VC = (window.EXAM_RETIRE || {}).vacation || { stay: 500, us: 1991, intl: 2918 };
+      L.vacType = ch.vacType || "us";
+      L.vacPP = (t) => (t === "both" ? (VC.us + VC.intl) / 2 : VC[t] || VC.us);
+      const ppl = (age) => 1 + (married && age >= mAge ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
+      L.vacEff = (perYr) => -gsum((age) => (age < L.start ? 0 : perYr / 12 * L.at(L.vacPP(L.vacType), age) * ppl(age) * (married && age >= mAge ? 0.5 : 1)), L.start, R); }
     // divorce: about 4 in 10 marriages; this student's luck decides. It happens about 12 years after the wedding.
     { const RT = window.EXAM_RETIRE || {}; L.divAge = Math.min(R - 2, mAge + (RT.divorceAfter || 12));
       L.divorced = married && L.divAge > mAge && luck("divorce") < (RT.divorceOdds || 0.4);
@@ -1057,6 +1064,8 @@
       }
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${optsOf(c, L).map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
+      // a second question on the same card (like where you'll go on vacation)
+      if (c.sub && L) { const sv = ch[c.sub.key] || c.sub.def; body += `<p class="lc-q"><strong>${c.sub.q}</strong></p><div class="lc-options">${c.sub.opts.map(([k, t]) => `<label class="lc-opt${sv === k ? " picked" : ""}"><input type="radio" name="lcs-${c.sub.key}" value="${k}"${sv === k ? " checked" : ""}${dis}> <span>${typeof t === "function" ? t(L) : t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
