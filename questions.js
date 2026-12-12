@@ -108,6 +108,8 @@ window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHo
 // Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
 // and monthly take-home pay after federal, Social Security and Medicare, and state + city income taxes.
 // 2026 federal income tax for a single filer: $16,100 standard deduction, then each slice taxed at its bracket's rate.
+// Expected yearly growth for each expert's portfolio (see lc_fund below for how each is figured).
+window.EXAM_PORTFOLIOS = { orman: 0.08, buffett: 0.0755, ramsey: 0.0726, edelman: 0.0691 };
 window.EXAM_TAX = {
   STD: 16100, ssBase: 184500,
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
@@ -852,17 +854,26 @@ window.EXAM_CHOICES = [
       { key: "big", label: (L) => `Move ${L.m(L.at(10000, 30))} of my investments into it.`, eff: (L) => -L.lump(8000, 30),
         note: "Worst choice: going big on a hot tip can wipe out years of saving." },
     ] },
-  { id: "lc_fund", after: "i6", emoji: "📊", title: "Pick your 401(k) fund",
-    buffett: 'Buffett told the trustee for his wife’s inheritance to put 90% in a very low-cost S&P 500 index fund.',
-    edelman: 'Edelman favors spreading your money widely with low-cost index funds and rebalancing over time.',
-    ramsey: 'Ramsey prefers growth stock mutual funds with a long track record, often chosen with an investing professional.',
-    orman: 'Orman favors low-cost index funds and ETFs over expensive managed funds.',
-    ask: () => `A low-cost S&P 500 index fund charges 0.04% a year. A managed fund charges 1%, which lowers growth from about 8% to 7%. Which one?`,
+  // Four experts' portfolios. Expected yearly growth = each part's long-run return × its share − fees.
+  // Long-run returns used in this exam: U.S. stocks 8.05% (so an S&P 500 index fund nets 8% after its 0.05% fee,
+  // the exam's plan), international stocks 7.5%, short-term government bonds 3.5%, other bonds 4.5%. No one knows
+  // crypto's long-run return, so it's treated like stocks here (it swings far more). Worst years: 2008 for stock
+  // funds (S&P 500 −37%), 2022 for Edelman's mix (stocks −18%, bitcoin −64%, bonds −13%).
+  { id: "lc_fund", after: "i6", emoji: "📊", title: "Pick your 401(k) portfolio",
+    buffett: 'In his 2013 letter, Buffett said his wife’s inheritance should go 90% into a very low-cost S&P 500 index fund and 10% into short-term government bonds.',
+    edelman: 'In 2025, Edelman said a moderate portfolio should be about 50% stocks, 25% crypto, and 25% bonds (at least 10% crypto for cautious investors, up to 40% for bold ones).',
+    ramsey: 'Ramsey says to split your money evenly, 25% each, among four kinds of growth stock mutual funds: growth and income, growth, aggressive growth, and international.',
+    orman: 'Orman tells young people to start with a low-cost index fund or ETF that tracks a broad U.S. index like the S&P 500, and to go for growth while they’re young.',
+    ask: () => `Each money expert invests differently. Pick the portfolio you'll use for your 401(k) until you retire. Your Retirement Day grows at that portfolio's rate.`,
     options: [
-      { key: "index", label: "The low-cost index fund (Warren Buffett's advice).", eff: () => 0,
-        note: "Low fees mean more of the growth stays yours." },
-      { key: "managed", label: "The managed fund.", eff: (L) => L.feeCost,
-        note: "A 1% fee sounds small, but it takes a share of your money every year for decades." },
+      { key: "orman", label: "Suze Orman: 100% in a low-cost S&P 500 index fund. Expected growth: about 8.0% a year (fee 0.05%). Worst year: about −37% (2008).", eff: (L) => L.feeCost,
+        note: "The most growth, but all stocks: in a crash you can lose a third of your money for a while. Stay calm and keep investing." },
+      { key: "buffett", label: "Warren Buffett: 90% S&P 500 index fund and 10% short-term government bonds. Expected growth: about 7.6% a year (fee 0.05%). Worst year: about −33% (2008).", eff: (L) => L.feeCost,
+        note: "A little less growth than all stocks, but the bonds soften crashes, which helps many people stay invested." },
+      { key: "ramsey", label: "Dave Ramsey: 25% each in growth and income, growth, aggressive growth, and international stock mutual funds. Expected growth: about 7.3% a year after typical managed-fund fees (about 0.65%). Worst year: about −40% (2008).", eff: (L) => L.feeCost,
+        note: "All stocks, spread across company sizes and countries. Ramsey often says to expect 10–12% a year, but most experts expect less, and managed-fund fees take a cut every year." },
+      { key: "edelman", label: "Ric Edelman: 50% stocks, 25% crypto, and 25% bonds. Expected growth: about 6.9% a year if crypto grows like stocks (no one knows). Worst year: about −28% (2022).", eff: (L) => L.feeCost,
+        note: "Crypto could grow much faster or crash much harder than stocks (bitcoin fell 64% in 2022). This mix is the most unpredictable." },
     ] },
   { id: "lc_crash", after: "i7", emoji: "📉", title: "The market crashes",
     buffett: '“Be fearful when others are greedy and greedy when others are fearful.”',
