@@ -1107,8 +1107,8 @@
     });
     const raw = secs.reduce((s, x) => s + x.got, 0);
     const leaves = (S.leaves || []).length, penalty = leavePts(), awayText = fmtDur(awayMs());
-    const wrong = wrongChecks(), checkPen = wrong * cpen();
-    return { secs, raw, leaves, penalty, awayText, wrong, checkPen, got: Math.max(0, raw - penalty - checkPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
+    const wrong = wrongChecks(), checkPen = wrong * cpen(), escs = escCount(), escPen = escPts();
+    return { secs, raw, leaves, penalty, awayText, wrong, checkPen, escs, escPen, got: Math.max(0, raw - penalty - checkPen - escPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
   }
   // time on the exam, time away from it, and breaks
   function timeLine() {
@@ -1127,6 +1127,7 @@
       <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
       <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${G.checkPen ? "−" + ptsTxt(G.checkPen) : "0"}</b></td></tr>
       <tr class="leave-row"><td>⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${G.leaves} time${G.leaves === 1 ? "" : "s"}${penaltyEach() ? ` (${ptsTxt(penaltyEach())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}</td><td class="num">${G.awayText} away</td><td class="num"><b>${G.penalty ? "−" + ptsTxt(G.penalty) : "0"}</b></td></tr>
+      <tr class="leave-row"><td>⛔ Pressed the Esc key: ${G.escs} time${G.escs === 1 ? "" : "s"}${escEach() ? ` (${ptsTxt(escEach())} off each${CFG.maxEscPenalty != null ? `, up to ${ptsTxt(CFG.maxEscPenalty)}` : ""})` : " (no penalty)"}</td><td class="num"></td><td class="num"><b>${G.escPen ? "−" + ptsTxt(G.escPen) : "0"}</b></td></tr>
       <tfoot><tr><td>Total</td><td class="num"><b>${((total / G.total) * 100).toFixed(1)}%</b></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>${timeLine()}`;
   }
 
@@ -1151,6 +1152,8 @@
     const lv = S.leaves || [];
     const acc = accList(), br = S.breaks || [];
     if (acc.length || br.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Accommodations:</strong> ${acc.length ? acc.join(", ") : "none"}${br.length ? ` · <strong>Breaks:</strong> ${br.length}, ${fmtDur(br.reduce((t, b) => t + (b.back - b.at), 0))} in all` : ""}</p>`);
+    const ex = S.escs || [];
+    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Pressed the Esc key: ${ex.length} time${ex.length === 1 ? "" : "s"}${ex.length ? ":" : ""}</strong> ${ex.length ? ex.map((t, k) => `${k + 1}) ${new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}`).join(", ") : "never"}</p>`);
     h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Time on other tabs, windows, or apps: ${fmtDur(awayMs())} in all (left the exam ${lv.length} time${lv.length === 1 ? "" : "s"}):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
@@ -1659,8 +1662,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   function renderLeaveNote() {
     const n = (S.leaves || []).length, el = $("leaveNote");
     if (!el) return;
-    el.hidden = !n || !S.started;
-    el.textContent = `⚠️ Left exam ${n}× · ${fmtDur(awayMs())} away (−${ptsTxt(leavePts())})`;
+    const ne = escCount();
+    el.hidden = !(n || ne) || !S.started;
+    el.textContent = [n ? `⚠️ Left exam ${n}× · ${fmtDur(awayMs())} away (−${ptsTxt(leavePts())})` : "", ne ? `⛔ Esc ${ne}× (−${ptsTxt(escPts())})` : ""].filter(Boolean).join(" · ");
   }
   function showLeave(counted) {
     const n = (S.leaves || []).length, last = (S.leaves || [])[n - 1];
@@ -1690,7 +1694,28 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) leftExam("tab"); else setTimeout(markReturn, 50); });
   window.addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) leftExam(document.hidden ? "tab" : "window"); }, 150));
-  const onFS = () => { if (inFS()) backOnExam(false); else if (needFS()) leftExam("fullscreen"); };
+  // ---------- the Esc key ----------
+  // In full screen, Chrome, Edge, and Chromebooks let the exam "lock" the Esc key: a quick press comes to the exam
+  // instead of closing full screen (holding Esc down still leaves full screen, which counts as leaving the exam).
+  // Each press during the exam is blocked, recorded with its time, shows a warning, and costs escPenalty points.
+  // Other browsers (Safari, Firefox) can't lock it: Esc leaves full screen there, which counts as leaving the exam.
+  const escEach = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.escPenalty == null ? 1 : CFG.escPenalty);
+  const escCount = () => ((S && S.escs) || []).length;
+  const escPts = () => Math.min(CFG.maxEscPenalty == null ? Infinity : CFG.maxEscPenalty, escCount() * escEach());
+  const lockEsc = () => { try { if (navigator.keyboard && navigator.keyboard.lock && inFS()) navigator.keyboard.lock(["Escape"]).catch(() => {}); } catch (e) { /* not supported */ } };
+  function pressedEsc() {
+    S.escs = S.escs || []; S.escs.push(Date.now()); save(); renderLeaveNote();
+    const n = escCount();
+    $("escText").innerHTML = `The Esc key is <strong>blocked</strong> during the exam. Pressing it does nothing except cost you points. ${escEach() ? `<strong>${ptsTxt(escEach())} point${escEach() === 1 ? "" : "s"}</strong> came off your score.` : "It was recorded for your teacher."}<br>You've pressed Esc <strong>${n} time${n === 1 ? "" : "s"}</strong>${escEach() ? ` (−${ptsTxt(escPts())} so far)` : ""}. Every press is on your printout.`;
+    $("escOverlay").hidden = false;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !watching()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat) pressedEsc();
+  }, true);
+  $("escBack").addEventListener("click", () => { $("escOverlay").hidden = true; if (needFS() && !inFS()) goFS(); });
+  const onFS = () => { if (inFS()) { lockEsc(); backOnExam(false); } else if (needFS()) leftExam("fullscreen"); };
   document.addEventListener("fullscreenchange", onFS);
   document.addEventListener("webkitfullscreenchange", onFS);
   window.addEventListener("focus", () => setTimeout(() => { markReturn(); backOnExam(false); }, 50));
@@ -1846,7 +1871,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     const G = computeGrade();
     S.final = { got: G.got, total: G.total, when: new Date().toISOString(), minutes: S.started ? Math.round((Date.now() - S.started) / 60000) : null };
     S.locked = true; S.onBreak = null;
-    S.final.leaves = (S.leaves || []).length; S.final.penalty = G.penalty;
+    S.final.leaves = (S.leaves || []).length; S.final.penalty = G.penalty; S.final.escs = G.escs; S.final.escPen = G.escPen;
     $("breakBtn").hidden = true;
     rememberLock();
     $("leaveOverlay").hidden = true; away = false;
@@ -1891,7 +1916,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
 
   // modals close on backdrop click / Escape
   document.querySelectorAll(".modal-backdrop").forEach((bd) => bd.addEventListener("click", (e) => { if (e.target === bd) bd.hidden = true; }));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop").forEach((bd) => (bd.hidden = true)); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !watching()) document.querySelectorAll(".modal-backdrop").forEach((bd) => (bd.hidden = true)); });
 
   // teacher reset
   $("resetPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("resetBtn").click(); });
@@ -1998,6 +2023,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     setInterval(tick, 1000);
     document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(penaltyEach())));
     document.querySelectorAll(".leaveMax").forEach((el) => (el.textContent = ptsTxt(CFG.maxLeavePenalty || 0)));
+    document.querySelectorAll(".escPts").forEach((el) => (el.textContent = ptsTxt(escEach())));
     document.querySelectorAll(".leave-rule").forEach((el) => (el.hidden = !CFG.leavePenalty));
     { const l = S.leaves && S.leaves[S.leaves.length - 1]; if (l && !l.back) { l.back = Date.now(); save(); } }
     renderLeaveNote();
