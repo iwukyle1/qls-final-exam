@@ -106,14 +106,24 @@ window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "b
 window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHours: 20 }; // students in school work at most 20 hours a week
 
 // Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
-// and estimated monthly take-home pay (after federal, state and city, and FICA taxes — a rough estimate).
+// and monthly take-home pay after federal, Social Security and Medicare, and state + city income taxes.
+// 2026 federal income tax for a single filer: $16,100 standard deduction, then each slice taxed at its bracket's rate.
+window.EXAM_TAX = {
+  STD: 16100, ssBase: 184500,
+  BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
+  federal(salary) { const ti = Math.max(0, salary - this.STD); let lo = 0, t = 0; for (const [hi, r] of this.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
+};
 window.EXAM_FINANCE = function (c) {
   const p = window.EXAM_PATHS[c.path] || window.EXAM_PATHS.bach;
   const i = p.rate / 100 / 12, n = 120;
   const payment = Math.round(((p.debt * i) / (1 - Math.pow(1 + i, -n))) * 100) / 100;
-  const f = (c.salary <= 60000 ? 0.78 : c.salary <= 120000 ? 0.74 : 0.68) + 0.0495 - (c.inc == null ? 0.0495 : c.inc);
-  const takeHome = Math.round((c.salary * f) / 12 / 10) * 10;
-  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: c.salary, takeHome, startAge: p.startAge || 22 };
+  // Taxes taken out of a single filer's pay: federal income tax (2026 brackets after the standard deduction),
+  // Social Security (6.2% up to the 2026 wage base) and Medicare (1.45%), and state + city income tax for where you live.
+  const T = window.EXAM_TAX, s = c.salary;
+  const federal = T.federal(s), fica = Math.min(s, T.ssBase) * 0.062 + s * 0.0145, state = s * (c.inc == null ? 0.0495 : c.inc);
+  const takeHome = Math.round((s - federal - fica - state) / 12 / 10) * 10;
+  const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12) };
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, taxes, startAge: p.startAge || 22 };
 };
 // Budget minimums for needs (Chicago area, sharing a 2-bedroom apartment, Dec 2026) and the savings goal.
 //   rent: half of a typical Chicago 2-bedroom (about $1,870–$2,070 a month in 2026) plus utilities
@@ -284,7 +294,7 @@ window.EXAM_SECTIONS = [
     { id: "t3", section: "taxes", type: "num", points: 5, goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Taxable income = salary − standard deduction. Tax each slice at its bracket's rate, then add the slices.",
       gen(R) {
         // 2026 federal brackets, single filer, and the 2026 standard deduction (IRS, Oct 2025, with the One Big Beautiful Bill changes)
-        const STD = 16100, BR = [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]];
+        const STD = window.EXAM_TAX.STD, BR = window.EXAM_TAX.BR;
         const sal = Math.round(R.fin.salary), ti = Math.max(0, sal - STD);
         const slices = []; let lo = 0, tax = 0;
         for (const [hi, rate] of BR) { if (ti <= lo) break; const amt = Math.min(ti, hi) - lo; const t = r2(amt * rate / 100); slices.push([lo, Math.min(ti, hi), rate, amt, t]); tax += t; lo = hi; }
