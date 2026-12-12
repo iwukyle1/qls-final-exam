@@ -104,6 +104,16 @@ window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "b
 // Career pay doesn't start until a student finishes school. Until then they work a part-time job at the
 // Illinois minimum wage ($15.00 an hour since January 1, 2025) or start a side hustle. Paid apprentices earn apprentice pay.
 window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHours: 20 }; // students in school work at most 20 hours a week
+// Raises with experience, on top of a cost-of-living raise each year (about inflation).
+//   Most careers: BLS median weekly earnings of full-time workers by age, 3rd quarter 2026 ($1,173 ages 25-34,
+//   $1,414 ages 35-44, $1,407 ages 45-54; ages 55-64 about 5% below 45-54). Pay "once trained" counts as the
+//   25-34 level, so pay climbs about 20% (beyond inflation) over the first 10 years, then levels off.
+//   Teachers: the step schedule in the Chicago Teachers Union contract (2026-27, Lane 1, steps 1-25), which
+//   raises pay about 46% by step 16 and 66% by step 25, beyond the yearly cost-of-living raise.
+window.EXAM_PAY_PATH = {
+  years: [[0, 1173], [10, 1414], [20, 1407], [30, 1339]],
+  teacherSteps: [82687, 82687, 83839, 85268, 86870, 89451, 92705, 96247, 99908, 103689, 107406, 110990, 114164, 117018, 119615, 120539, 124059, 128728, 131646, 133201, 135414, 136633, 136633, 136633, 137607],
+};
 // Teachers: first-year pay with a bachelor's degree from each city's public school district contract or salary
 // schedule (2026-27 unless noted). Used instead of the city's average-pay adjustment for teaching careers.
 window.EXAM_TEACHER_START = {
