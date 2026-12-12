@@ -30,7 +30,8 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 ## Teacher settings (`config.js`)
 - `examMinutes` — the "should take about __ minutes" number on the start page (there is no timer).
 - `maxChecks` — `0` (default, no Check buttons), or `1`/`2` to turn Check buttons back on.
-- `secondTryCredit` — credit for a correct 2nd check (default `0.5`).
+- `wrongCheckPenalty` — points off the score for each wrong check (default `1`; a correct check costs nothing). Set to `0` to use `secondTryCredit` instead.
+- `secondTryCredit` — credit for a correct 2nd check when `wrongCheckPenalty` is `0` (default `0.5`).
 - `showKeyAfterSubmit` — show correct answers + work on screen after submitting. Set to `false` if later periods might see a classmate's screen.
 - `printKey` — also print the correct answers on the PDF (default `false`).
 - `teacherPin` — PIN for **Teacher reset** at the bottom of the page (erases the exam on that computer so a student can retake it with new numbers). Change it before you publish; anyone who reads the code can see it.
