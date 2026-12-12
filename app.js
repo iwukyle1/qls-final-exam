@@ -495,6 +495,8 @@
   const CHOICES = window.EXAM_CHOICES || [];
   // the union choice only shows for careers where both union and non-union employers hire
   const showChoice = (c) => !c.union || !!unionGroup(careerOf());
+  // some cards change their options with the student's life (divorce only if married, and so on)
+  const optsOf = (c, L) => (c.optionsFor && L ? c.optionsFor(L) || c.options : c.options);
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
   // live numbers from data.js (updated monthly); K = inflation since the exam was written, applied to fixed dollar amounts
   const DATA = window.EXAM_DATA || {}, K = Number(DATA.cpiFactor) > 0 ? Number(DATA.cpiFactor) : 1;
@@ -502,7 +504,11 @@
   const CARPAY = { new: (DATA.cars && DATA.cars.newPay) || 765, used: (DATA.cars && DATA.cars.usedPay) || 542, lease: (DATA.cars && DATA.cars.leasePay) || 617 };
   const cityData = (name) => (DATA.homes && DATA.homes.cities && DATA.homes.cities[name]) || {};
   const monthName = (s) => { const m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+m[2] - 1]} ${m[1]}` : s || ""; };
-  const KID_COST = 250 * K, CARE_COST = 500 * K; // per child, per month, cut from investing (today's dollars)
+  const KID_COST = 250 * K; // per child, per month, cut from investing (today's dollars)
+  // child care for ages 0–4: the 2025 national average ($13,184 a year, Child Care Aware), adjusted for the city's prices
+  const careCost = () => ((window.EXAM_RETIRE || {}).care || 13184) / 12 * ((cityOf().goods || 100) / 100) * K;
+  // a stable number 0–1 for this student (from their ID), for chance events like divorce
+  const luck = (salt) => { let h = 2166136261; for (const ch of String((S && S.sid) || "") + salt) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
   // college per year at an in-state public 4-year university, today's prices (College Board 2026-27 tuition and fees; 2025-26 housing and food)
   const COLLEGE = { full: 26000 * K, tuition: 12300 * K, loans: 0 };
   const k$ = (x) => money(Math.round(x * K / 100) * 100).replace(/\.00$/, "");
@@ -669,7 +675,7 @@
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv * (wed ? 1 : 0.5); // saving up for the wedding (split with your partner), or paying off the wedding loan
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
-        let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
+        let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += careCost();
         inv -= cost * up(age, 18); // the cost of living goes up 3% a year
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
@@ -681,6 +687,13 @@
     // your spouse's half: their half of everything the two of you invest after the wedding (they bring debts, not savings)
     const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
+    L.careMo = careCost();
+    // divorce: about 4 in 10 marriages; this student's luck decides. It happens about 12 years after the wedding.
+    { const RT = window.EXAM_RETIRE || {}; L.divAge = Math.min(R - 2, mAge + (RT.divorceAfter || 12));
+      L.divorced = married && L.divAge > mAge && luck("divorce") < (RT.divorceOdds || 0.4);
+      const hYou = hInt(true, true);
+      // from the divorce on: your own paycheck and costs instead of your half of the household (you keep your half of what you built)
+      L.divorceEff = (legal) => -Math.max(0, gsum(hYou, L.divAge, R) - gsum(L.Mat, L.divAge, R)) - L.lump(legal, L.divAge); }
     // health care in retirement: Medicare starts at 65; Fidelity's 2026 estimate for costs Medicare doesn't cover
     // (grown 5% a year to your retirement). Retiring before 65 means buying your own coverage until Medicare.
     {
@@ -820,6 +833,54 @@
       H.delta += H.buyDelta;
     }
     L.home = H;
+    // ---------- realism: 401(k) limit, taxes in retirement, Social Security, fees, lifestyle creep, shocks ----------
+    {
+      const RT = window.EXAM_RETIRE || {}, lim = RT.limit || { base: 24500, c50: 8000, c6063: 11250 };
+      L.gsumAt = (fn, a, b, rr) => { const j = rr / 12; let t = 0; for (let k = Math.round(a * 12), e = Math.round(Math.min(b, R) * 12); k < e; k++) t += fn(k / 12) * Math.pow(1 + j, R * 12 - k - 1); return t; };
+      const own = (age) => (age >= L.start ? L.Sat(age) : 0), matchOf = (age) => (age >= L.start ? Math.min(L.Sat(age), E * payUp(age)) : 0);
+      // 401(k) yearly limit, rising with prices; anything over it goes to a regular investing account (15% tax on its gains)
+      L.limitYr = (age) => (lim.base + (age >= 60 && age <= 63 ? lim.c6063 : age >= 50 ? lim.c50 : 0)) * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - 18)));
+      const over = (age) => Math.max(0, own(age) - L.limitYr(age) / 12);
+      L.overFV = gsum(over, L.start, R); L.overIn = L.gsumAt(over, L.start, R, 0);
+      L.overAge = null; for (let a = L.start; a < R; a++) if (over(a) > 0) { L.overAge = a; break; }
+      L.overCost = 0.15 * Math.max(0, L.overFV - L.overIn);
+      L.ownMax = 0; for (let a = L.start; a < R; a++) L.ownMax = Math.max(L.ownMax, own(a) * 12 / Math.pow(1 + RAISE, Math.max(0, Math.floor(a - 18))));
+      // Social Security (2026 formula) on your top 35 years of pay, in today's dollars
+      const c = careerOf(), yrs = Math.max(0, Math.floor(R - f.start)), pays = [];
+      for (let y = 0; y < yrs; y++) pays.push(Math.min(RT.ssBase || 184500, payReal(c, y)));
+      pays.sort((a, b) => b - a);
+      const aime = pays.slice(0, 35).reduce((t, x) => t + x, 0) / 35 / 12, bp = RT.bend || [1286, 7749];
+      const pia = 0.9 * Math.min(aime, bp[0]) + 0.32 * Math.max(0, Math.min(aime, bp[1]) - bp[0]) + 0.15 * Math.max(0, aime - bp[1]);
+      const claim = Math.min(70, Math.max(62, R)), adj = { 62: 0.7, 63: 0.75, 64: 0.8, 65: 0.8667, 66: 0.9333, 67: 1, 68: 1.08, 69: 1.16, 70: 1.24 }[claim];
+      L.ss = { aime, pia, claim, mo: pia * adj };
+      // tax rates: now, on a dollar put into a traditional 401(k) (federal + state, mid-career pay in today's dollars),
+      // and in retirement, on the 4% you take out each year on top of Social Security (today's brackets)
+      const T = window.EXAM_TAX, mar = L.fam && L.fam.married, real = Math.pow(1 + RAISE, R - 18);
+      const W = (RT.withdraw || 0.04) * L.base / real, ssTaxed = 12 * L.ss.mo * 0.85;
+      const fed = (x) => (mar ? T.federalMFJ(2 * x) / 2 : T.federal(x));
+      L.retState = stateCode(cityOf()) === "IL" ? 0 : (cityOf().inc || 0); // Illinois doesn't tax retirement income
+      L.retTax = W > 0 ? Math.max(0, (fed(W + ssTaxed) - fed(ssTaxed)) / W) + L.retState : 0;
+      const mid = payReal(c, Math.floor((R - f.start) / 2)), th = F.takeHomeOf;
+      L.nowTax = th ? Math.max(0, Math.min(0.6, 1 - 12 * (th(mid + 1000) - th(mid)) / 1000 - (mid < T.ssBase ? 0.0765 : 0.0145))) : 0.22;
+      L.ownFV = gsum(own, L.start, R); L.matchFV = gsum(matchOf, L.start, R);
+      L.tradEff = L.ownFV * ((1 - L.retTax) / (1 - L.nowTax) - 1);
+      L.matchTax = L.matchFV * L.retTax;
+      // a financial advisor's 1% a year comes out of your growth
+      L.advisorEff = L.gsumAt(L.Mat, L.start, R, rate - 0.01) - gsum(L.Mat, L.start, R);
+      // lifestyle creep: spend a share of every raise above prices instead of investing it
+      L.creep = (sh) => -gsum((age) => { if (age < L.start) return 0; const cu = colUp(age), realUp = L.th(age) / (T0 * cu), s = L.Sat(age), x = Math.min(s, Exp0 * cu * sh * Math.max(0, realUp - 1)), e = E * payUp(age), s2 = s - x; return (s + Math.min(s, e)) - (s2 + Math.min(s2, e)); }, L.start, R);
+      // car repair a few years into your career
+      L.carAge = Math.min(R - 1, Math.max(L.start + 3, 30));
+      // out of work at 55 for 8 months, then a job that pays 10% less
+      L.cobraMo55 = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, 55 - 18);
+      L.lay55 = (how) => {
+        const a = 55, b = 55 + 8 / 12, need = 8 * L.expAt(a), gap = gsum(L.Mat, a, b), cobra = 8 * L.cobraMo55 * grow(R - b);
+        const cut = gsum((age) => L.Mat(age) - L.Mpay(age, payUp(age) * 0.9), b, R);
+        if (how === "cashout") return -gap - cobra - cut - (need / L.cashKeep) * grow(R - a);
+        const fund = Math.min(need, L.efBal ? L.efBal(a) : 0);
+        return -gap - cobra - cut - fund * Math.pow(1.04, R - a) - L.cardCost(Math.max(0, need - fund), b);
+      };
+    }
     return L;
   }
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
@@ -853,15 +914,17 @@
         if (co) out.push({ c: { id: "college", emoji: "🎓", title: "Kids' college" }, opt: { key: co[0], label: co[1], note: co[2] }, delta: F.college$ });
         return out;
       }
-      const key = ch[c.id], opt = c.options.find((o) => o.key === key);
+      const key = ch[c.id], opt = (optsOf(c, L) || []).find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
     const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). Each raise is taxed at your top tax bracket, and a big enough raise moves you into a higher one, so your take-home pay grows a little slower than your pay. Rising living costs eat into each raise too, so only the part of your raises above 3% (after taxes) adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
     const HL0 = window.EXAM_HEALTH || {}, RH = L8.retireHealth, hp = L8.health;
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
-    const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + items.reduce((t, x) => t + x.delta, 0);
-    return { L, L8, items: [raiseItem, healthItem, ...items, retHealthItem], total };
+    const RT0 = window.EXAM_RETIRE || {}, lim0 = (RT0.limit || {}).base || 24500;
+    const k401Item = { c: { id: "k401", emoji: "🏦", title: "401(k) limit and taxes" }, opt: { label: `You can put up to ${money0(lim0)} a year into a 401(k) in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a regular investing account, where you pay 15% tax on its gains.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
+    const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + items.reduce((t, x) => t + x.delta, 0);
+    return { L, L8, items: [raiseItem, healthItem, ...items, k401Item, retHealthItem], total };
   }
   // net worth can be negative (you owe more than you own). In real life lenders cut you off long before debt grows
   // without limit, so debt stops at about one year of pay; past that come collections and often bankruptcy.
@@ -909,7 +972,8 @@
       return h;
     }
     if (c.kids) return L.fam && L.fam.kids && ch.college ? cmpTable(L, "How each college plan changes your Retirement Day:", "college", "college", COLLEGE_OPTS.map((o) => [o[0], esc(o[1].split(":")[0].split(" (")[0])]), ch.college) + `<p class="muted small">How many kids to have is about the life you want, not just money, so it isn't compared here.</p>` : "";
-    let h = c.options && c.options.length ? cmpTable(L, "How each choice changes your Retirement Day:", c.id, c.id, c.options.map((o) => [o.key, lbl(o)]), ch[c.id]) : "";
+    const oo = optsOf(c, L);
+    let h = oo && oo.length > 1 ? cmpTable(L, "How each choice changes your Retirement Day:", c.id, c.id, oo.map((o) => [o.key, lbl(o)]), ch[c.id]) : "";
     return h;
   }
   function choiceCard(c) {
@@ -967,7 +1031,7 @@
         body += !fin ? "" : it ? `<p class="lc-effect ${it.delta < 0 ? "down" : ""}">🎓 <strong>College:</strong> <strong>${it.delta < 0 ? "−" : ""}${L.m(Math.abs(it.delta))}</strong> on Retirement Day. ${it.opt.note}</p>` : `<p class="lc-effect muted">Pick one to see the result.</p>`;
       }
     } else if (!c.hustle && !c.home) {
-      body = `<div class="lc-options">${c.options.map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
+      body = `<div class="lc-options">${optsOf(c, L).map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
@@ -980,7 +1044,7 @@
       }
     }
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>not graded</strong></p>
-      <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett ? `<details class="lc-experts"><summary>💬 What would 4 money experts say?</summary><p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
+      <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett || c.edelman || c.ramsey || c.orman ? `<details class="lc-experts"><summary>💬 What would money experts say?</summary>${c.buffett ? `<p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>` : ""}${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
       <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
   }
@@ -1336,6 +1400,23 @@
   }
   // update a question's color, Check button, and message without redrawing its inputs
   // Retirement Day summary: the student's path to net worth, and the steps that make anyone a multimillionaire
+  // real markets: replay the student's plan with real S&P 500 years (1928–2025) drawn at random, shifted so their
+  // long-run growth matches the student's investment style and scaled by how hard that style falls in a crash
+  function marketRange(L) {
+    const RT = window.EXAM_RETIRE || {}, sp = Object.values(RT.sp || {}).map((x) => x / 100); if (!sp.length || !L) return null;
+    const st = styleOf() || {}, vol = (st.drop || 37) / 37, g = Math.pow(1 + L.i, 12) - 1;
+    const gm = (sh) => Math.exp(sp.reduce((t, x) => t + Math.log(Math.max(0.01, 1 + sh + vol * x)), 0) / sp.length) - 1;
+    let lo = -0.3, hi = 0.3; for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (gm(m) < g) lo = m; else hi = m; }
+    const sh = (lo + hi) / 2, yrs = [];
+    for (let a = Math.floor(L.start); a < L.R; a++) { let c = 0; for (let m = 0; m < 12; m++) c += L.Mat(a + m / 12); yrs.push(c); }
+    const fv = (rs) => yrs.reduce((b, c, k) => b * (1 + rs[k]) + c * Math.sqrt(Math.max(0, 1 + rs[k])), 0);
+    const base = fv(yrs.map(() => g)); if (!(base > 0)) return null;
+    let seed = 0; for (const ch of String((S && S.sid) || "") + "mkt") seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const out = []; for (let n = 0; n < 1000; n++) out.push(fv(yrs.map(() => sh + vol * sp[Math.floor(rnd() * sp.length)])) / base);
+    out.sort((a, b) => a - b);
+    return { bad: out[100], mid: out[500], good: out[900], below: out.filter((x) => x < 1).length / 10, base401: L.base };
+  }
   function finaleHTML(fq) {
     let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
@@ -1343,7 +1424,8 @@
     const i = styleRate() / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
-    const hh = LR && LR.L.fam.married;
+    const div = LR && LR.L.divorced && ["mediate", "court"].includes((S.choices || {}).lc_divorce);
+    const hh = LR && LR.L.fam.married && !div;
     if (LR) { // your budget from question 7 is your plan for life
       const B = LR.L.bud, pa = LR.L.paid, y = Math.floor(pa + 1e-9), mo = Math.round((pa - y) * 12), paTxt = mo ? `${y} and ${mo} month${mo === 1 ? "" : "s"}` : y;
       h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget from question 7 became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
@@ -1364,6 +1446,31 @@
         <table class="lc-table"><tbody><tr><td>Your half</td><td class="num">${d0(FV)}</td></tr><tr><td>Your spouse's half (what the two of you saved together after the wedding)</td><td class="num">${d0(sp)}</td></tr></tbody>
         <tfoot><tr><td><strong>Together, on Retirement Day</strong></td><td class="num"><strong>${d0(both)}</strong></td></tr></tfoot></table>
         <p class="finale-net">You and your spouse retire with <strong>${d0(both)}</strong> together.${both >= 2e6 ? " You're <strong>multimillionaires</strong>! 🎉" : both >= 1e6 ? " You're millionaires! 🎉" : ""} This is the money the two of you will live on for the rest of your lives.</p></div>`;
+    }
+    if (LR && FV > 0) {
+      const L8 = LR.L8, realF = Math.pow(1 + RAISE, R - 18), today = (x) => x / realF;
+      const both = hh ? FV + Math.max(0, LR.L.fam.spouseShare || 0) : FV;
+      h += `<p class="finale-today">💲 <strong>In today's dollars:</strong> ${hh ? "together, " : ""}${d0(both)} in ${R - 18} years will buy about what <strong>${d0(today(both))}</strong> buys today, because prices rise about 3% a year.${div ? " (After your divorce, this is all yours: you each kept half of what you built together.)" : ""}</p>`;
+      // income: the 4% rule plus Social Security, in today's dollars, compared with the budget's needs and wants
+      const wMo = today(0.04 * both) / 12, ssMo = L8.ss.mo * (hh ? 2 : 1), need = L8.bud.exp * (hh ? 2 * MARRIED_COST : 1), tot = wMo + ssMo, pct = Math.round(tot / need * 100);
+      h += `<div class="finale-income"><p class="finale-pkg-h">💵 What it pays ${hh ? "the two of you" : "you"} each month (today's dollars)</p>
+        <table class="lc-table"><tbody>
+        <tr><td>From your savings, using the <strong>4% rule</strong>: take out 4% the first year, then raise it with prices, and your money should last at least 30 years</td><td class="num">${d0(wMo)}</td></tr>
+        <tr><td>Social Security${hh ? " for both of you" : ""}, estimated from your pay (2026 formula), starting at age ${L8.ss.claim}${L8.ss.claim < 67 ? ` (smaller because you start before 67, the full age)` : L8.ss.claim > 67 ? " (bigger because you waited past 67)" : ""}</td><td class="num">${d0(ssMo)}</td></tr></tbody>
+        <tfoot><tr><td><strong>Each month in retirement</strong></td><td class="num"><strong>${d0(tot)}</strong></td></tr></tfoot></table>
+        <p>Your needs and wants in your budget: about <strong>${d0(need)}</strong> a month${hh ? " for two" : ""}. Your retirement income covers about <strong>${pct}%</strong> of that.${pct >= 100 ? " You can keep living the way you do now. 🎉" : " You'd need to cut back, save more, or work longer."}${R < 62 ? ` Social Security can't start until 62, so from ${R} to 62 you live on your savings alone.` : ""}</p></div>`;
+      // markets go up and down
+      const MR = marketRange(L8);
+      if (MR) {
+        const adj = (x) => FV * x;
+        h += `<div class="finale-market"><p class="finale-pkg-h">📊 Real markets go up and down</p>
+          <p>Your number above assumes your investments grow the same ${(styleRate() * 100).toFixed(2)}% every year. Real years jump around: 2008 lost about 37%, and 2013 gained 32%. We replayed your plan 1,000 times using real S&P 500 years from 1928 to 2025 in a random order, adjusted for ${esc((styleOf() || {}).expert || "your")}'s mix:</p>
+          <table class="lc-table"><tbody>
+          <tr><td>😟 Bad luck (1 in 10 turn out worse)</td><td class="num">${d0(Math.max(0, adj(MR.bad)))}</td></tr>
+          <tr><td>😐 Typical (the middle)</td><td class="num">${d0(adj(MR.mid))}</td></tr>
+          <tr><td>😀 Good luck (1 in 10 turn out better)</td><td class="num">${d0(adj(MR.good))}</td></tr></tbody></table>
+          <p class="muted small">Same plan, same savings: only the luck of which years you get, and when, changes. Bad years right before you retire hurt the most, which is why many people move some money into bonds as retirement gets close.${hh ? " These numbers are your half." : ""}</p></div>`;
+      }
     }
     const goal = 2e6, y = f.years;
     const L1 = f.L1 || 0, ly = f.free - f.start, gr = (yy) => Math.pow(1 + i, 12 * Math.max(0, yy)), FV1 = L1 * ann(ly) * gr(y);
