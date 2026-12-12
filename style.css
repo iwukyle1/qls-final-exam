@@ -792,3 +792,9 @@ html.text-xl { font-size: 130%; }
 .city-facts li { margin: 2px 0; }
 .city-table { margin: 6px 0; }
 .city-table th { text-align: left; font-size: .9rem; padding: 4px 8px; background: #e8eef7; }
+.home-box { background: #f6f9fd; border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.home-box p { margin: 6px 0; }
+.home-box tr.picked td { background: #e6f2e6; }
+.home-costs tr.tot td { border-top: 2px solid #9fb3cc; }
+.home-over { color: #9a3412; }
+.home-ok { color: #166534; }
