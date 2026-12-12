@@ -809,7 +809,103 @@ window.EXAM_SECTIONS = [
    ===================================================================== */
 // Life choices (choose your own adventure). Not graded. Each card shows a short question ("ask");
 // the longer explanation ("story") is in a "How this is figured" dropdown, to keep the exam near 50 minutes.
+// Retirement-day realism (all in 2026 numbers; the exam grows them with prices):
+//   401(k) limit: $24,500 a year in 2026; catch-up $8,000 at 50+, $11,250 at ages 60–63 (IRS IR-2025-111, Notice 2025-67).
+//   Social Security: 2026 PIA formula, 90% / 32% / 15% with bend points $1,286 and $7,749 of average indexed monthly
+//   earnings (SSA); taxable pay tops out at $184,500. Full benefit at 67; 70% at 62, 124% at 70.
+//   S&P 500 yearly total returns with dividends, 1928–2025 (Aswath Damodaran, NYU Stern, histretSP, January 2026).
+//   Child care: $13,184 a year, the 2025 national average (Child Care Aware of America), adjusted for each city's prices.
+//   Divorce: about 4 in 10 of today's first marriages are expected to end in divorce (Institute for Family Studies, 2025);
+//   marriages that end in divorce last about 12 years (Pew Research Center, 2023 data). Mediation about $3,000–$8,000 total;
+//   a court battle about $15,000–$30,000 per spouse (National Law Review, 2026).
+window.EXAM_RETIRE = {
+  limit: { base: 24500, c50: 8000, c6063: 11250 }, bend: [1286, 7749], ssBase: 184500, withdraw: 0.04,
+  care: 13184, divorceOdds: 0.4, divorceAfter: 12, mediate: 5500, court: 22500,
+  sp: { 1928: 43.81, 1929: -8.30, 1930: -25.12, 1931: -43.84, 1932: -8.64, 1933: 49.98, 1934: -1.19, 1935: 46.74, 1936: 31.94, 1937: -35.34,
+    1938: 29.28, 1939: -1.10, 1940: -10.67, 1941: -12.77, 1942: 19.17, 1943: 25.06, 1944: 19.03, 1945: 35.82, 1946: -8.43, 1947: 5.20,
+    1948: 5.70, 1949: 18.30, 1950: 30.81, 1951: 23.68, 1952: 18.15, 1953: -1.21, 1954: 52.56, 1955: 32.60, 1956: 7.44, 1957: -10.46,
+    1958: 43.72, 1959: 12.06, 1960: 0.34, 1961: 26.64, 1962: -8.81, 1963: 22.61, 1964: 16.42, 1965: 12.40, 1966: -9.97, 1967: 23.80,
+    1968: 10.81, 1969: -8.24, 1970: 3.56, 1971: 14.22, 1972: 18.76, 1973: -14.31, 1974: -25.90, 1975: 37.00, 1976: 23.83, 1977: -6.98,
+    1978: 6.51, 1979: 18.52, 1980: 31.74, 1981: -4.70, 1982: 20.42, 1983: 22.34, 1984: 6.15, 1985: 31.24, 1986: 18.49, 1987: 5.81,
+    1988: 16.54, 1989: 31.48, 1990: -3.06, 1991: 30.23, 1992: 7.49, 1993: 9.97, 1994: 1.33, 1995: 37.20, 1996: 22.68, 1997: 33.10,
+    1998: 28.34, 1999: 20.89, 2000: -9.03, 2001: -11.85, 2002: -21.97, 2003: 28.36, 2004: 10.74, 2005: 4.83, 2006: 15.61, 2007: 5.48,
+    2008: -36.55, 2009: 25.94, 2010: 14.82, 2011: 2.10, 2012: 15.89, 2013: 32.15, 2014: 13.52, 2015: 1.38, 2016: 11.77, 2017: 21.61,
+    2018: -4.23, 2019: 31.21, 2020: 18.02, 2021: 28.47, 2022: -18.04, 2023: 26.06, 2024: 24.88, 2025: 17.78 },
+};
 window.EXAM_CHOICES = [
+  { id: "lc_roth", after: "t1", emoji: "🏦", title: "Roth or traditional 401(k)?",
+    ramsey: 'Ramsey recommends a Roth 401(k) when your job offers one, so your money grows tax-free.',
+    orman: 'Orman is a big fan of Roth accounts: pay the tax now and never pay tax on the growth.',
+    edelman: 'Edelman says the right choice depends on whether your tax rate will be higher now or in retirement, and no one knows future tax rates.',
+    ask: (L) => `Your job's 401(k) comes in two kinds. <strong>Roth:</strong> you pay taxes now, and everything you take out in retirement is tax-free. <strong>Traditional:</strong> you skip taxes now, so the same cut from your paycheck puts more in, but you pay income tax on everything you take out. Which will you use?`,
+    story: (L) => `On extra pay, your tax rate is about <strong>${Math.round(L.nowTax * 100)}%</strong> now (federal and state income tax). In retirement, taking out 4% a year plus Social Security, you'd pay about <strong>${Math.round(L.retTax * 100)}%</strong> on what you take out. Traditional wins when your tax rate in retirement is lower than now; Roth wins when it's higher. No one knows what tax rates will be in 40 years. Your employer's match always goes in before taxes, so it's taxed when you take it out either way.`,
+    options: [
+      { key: "roth", label: "Roth: pay taxes now, take it out tax-free.", eff: () => 0,
+        note: "Your money grows tax-free, and you know exactly what you'll have. You're protected if tax rates go up." },
+      { key: "trad", label: "Traditional: skip taxes now, pay them when I take it out.", eff: (L) => L.tradEff,
+        note: "More goes in now, but you owe income tax on every dollar you take out in retirement." },
+    ] },
+  { id: "lc_carfix", after: "c2", emoji: "🔧", title: "Surprise! Your car breaks down",
+    ramsey: 'Ramsey says car repairs are exactly what an emergency fund is for.',
+    orman: 'Orman says to pay surprise bills from savings, not credit cards.',
+    ask: (L) => `At age ${L.carAge}, your car's transmission fails. The repair costs <strong>${L.m(L.at(3500, L.carAge))}</strong>. How do you pay for it?`,
+    options: [
+      { key: "fund", label: "Use my emergency fund, then refill it.", eff: (L) => -L.lump(3500, L.carAge),
+        note: "Best choice: you only lose the repair itself." },
+      { key: "card", label: "Put it on a credit card at 24% and pay it off over 3 years.", eff: (L) => -L.cardCost(L.at(3500, L.carAge), L.carAge),
+        note: "Interest adds about 40% to the repair bill." },
+      { key: "cashout", label: "Take the money out of my 401(k) early.", eff: (L) => -L.lump(3500 / L.cashKeep, L.carAge),
+        note: "Worst choice: penalties and taxes, and that money stops growing." },
+    ] },
+  { id: "lc_creep", after: "s4", emoji: "🛍️", title: "Upgrade your lifestyle?",
+    buffett: 'Buffett still lives in the Omaha house he bought in 1958.',
+    ramsey: '“Live like no one else, so later you can live like no one else.”',
+    ask: (L) => `You've been getting raises. Your budget from question 7 only goes up with prices (about 3% a year), so everything above that goes to investing. Do you keep living on that budget, or upgrade your lifestyle as your pay grows: a nicer apartment, a newer car, more eating out?`,
+    story: (L) => `"Lifestyle creep" is when spending rises every time pay does. Each raise above 3% a year is money you could invest; spending it means less invested, less employer match (if you drop below the match), and less growth.`,
+    options: [
+      { key: "keep", label: "Keep my budget. Invest my raises.", eff: () => 0,
+        note: "Your raises become investments, and they grow for decades." },
+      { key: "half", label: "Upgrade a little: spend half of each raise and invest the rest.", eff: (L) => L.creep(0.5),
+        note: "A balance: you enjoy some of your raises and still invest half." },
+      { key: "all", label: "Upgrade with every raise: spend it all.", eff: (L) => L.creep(1),
+        note: "Your lifestyle goes up, but your investing never grows past your first budget." },
+    ] },
+  { id: "lc_divorce", after: "s8", emoji: "💔", title: "Your marriage ends", divorce: true,
+    ramsey: 'Ramsey says couples should make money decisions together; money fights are a leading cause of divorce.',
+    orman: 'Orman tells people to keep their own savings and know exactly what the household owns.',
+    optionsFor: (L) => (L.divorced ? null : [{ key: "none", label: L.fam.married ? "Our marriage lasts. 🎉" : "I'm not married, so this doesn't apply.", eff: () => 0, note: L.fam.married ? "About 4 in 10 marriages end in divorce, but yours lasts." : "Nothing changes." }]),
+    ask: (L) => !L.divorced ? (L.fam.married ? `About 4 in 10 marriages end in divorce. Good news: <strong>yours lasts</strong>. You keep sharing costs and saving together.` : `About 4 in 10 marriages end in divorce. You're not married, so this one doesn't apply to you.`) : `About 4 in 10 marriages end in divorce. Yours ends at age ${L.divAge}, after ${L.divAge - L.fam.mAge} years. You each keep half of what you built together, and from now on you pay all of your living costs alone. How do you handle the divorce?`,
+    story: (L) => `Before the divorce, you shared rent and bills, so living cost each of you about 20% less, and your spouse invested too. After it, you're back to paying everything yourself. Mediation (working it out with a neutral helper) costs about ${L.m(L.at(5500, L.divAge))} in all, shared; a court battle costs about ${L.m(L.at(22500, L.divAge))} for each of you.`,
+    options: [
+      { key: "mediate", label: "Work it out with a mediator.", eff: (L) => L.divorceEff(2750),
+        note: "Much cheaper and faster than court, but you still lose the savings of sharing a home." },
+      { key: "court", label: "Fight it out in court with lawyers.", eff: (L) => L.divorceEff(22500),
+        note: "Lawyers bill by the hour; a court battle can cost many times more than mediation." },
+    ] },
+  { id: "lc_layoff55", after: "i6", emoji: "🧳", title: "Surprise! Out of work at 55", late: true,
+    ramsey: 'Ramsey says to cut your budget to the basics, live on your emergency fund, and leave retirement money alone.',
+    orman: 'Orman says this is why she wants an 8-month emergency fund.',
+    optionsFor: (L) => (L.R > 56 ? null : [{ key: "none", label: "I retire before 56, so this doesn't apply.", eff: () => 0, note: "Nothing changes." }]),
+    ask: (L) => L.R <= 56 ? `You retire before 56, so this one doesn't apply to you.` : `At age 55, your job is cut. Older workers often take longer to find a new job: it takes you <strong>8 months</strong>, and the new job pays <strong>10% less</strong>. You keep your health insurance with COBRA at the full price: about ${L.m(L.cobraMo55)} a month by then (health costs rise about 5% a year). How do you get through it?`,
+    options: [
+      { key: "fund", label: "Live on my emergency fund (and a credit card if it runs out), and pause investing.", eff: (L) => L.lay55("fund"),
+        note: "Your 401(k) keeps growing untouched. Any shortfall goes on a card at 24%." },
+      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => L.lay55("cashout"),
+        note: "Before 59½ you pay a 10% penalty plus income taxes, and that money stops growing." },
+    ] },
+  { id: "lc_advisor", after: "i1", emoji: "🧑‍💼", title: "Hire a financial advisor?",
+    buffett: 'Buffett has said most people are best off in a low-cost S&P 500 index fund, and he won a 10-year bet that an index fund would beat hedge-fund managers after their fees.',
+    edelman: 'Edelman, who built one of the biggest financial advisory firms, says a good advisor can help you stick to your plan.',
+    ramsey: 'Ramsey recommends working with an investing pro who teaches you, not one who just takes your money.',
+    orman: 'Orman warns that fees quietly eat your returns and favors low-cost funds.',
+    ask: (L) => `A financial advisor offers to manage your 401(k) for <strong>1% of your money every year</strong>. (Your investment style's fund fees, ${L.style ? L.style.fee : "about 0.05%"} a year, are already counted.) Do you hire them?`,
+    story: (L) => `1% sounds small, but it's 1% of everything you have, every year. When your account is worth $1 million, that's $10,000 a year, and the fee money never gets to grow.`,
+    options: [
+      { key: "diy", label: "No, I'll stick with my plan and keep fees low.", eff: () => 0,
+        note: "You keep the 1% a year, and it compounds for you." },
+      { key: "advisor", label: "Yes, pay the advisor 1% a year.", eff: (L) => L.advisorEff,
+        note: "Advice can help you avoid panic-selling, but the fee takes a big bite over 40 years." },
+    ] },
   { id: "lc_union", after: "b3", emoji: "🤝", title: "Union job or non-union job?", union: true,
     ask: (L) => `Two employers want to hire you as ${L.union.as}. One is a <strong>union</strong> shop with a contract; the other is <strong>non-union</strong>. Which job do you take?`,
     story: (L) => `Union pay compares BLS median weekly earnings for ${L.union.g.name} (${L.union.g.year}): union members $${L.union.g.union.toLocaleString()}, all workers $${L.union.g.all.toLocaleString()}, non-union $${L.union.g.non.toLocaleString()}. Contract raises are about ${(L.union.rU * 100).toFixed(1)}% a year; without a contract, about ${(L.union.rN * 100).toFixed(1)}%. Union members pay dues (about 1.5% of pay) and usually pay less for health insurance. These compare all union and non-union workers, so some of the gap comes from things like experience and location, not only the union. Real pay depends on the local and the employer.`,
@@ -955,7 +1051,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to save for your kids’ college only after you’re investing 15% for retirement, with a goal of no student loans.',
     orman: 'Orman says not to put college ahead of your own retirement. Your kids can borrow for college, but you can’t borrow for retirement.',
     ask: () => `Will you have kids? If so, how many, and how old will you be?`,
-    story: (L) => `Raising a child costs about ${L.m(16900 * L.K)} a year on average until age 18. This exam assumes most of that comes out of needs and wants, and each child cuts ${L.m(250 * L.K)} a month from what you invest until age 18. If no parent stays home, child care for ages 0 to 4 cuts another ${L.m(500 * L.K)} a month per child. These costs go up 3% a year.`,
+    story: (L) => `Raising a child costs about ${L.m(16900 * L.K)} a year on average until age 18. This exam assumes most of that comes out of needs and wants, and each child cuts ${L.m(250 * L.K)} a month from what you invest until age 18. If no parent stays home, child care for ages 0 to 4 costs another <strong>${L.m(L.careMo)} a month per child</strong> where you live (the national average is about $13,184 a year, Child Care Aware 2025, and it costs more in pricier cities). In many cities that's more than rent. These costs go up 3% a year.`,
     options: [] },
   { id: "lc_insure", after: "s2", emoji: "🛡️", title: "Life insurance",
     buffett: 'Buffett warned that high fees quietly eat away at your money over time.',
