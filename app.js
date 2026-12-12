@@ -561,11 +561,17 @@
     L.gstream = (amt, a, b, ref) => gsum((age) => amt * (ref == null ? payUp(age) : ref === L.raiseAge ? payUp(age) / payUp(ref) : up(age, ref)), Math.max(a, 0), b);
     // while paying your loans (age start to free): invest what's left of your 20% after the loan payment, plus the
     // employer match on it (up to the 4% match). Your pay (and 20%) grows with raises; the loan payment doesn't.
-    L.pre = (age) => { if (age < L.start || age >= L.free) return 0; const left = Math.max(0, L.S * payUp(age) - L.P); return left + Math.min(left, E * payUp(age)); };
+    // the cost of living (needs + wants, 80% of take-home pay at the start) goes up 3% a year. It eats into each raise:
+    // what you can invest is your take-home pay minus your living costs, so only raises above 3% add to it.
+    const T0 = F.takeHome, Exp0 = Math.max(0, T0 - L.S), colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
+    L.Sat = (age, pf) => Math.max(0, T0 * (pf == null ? payUp(age) : pf) - Exp0 * colUp(age)); // your part each month
+    L.Mpay = (age, pf) => { const s = L.Sat(age, pf); return s + Math.min(s, E * (pf == null ? payUp(age) : pf)); }; // plus the employer match
+    L.Mat = (age) => L.Mpay(age);
+    L.pre = (age) => { if (age < L.start || age >= L.free) return 0; const left = Math.max(0, L.Sat(age) - L.P); return left + Math.min(left, E * payUp(age)); };
     const left0 = Math.max(0, L.S - L.P);
     L.flat = stream(L.M, L.free, R) + stream(left0 + Math.min(left0, E), L.start, L.free);
-    L.base = L.gstream(L.M, L.free, R) + gsum(L.pre, L.start, L.free);
-    L.bal = (age) => (age > L.free ? L.gstream(L.M, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
+    L.base = gsum(L.Mat, L.free, R) + gsum(L.pre, L.start, L.free);
+    L.bal = (age) => (age > L.free ? gsum(L.Mat, L.free, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
     // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
@@ -588,7 +594,7 @@
     // a personal loan (about 12% APR, the 2026 average) and pays it off after the wedding. The student picks how many
     // years (1-3) and where the monthly money comes from: wants, what they invest, or half and half.
     // Only the part taken from investing changes Retirement Day.
-    const wedCost = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) : 0;
+    const wedCost = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, 18) : 0; // prices rise 3% a year from today
     const wedYrs = [1, 2, 3].includes(Number(ch.wedYrs)) ? Number(ch.wedYrs) : 2, wedInv = [0, 50, 100].includes(Number(ch.wedRefill)) ? Number(ch.wedRefill) / 100 : 0.5;
     const wedLoan = ch.wedPay === "loan", wedN = 12 * wedYrs, wr = wedLoan ? WED_LOAN_APR / 12 : WED_SAVE_APY / 12;
     const wedMo = wedLoan ? wedCost * wr / (1 - Math.pow(1 + wr, -wedN)) : wedCost * wr / (Math.pow(1 + wr, wedN) - 1);
@@ -597,13 +603,13 @@
     const first = kids ? Math.min(...kAges) : 99, youngest5 = kids ? Math.max(...kAges) + 5 : 0;
     const spouseHome = (age) => kids && married && age >= first && (spouse === "home" || (spouse === "k5" && age < youngest5));
     const household = (useMarry, useKids) => gsum((age) => {
-      let inv = age >= L.free ? L.M * payUp(age) : L.pre(age);
-      if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.M * payUp(age);
+      let inv = age >= L.free ? L.Mat(age) : L.pre(age);
+      if (useMarry && married && age >= mAge && !(useKids && spouseHome(age))) inv += L.Mat(age);
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv; // saving up for the wedding, or paying off the wedding loan
       if (useKids) for (const b of kAges) {
         const k = age - b; if (k < 0 || k >= 18) continue;
         let cost = KID_COST; if (k < 5 && !(married && spouseHome(age))) cost += CARE_COST;
-        inv -= cost * payUp(age);
+        inv -= cost * up(age, 18); // the cost of living goes up 3% a year
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
       if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
@@ -626,8 +632,8 @@
         const gp = UN.groups[gk], fU = gp.union / gp.all, fN = gp.non / gp.all, rU = UN.raise.contract, rN = UN.raise.none;
         const growU = (age) => Math.pow(1 + rU, Math.max(0, Math.floor(age - f.start))) * careerMult(CAR0, Math.floor(age - f.start));
         const hU = HL.plans.union.single, hN = HL.plans.private.single, duesMo = UN.dues * F.salary * fU / 12;
-        const effU = gsum((age) => L.M * fU * growU(age) - 0.2 * duesMo * growU(age) + 0.2 * (hN - hU) * Math.pow(1 + HL.growth.premium, age - L.start) - L.M * payUp(age), L.free, R);
-        const effN = gsum((age) => L.M * (fN - 1) * payUp(age), L.free, R);
+        const effU = gsum((age) => L.Mat(age) * fU * growU(age) / payUp(age) - 0.2 * duesMo * growU(age) + 0.2 * (hN - hU) * Math.pow(1 + HL.growth.premium, age - L.start) - L.Mat(age), L.free, R);
+        const effN = gsum((age) => L.Mat(age) * (fN - 1), L.free, R);
         L.union = { key: gk, g: gp, as: aCareer(CAR0), rU, rN, payU: F.salary * fU, payN: F.salary * fN, duesMo, hU, hN, effU, effN };
       }
     }
@@ -668,7 +674,7 @@
       const freeK = Math.min(k, Math.round(f.free * 12));
       for (let m = Math.max(freeK, k); m < hEnd; m++) extraFV += fv(hAt(m), m); // after payoff, the side hustle money is invested
       L.hustle.freeAge = freeK / 12; L.hustle.toDebt = toDebt;
-      L.hustle.delta = gsum((age) => L.M * payUp(age) - L.pre(age), freeK / 12, f.free) + extraFV; // once debt-free early, you invest your full 20% + match instead of just what was left after the loan payment
+      L.hustle.delta = gsum((age) => L.Mat(age) - L.pre(age), freeK / 12, f.free) + extraFV; // once debt-free early, you invest your full 20% + match instead of just what was left after the loan payment
     }
     // emergency fund: months of expenses (needs + wants, about 80% of take-home) saved in a money market
     // account at about 4% before investing starts; the fund stays there and counts toward net worth
@@ -678,7 +684,7 @@
     L.efMonths = (m) => Math.ceil(L.efAmt(m) / (L.S * up(L.free, L.start) * (L.efSplit ? 0.5 : 1)));
     L.efTime = (m) => { const n = L.efMonths(m); return n < 12 ? `${n} months` : `${Math.floor(n / 12)} year${n >= 24 ? "s" : ""}${n % 12 ? ` ${n % 12} months` : ""}`; };
     // first: nothing goes to the 401(k) (so no match) until the fund is full; split: half of the 20% plus the full match keeps going in
-    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.S / 2 : L.M) * payUp(age), L.free, L.free + t); };
+    L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.Sat(age) / 2 : L.Mat(age)), L.free, L.free + t); };
     // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
     // or your own 1-bedroom. Married couples rent a 2-bedroom until they buy. Then: buy a condo, townhome, or
     // single-family home at the age you choose, or keep renting.
@@ -762,7 +768,7 @@
       const key = ch[c.id], opt = c.options.find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
-    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). You invest more as you earn more.`; })() }, delta: L8.base - L8.flat, auto: true };
+    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). Rising living costs eat into each raise, so only the part of your raises above 3% adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
     const HL0 = window.EXAM_HEALTH || {}, RH = L8.retireHealth, hp = L8.health;
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own coverage for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
@@ -877,7 +883,7 @@
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
-        body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise). How will you pay for it?</strong></p>
+        body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise about 3% a year). How will you pay for it?</strong></p>
           <div class="lc-options">${[["save", `Save up for it ahead of time in a savings account (about ${Math.round(WED_SAVE_APY * 100)}% interest).`], ["loan", `Take out a personal loan and pay it off after the wedding (about ${Math.round(WED_LOAN_APR * 100)}% interest).`]].map(([k, t]) => `<label class="lc-opt${(W.loan ? "loan" : "save") === k ? " picked" : ""}"><input type="radio" name="lcs-wedPay" value="${k}"${(W.loan ? "loan" : "save") === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>
           <div class="lc-fields"><label>${W.loan ? "Pay it off in" : "Save up over"} <select data-lc="wedYrs"${dis}>${[1, 2, 3].map((y) => `<option value="${y}"${W.yrs === y ? " selected" : ""}>${y} year${y === 1 ? "" : "s"}</option>`).join("")}</select></label><label>The money comes from <select data-lc="wedRefill"${dis}>${[[0, "our wants (less fun money)"], [50, "half wants, half what we invest"], [100, "what we invest (invest less for a while)"]].map(([v, t]) => `<option value="${v}"${Math.round(W.inv * 100) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>
           <p class="muted">${W.loan
