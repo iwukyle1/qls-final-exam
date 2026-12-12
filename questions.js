@@ -103,7 +103,7 @@ window.EXAM_PAY_GUESS = [
 window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "bach", salary: 50000 };
 // Career pay doesn't start until a student finishes school. Until then they work a part-time job at the
 // Illinois minimum wage ($15.00 an hour since January 1, 2025) or start a side hustle. Paid apprentices earn apprentice pay.
-window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0 };
+window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHours: 20 }; // students in school work at most 20 hours a week
 
 // Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
 // and estimated monthly take-home pay (after federal, Illinois, and FICA taxes — a rough estimate).
@@ -156,7 +156,7 @@ window.EXAM_SECTIONS = [
 
     { id: "b5", section: "job", type: "num", points: 5, goal: "Every dollar you will ever invest starts as a paycheck. Knowing exactly what you earn is step one.", checks: 2, formulaHelp: "Gross pay = hours per week × pay per hour × number of weeks",
       gen(R) {
-        const h = R.int(18, 28), w = R.wage;
+        const h = R.inSchool ? R.int(12, R.maxHours) : R.int(18, 28), w = R.wage; // students in school work 20 hours a week or less
         const pay = h * w * 2;
         return {
           prompt: `As ${R.aJob}, you work <strong>${h} hours per week</strong> at <strong>${R.money(w)} per hour</strong>. You get paid <strong>every 2 weeks</strong>. What is your <strong>gross pay</strong> on one paycheck?`,
