@@ -801,3 +801,7 @@ html.text-xl { font-size: 130%; }
 .minwage-list { margin: 6px 0; }
 .minwage-list summary { cursor: pointer; font-weight: 600; }
 .minwage-list tr.picked td { background: #e6f2e6; font-weight: 600; }
+.bud-pct { padding-left: 8px; color: #475569; font-variant-numeric: tabular-nums; min-width: 3.5em; }
+.bud-groups { border-collapse: collapse; margin: 8px 0; font-size: .92rem; width: 100%; }
+.bud-groups th, .bud-groups td { border-bottom: 1px solid #e2e8f0; padding: 3px 6px; text-align: left; }
+.bud-groups th { font-size: .82rem; color: #475569; }
