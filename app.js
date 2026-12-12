@@ -1093,7 +1093,7 @@
     const F = S.final, ms = (x) => (typeof x === "number" ? x : new Date(x).getTime()), start = ms(S.started), end = ms((F && F.when) || Date.now());
     if (!isFinite(start) || !isFinite(end)) return "";
     const used = Math.max(0, end - start), awayT = awayMs(), br = (S.breaks || []).filter((b) => b.back).reduce((t, b) => t + (b.back - b.at), 0);
-    return `<p class="time-line">⏱️ <strong>Time used:</strong> ${fmtDur(used)} · <strong>Away from the exam:</strong> ${fmtDur(awayT)} · <strong>On the exam:</strong> ${fmtDur(Math.max(0, used - awayT - br))}${br ? ` · <strong>Breaks:</strong> ${fmtDur(br)}` : ""}</p>`;
+    return `<p class="time-line">⏱️ <strong>Time used:</strong> ${fmtDur(used)} · <strong>On other tabs, windows, or apps:</strong> ${fmtDur(awayT)} · <strong>On the exam:</strong> ${fmtDur(Math.max(0, used - awayT - br))}${br ? ` · <strong>Breaks:</strong> ${fmtDur(br)}` : ""}</p>`;
   }
   function renderGradeBox(G, el, submitted) {
     const F = S.final;
@@ -1129,7 +1129,7 @@
     const lv = S.leaves || [];
     const acc = accList(), br = S.breaks || [];
     if (acc.length || br.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Accommodations:</strong> ${acc.length ? acc.join(", ") : "none"}${br.length ? ` · <strong>Breaks:</strong> ${br.length}, ${fmtDur(br.reduce((t, b) => t + (b.back - b.at), 0))} in all` : ""}</p>`);
-    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Times the student left the exam (${lv.length}, ${fmtDur(awayMs())} in all):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
+    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Time on other tabs, windows, or apps: ${fmtDur(awayMs())} in all (left the exam ${lv.length} time${lv.length === 1 ? "" : "s"}):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
     if (sub) {
@@ -1741,8 +1741,26 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("rulesYes").addEventListener("click", () => { closeModal("rulesConfirm"); showWiz(2); });
   $("rulesNo").addEventListener("click", () => { closeModal("rulesConfirm"); const s = document.querySelector('.wiz-step[data-step="1"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: "start" }); });
   $("wizBack").addEventListener("click", () => showWiz(wizStep - 1));
+  // right before the exam starts: remind students to close other tabs and windows. A web page can't see other tabs,
+  // but it can tell if this exam is open in another tab (BroadcastChannel) or if another window is in front of it.
+  let tabsOK = false, otherExamTabs = 0;
+  try {
+    const bc = new BroadcastChannel("qls-final-exam");
+    bc.onmessage = (e) => { if (e.data === "ping") bc.postMessage("pong"); else if (e.data === "pong") otherExamTabs++; };
+    bc.postMessage("ping");
+  } catch (e) { /* older browsers */ }
+  function showTabsCheck() {
+    const w = [];
+    if (otherExamTabs) w.push("This exam is open in another tab. Close the other one.");
+    if (!document.hasFocus()) w.push("Another window or app is in front of this exam. Close it.");
+    $("tabsWarn").hidden = !w.length; $("tabsWarn").textContent = w.join(" ");
+    openModal("tabsConfirm"); $("tabsNo").focus();
+  }
+  $("tabsYes").addEventListener("click", () => { closeModal("tabsConfirm"); tabsOK = true; $("startBtn").click(); });
+  $("tabsNo").addEventListener("click", () => closeModal("tabsConfirm"));
   $("startBtn").addEventListener("click", () => {
     for (let n = 1; n <= WIZ_N; n++) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
+    if (!tabsOK && !window.QLS_ALL_QUESTIONS) return showTabsCheck();
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
     if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (60–71)."; return; }
     if (!styleOf()) { showWiz(4); return wizMsg("Pick your investment style."); }
