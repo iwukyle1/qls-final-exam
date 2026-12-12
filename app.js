@@ -1053,8 +1053,8 @@
   }
   const accCodeOK = (code) => codeOK(code, "qls-acc:", CFG.accPinHash);
   // the accommodations panel appears only after the student agrees to the rules (stay on the exam)
-  const showAccPanel = () => { $("accPanel").hidden = !$("ackLeave").checked; if ($("accPanel").hidden) { $("accPanel").open = false; $("accFields").disabled = true; } };
-  $("ackLeave").addEventListener("change", showAccPanel);
+  const showAccPanel = () => { $("accPanel").hidden = !$("ackLeave").checked; $("accWait").hidden = $("ackLeave").checked; if ($("accPanel").hidden) { $("accPanel").open = false; $("accFields").disabled = true; } };
+  $("ackLeave").addEventListener("change", showAccPanel); showAccPanel();
   $("accPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("accUnlock").click(); });
   $("accUnlock").addEventListener("click", async () => {
     const code = $("accPin").value.trim(); $("accPin").value = "";
@@ -1092,7 +1092,7 @@
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
     }
-    if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 3, then check the box to show you understand and accept them."; return; }
+    if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 1, then check the box to show you understand and accept them."; return; }
     if (needFS()) goFS();
     S.period = $("periodIn").value;
     S.started = Date.now();
