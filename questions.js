@@ -730,7 +730,7 @@ window.EXAM_SECTIONS = [
           `<strong>Employer match:</strong> your employer adds dollar-for-dollar up to 4% of your salary (${R.money(E)} a month), a typical 401(k) match. You get it only if you put in at least that much.`,
           st ? `<strong>Growth:</strong> about ${gTxt} a year, compounded monthly: the expected rate for your investment style, ${st.expert}'s ${st.mix} (${st.growth}, minus fees of ${st.fee}). Real years go up and down. Its worst year was about −${st.drop}% (${st.worstYr}).` : `<strong>Growth:</strong> 10% a year, compounded monthly: the S&P 500's historical average since 1928 (with dividends). Real years go up and down, and some years lose money. After inflation, it's about 7% a year.`,
           st ? `<strong>Fees:</strong> ${st.fee} a year, already taken out of the growth rate.` : `<strong>Fees:</strong> a low-cost S&P 500 index fund, so fees are tiny and left out.`,
-          `<strong>Inflation:</strong> prices rise over time, so ${d0(FV)} in the future will buy less than it would today. That's one more reason to invest more as your pay grows.`,
+          `<strong>Inflation:</strong> the cost of living goes up about 3% a year, so ${d0(FV)} in the future will buy less than it would today. That's one more reason to invest more as your pay grows.`,
           `<strong>Taxes:</strong> a traditional 401(k) is taxed when you take money out in retirement, so you'll keep a little less than the total.`,
           `<strong>Not counted:</strong> Social Security, a home you own, and anything you save outside your 401(k). These would add to your net worth.`];
         const reveal = `<div class="rd-head">🏖️ Your Retirement Day at age ${retire}</div>
@@ -962,11 +962,11 @@ window.EXAM_CHOICES = [
     orman: 'Orman says this is why she wants an 8-month emergency fund: so a job loss never forces you into debt or into your retirement money.',
     ask: (L) => `At age 40, your company closes and it takes <strong>4 months</strong> to find a new job. Your health insurance ends with the job, so you keep it with <strong>COBRA</strong>: the full price, about <strong>${L.m(L.cobraMo)} a month</strong>. How do you get through it?`,
     options: [
-      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - L.cobra,
+      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cobra,
         note: "Best choice: your fund carries you, and your 401(k) keeps growing untouched." },
-      { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12) - L.cobra,
+      { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12) - L.cobra,
         note: "Three years of credit card payments at 24% take a big bite out of what you could invest." },
-      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40) - L.cobra,
+      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40) - L.cobra,
         note: "Worst choice: you pay a penalty and taxes, and that money never gets to grow again." },
     ] },
   { id: "lc_tip", after: "i5", emoji: "🪙", title: "A hot tip",
@@ -1001,7 +1001,7 @@ window.EXAM_CHOICES = [
     options: [
       { key: "stay", label: "Keep investing every month.", eff: () => 0,
         note: "Markets have always recovered, and you kept buying while prices were low." },
-      { key: "pause", label: "Stop investing for 2 years.", eff: (L) => -L.gstream(L.M, 45, 47),
+      { key: "pause", label: "Stop investing for 2 years.", eff: (L) => -L.gsum(L.Mat, 45, 47),
         note: "You missed buying while prices were low." },
       { key: "sell", label: "Sell everything and buy back in 2 years.", eff: (L) => -((L.style ? L.style.drop : 30) / 100) * L.bal(45) * L.grow(L.R - 45),
         note: "Selling locked in the 30% loss, and you missed the recovery." },
