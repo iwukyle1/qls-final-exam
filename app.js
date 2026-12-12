@@ -750,11 +750,9 @@
   // calculator + rounding instructions shown on every calculation question
   function calcNote(q) {
     const d = q.decimals;
-    const round = d === 2 ? (q.unit === "$" ? "Round to the nearest hundredth (the nearest cent)." : q.unit === "%" ? "Round to the nearest hundredth of a percent." : "Round to the nearest hundredth.")
+    const round = d === 2 ? (q.unit === "$" ? "Round to the nearest cent." : q.unit === "%" ? "Round to the nearest hundredth of a percent." : "Round to the nearest hundredth.")
       : d === 0 ? (q.unit === "$" ? "Round to the nearest dollar." : "Round to the nearest whole number.") : `Round to ${d} decimal place${d === 1 ? "" : "s"}.`;
-    const within = q.tolNote ? q.tolNote : q.tol >= 1 ? `Answers within ${money(q.tol).replace(/\.00$/, "")} count as correct.`
-      : q.tol < 0.5 ? `Answers within ${q.unit === "$" ? "$0.01" : "0.01"} count as correct, so small rounding differences won't be marked wrong.` : "";
-    return `<p class="calc-note">🧮 You may use a calculator. ${round} ${within}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}</p>`;
+    return `<p class="calc-note">🧮 ${round}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}</p>`;
   }
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
@@ -774,7 +772,7 @@
     const cls = S.locked ? (earned(q) === q.points ? "q-right" : earned(q) > 0 ? "q-part" : "q-wrong") : st === "right" ? "q-right" : st === "out" ? "q-wrong" : st === "retry" ? "q-retry" : "";
     const checkBtn = !S.locked && maxChecksOf(q) > 0 && (st === "open" || st === "retry")
       ? `<button class="btn small-btn check-btn" type="button" data-check="${q.id}">${st === "retry" ? "Check again" : "Check"}</button>${cpen() > 0 ? `<span class="check-warn">⚠️ A wrong check takes ${penTxt(cpen())} off your score. A correct check costs nothing.</span>` : ""}` : "";
-    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${speakBtn(`q-${q.id}`)}${q.prompt}${q.goal ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}" aria-live="polite">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
+    return `<article class="q ${cls}${q.big ? " q-big" : ""}" id="q-${q.id}"><div class="q-top"><span class="q-num">${q.n}</span><div class="q-prompt">${speakBtn(`q-${q.id}`)}${q.prompt}${q.goal && (st === "right" || S.locked) ? `<p class="q-goal">🎯 <strong>Multimillionaire move:</strong> ${q.goal}</p>` : ""}</div><span class="q-pts">${q.points} pts</span></div>${body}<div class="q-foot">${checkBtn}<div class="fb" id="fb-${q.id}" aria-live="polite">${fb}</div></div>${S.locked && CFG.showKeyAfterSubmit ? keyBlock(q) : ""}</article>`;
   }
   function feedback(q, st) {
     const c = checksOf(q);
@@ -933,7 +931,13 @@
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
     $("stepLabel").innerHTML = s.kind === "q" ? `Question <strong>${s.q.n}</strong> of ${Q.length} <span class="muted">· Chapter ${si}</span>` : s.kind === "lc" ? `🔀 Life choice <span class="muted">· not graded</span>` : `🏁 All done: review or submit`;
     const blank = Q.filter((q) => !answered(q));
-    $("stepJump").innerHTML = `<option value="">Go to a question…</option>` + Q.map((q) => `<option value="${q.id}"${S.stepAt === q.id ? " selected" : ""}>${answered(q) ? "✓" : "○"} Question ${q.n}</option>`).join("");
+    // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
+    const fin = (S.choices && S.choices.final) || {};
+    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} Question ${x.q.n}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (no points)` : "🏁 Review &amp; submit"}</option>`;
+    $("stepJump").innerHTML = `<option value="">Go to a step…</option>` + SECTIONS.map((sec, k) => {
+      const list = STEPS.filter((x) => x.sec === sec.id && x.kind !== "end");
+      return list.length ? `<optgroup label="Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
+    }).join("") + optOf(STEPS[STEPS.length - 1]);
     $("stepLeft").textContent = s.kind === "end" ? (blank.length ? `${blank.length} question${blank.length === 1 ? "" : "s"} still blank: ${blank.map((q) => q.n).join(", ")}` : "Every question is answered.") : "";
     currentSec = s.sec; markCurrent();
     if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && isCalcQ(s.q));
