@@ -409,13 +409,17 @@
     H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)), L.start, rentEnd);
     H.delta = H.rentDelta;
     if (buying) {
-      const loan = priceB * 0.9, r = 0.072 / 12, n = 360, pmt = loan * r / (1 - Math.pow(1 + r, -n));
+      // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
+      const term = ch.mortTerm === "15" ? 15 : 30; H.term = term;
+      const loan = priceB * 0.9, r = (term === 15 ? 0.065 : 0.072) / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
       const maint = { condo: 0.004, town: 0.006, house: 0.01 }[hType], hoa = { condo: 350, town: 250, house: 0 }[hType];
       const bal = (k) => (k >= n ? 0 : loan * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1));
-      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < 108 ? loan * 0.005 / 12 : 0); };
+      const pmiMonths = term === 15 ? 48 : 108; // about how long until you own 20% of the home
+      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
       const yrs = R - hAge, equity = priceB * Math.pow(1 + RAISE, yrs) - bal(Math.round(yrs * 12));
       H.pmt = pmt; H.monthly = cost(hAge); H.equity = equity; H.buyBudget = baseRent(hAge);
-      H.buyDelta = equity - priceB * 0.13 * grow(yrs) - gsum((age) => Math.max(0, cost(age) - baseRent(age)), hAge, R);
+      // once the mortgage is paid off, the payment you used to make gets invested
+      H.buyDelta = equity - priceB * 0.13 * grow(yrs) - gsum((age) => Math.max(0, cost(age) - baseRent(age)) - (Math.round((age - hAge) * 12) >= n ? pmt : 0), hAge, R);
       H.delta += H.buyDelta;
     }
     L.home = H;
@@ -440,8 +444,8 @@
         if (!ch.aptType && !ch.homeType) return { c, opt: null, delta: 0 };
         const H = L.home, nm = { condo: "condo", town: "townhome", house: "single-family home" }[H.type];
         const first = H.apt === "single" ? `my own 1-bedroom in ${H.city.name}` : `a shared apartment in ${H.city.name}`;
-        const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)})` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
-        const note = H.buying ? `About ${L.m(H.monthly)} a month at first. The mortgage payment stays the same while your pay grows, and the home is worth about ${L.m(H.equity)} to you on Retirement Day.` : "Rent goes up every year, and you never build home equity.";
+        const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)}, ${H.term}-year mortgage)` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
+        const note = H.buying ? `About ${L.m(H.monthly)} a month at first. ${H.age + H.term < L.R ? `The mortgage is paid off at age ${H.age + H.term}, and then you invest what you used to pay each month. ` : "The mortgage payment stays the same while your pay grows. "}You own a home worth about ${L.m(H.equity)} on Retirement Day.` : "Rent goes up every year, and you never build home equity.";
         return { c, opt: { key: "home", label, note }, delta: H.delta };
       }
       if (c.kids) {
@@ -478,7 +482,8 @@
         body += `<div class="lc-fields"><label>Age you buy <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
           <label>Bathrooms <select data-lc="homeBaths"${dis}>${[1, 1.5, 2, 2.5, 3, 3.5].map((b) => `<option value="${b}"${H.baths === b ? " selected" : ""}>${b}</option>`).join("")}</select></label></div>`;
-        body += `<p class="muted">Estimated price: <strong>${L.m(H.price0)}</strong> today, about <strong>${L.m(H.priceB)}</strong> at age ${H.age}. Down payment and closing costs: ${L.m(H.priceB * 0.13)}. Monthly cost at first: about <strong>${L.m(H.monthly)}</strong> (mortgage ${L.m(H.pmt)}, plus taxes, insurance, upkeep${H.type !== "house" ? ", HOA" : ""}, and mortgage insurance). Your housing budget at ${H.age}: about ${L.m(H.buyBudget)} a month.</p>`;
+        body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", "30-year fixed at about 7.2%: a smaller monthly payment, but much more interest."], ["15", "15-year fixed at about 6.5%: a bigger monthly payment, but the home is paid off in half the time."]]);
+        body += `<p class="muted">Estimated price: <strong>${L.m(H.price0)}</strong> today, about <strong>${L.m(H.priceB)}</strong> at age ${H.age}. Down payment and closing costs: ${L.m(H.priceB * 0.13)}. Monthly cost at first: about <strong>${L.m(H.monthly)}</strong> (${H.term}-year mortgage ${L.m(H.pmt)}, plus taxes, insurance, upkeep${H.type !== "house" ? ", HOA" : ""}, and mortgage insurance). Your housing budget at ${H.age}: about ${L.m(H.buyBudget)} a month.</p>`;
       }
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
