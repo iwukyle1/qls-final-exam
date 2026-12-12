@@ -70,10 +70,14 @@
   const stateOf = (C) => STATES[(C.name || "").split(", ").pop()] || C.name;
   const chiOf = () => (window.EXAM_CITIES || [])[0] || { rent2: 2011, goods: 107.3, col: 103.6 }; // Chicago, the starting point
   const cityOf = () => (window.EXAM_CITIES || [])[Number(S && S.city) || 0] || { name: "Chicago, IL", pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15 };
+  // teachers earn what the local public school district's contract pays a first-year teacher
+  const isTeacher = (c) => c.id === "teach" || (c.id === "custom" && /\bteacher\b/i.test(c.title || "") && !/assistant|aide|substitute|preschool|professor/i.test(c.title || ""));
+  const teachStart = (C) => (window.EXAM_TEACHER_START || {})[C.name];
   const localize = (c, C) => {
     C = C || cityOf(); const p = C.pay || 1;
     const wage = c.inSchool ? C.minWage || SCHOOL_JOB.wage : Math.round(c.wage * p * 4) / 4; // in school: the local minimum wage
-    return Object.assign({}, c, { salary: Math.round(c.salary * p / 100) * 100, wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
+    const T = isTeacher(c) ? teachStart(C) : null;
+    return Object.assign({}, c, { salary: T ? T.pay : Math.round(c.salary * p / 100) * 100, district: T ? T.district : undefined, wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
   };
   const atStart = (c, C) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }), C);
   function careerOf() {
@@ -1281,7 +1285,7 @@
     let inc = "";
     if (picked) {
       const cH = careerOf(), cC = careerIn(CHI), FH = window.EXAM_FINANCE(cH), FC = window.EXAM_FINANCE(cC);
-      inc = `<tr><td>💼 Your pay as ${esc(aCareer(cH))}</td><td><strong>${money0(cH.salary)} a year</strong>, ${money0(FH.takeHome)} a month after taxes</td>${here ? `<td>${money0(cC.salary)} a year, ${money0(FC.takeHome)} a month</td>` : ""}</tr>`;
+      inc = `<tr><td>💼 Your pay as ${esc(aCareer(cH))}${cH.district ? `<br><span class="small">first-year pay at ${esc(cH.district)}</span>` : ""}</td><td><strong>${money0(cH.salary)} a year</strong>, ${money0(FH.takeHome)} a month after taxes</td>${here ? `<td>${money0(cC.salary)} a year, ${money0(FC.takeHome)} a month</td>` : ""}</tr>`;
     }
     $("cityNote").innerHTML = `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "Argo is in the Chicago area."}</strong></p>
       <ul class="city-facts">
@@ -1310,7 +1314,7 @@
   });
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
