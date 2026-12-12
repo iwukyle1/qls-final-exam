@@ -805,3 +805,5 @@ html.text-xl { font-size: 130%; }
 .bud-groups { border-collapse: collapse; margin: 8px 0; font-size: .92rem; width: 100%; }
 .bud-groups th, .bud-groups td { border-bottom: 1px solid #e2e8f0; padding: 3px 6px; text-align: left; }
 .bud-groups th { font-size: .82rem; color: #475569; }
+.grade-table tr.sub-row td { border-top: 2px solid #cbd5e1; }
+.time-line { margin: 6px 0 0; font-size: .92rem; }
