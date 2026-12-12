@@ -887,6 +887,13 @@
     const wrong = wrongChecks(), checkPen = wrong * cpen();
     return { secs, raw, leaves, penalty, awayText, wrong, checkPen, got: Math.max(0, raw - penalty - checkPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
   }
+  // time on the exam, time away from it, and breaks
+  function timeLine() {
+    const F = S.final, ms = (x) => (typeof x === "number" ? x : new Date(x).getTime()), start = ms(S.started), end = ms((F && F.when) || Date.now());
+    if (!isFinite(start) || !isFinite(end)) return "";
+    const used = Math.max(0, end - start), awayT = awayMs(), br = (S.breaks || []).filter((b) => b.back).reduce((t, b) => t + (b.back - b.at), 0);
+    return `<p class="time-line">⏱️ <strong>Time used:</strong> ${fmtDur(used)} · <strong>Away from the exam:</strong> ${fmtDur(awayT)} · <strong>On the exam:</strong> ${fmtDur(Math.max(0, used - awayT - br))}${br ? ` · <strong>Breaks:</strong> ${fmtDur(br)}` : ""}</p>`;
+  }
   function renderGradeBox(G, el, submitted) {
     const F = S.final;
     const total = Math.round(G.got * 10) / 10;
@@ -894,9 +901,10 @@
       <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
       <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}</tbody>
-      ${G.leaves ? `<tr class="leave-row"><td>⚠️ Left the exam ${G.leaves} time${G.leaves === 1 ? "" : "s"} (new tab, window, app, minimized, or full screen exit)</td><td class="num">${G.awayText} away</td><td class="num"><b>−${ptsTxt(G.penalty)}</b></td></tr>` : ""}
-      ${G.checkPen ? `<tr class="leave-row"><td>❌ Wrong checks: ${G.wrong} (${penTxt(cpen())} off each)</td><td class="num"></td><td class="num"><b>−${ptsTxt(G.checkPen)}</b></td></tr>` : ""}
-      <tfoot><tr><td>Total</td><td></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>`;
+      <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
+      <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${G.checkPen ? "−" + ptsTxt(G.checkPen) : "0"}</b></td></tr>
+      <tr class="leave-row"><td>⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${G.leaves} time${G.leaves === 1 ? "" : "s"}${penaltyEach() ? ` (${ptsTxt(penaltyEach())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}</td><td class="num">${G.awayText} away</td><td class="num"><b>${G.penalty ? "−" + ptsTxt(G.penalty) : "0"}</b></td></tr>
+      <tfoot><tr><td>Total</td><td class="num"><b>${((total / G.total) * 100).toFixed(1)}%</b></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>${timeLine()}`;
   }
 
   function renderPrintSheet() {
@@ -918,7 +926,7 @@
     const lv = S.leaves || [];
     const acc = accList(), br = S.breaks || [];
     if (acc.length || br.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Accommodations:</strong> ${acc.length ? acc.join(", ") : "none"}${br.length ? ` · <strong>Breaks:</strong> ${br.length}, ${fmtDur(br.reduce((t, b) => t + (b.back - b.at), 0))} in all` : ""}</p>`);
-    if (lv.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Times the student left the exam (${lv.length}, ${fmtDur(awayMs())} in all):</strong> ${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
+    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Times the student left the exam (${lv.length}, ${fmtDur(awayMs())} in all):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
     if (sub) {
