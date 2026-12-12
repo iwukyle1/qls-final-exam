@@ -815,6 +815,8 @@ window.EXAM_SECTIONS = [
 //   earnings (SSA); taxable pay tops out at $184,500. Full benefit at 67; 70% at 62, 124% at 70.
 //   S&P 500 yearly total returns with dividends, 1928–2025 (Aswath Damodaran, NYU Stern, histretSP, January 2026).
 //   Child care: $13,184 a year, the 2025 national average (Child Care Aware of America), adjusted for each city's prices.
+//   Vacations, per person, one week: U.S. about $1,991 (Chime, 2025); abroad: the same week with a $1,217 international
+//   round-trip flight instead of a $290 domestic one, about $2,918; a staycation (day trips, eating out) about $500 (estimate).
 //   Layoff at 55: about 28% of stable, longtime workers are laid off between 50 and retirement, and only 1 in 10 of
 //   those pushed out ever earn as much again (ProPublica and the Urban Institute, 2018, Health and Retirement Study).
 //   Divorce: about 4 in 10 of today's first marriages are expected to end in divorce (Institute for Family Studies, 2025);
@@ -822,6 +824,7 @@ window.EXAM_SECTIONS = [
 //   a court battle about $15,000–$30,000 per spouse (National Law Review, 2026).
 window.EXAM_RETIRE = {
   limit: { base: 24500, c50: 8000, c6063: 11250 }, bend: [1286, 7749], ssBase: 184500, withdraw: 0.04,
+  vacation: { stay: 500, us: 1991, intl: 2918 },
   care: 13184, layoff55Odds: 0.28, divorceOdds: 0.4, divorceAfter: 12, mediate: 5500, court: 22500,
   sp: { 1928: 43.81, 1929: -8.30, 1930: -25.12, 1931: -43.84, 1932: -8.64, 1933: 49.98, 1934: -1.19, 1935: 46.74, 1936: 31.94, 1937: -35.34,
     1938: 29.28, 1939: -1.10, 1940: -10.67, 1941: -12.77, 1942: 19.17, 1943: 25.06, 1944: 19.03, 1945: 35.82, 1946: -8.43, 1947: 5.20,
@@ -835,6 +838,18 @@ window.EXAM_RETIRE = {
     2018: -4.23, 2019: 31.21, 2020: 18.02, 2021: 28.47, 2022: -18.04, 2023: 26.06, 2024: 24.88, 2025: 17.78 },
 };
 window.EXAM_CHOICES = [
+  { id: "lc_vacation", after: "s1", emoji: "🏖️", title: "Vacations",
+    ramsey: 'Ramsey says to pay cash for vacations by saving up for them ahead of time, never with a credit card.',
+    orman: 'Orman says never put a trip on a credit card you can\'t pay off right away.',
+    ask: (L) => `How often will you take a vacation or staycation? Every trip costs money for you, your spouse if you marry, and your kids while they live at home. It comes out of what you could invest.`,
+    story: (L) => `A one-week trip in the U.S. costs about ${L.m(1991 * L.K)} per person, and a week abroad about ${L.m(2918 * L.K)} (the same trip with a $1,217 international flight instead of a $290 domestic one). A staycation (day trips and eating out near home) is about ${L.m(500 * L.K)} per person. Prices go up 3% a year.`,
+    sub: { key: "vacType", def: "us", q: "Where will you go?", opts: [["stay", "Staycations close to home."], ["us", "Trips in the U.S."], ["intl", "Trips to other countries."], ["both", "Both: some in the U.S., some in other countries."]] },
+    options: [
+      { key: "yr1", label: "Every year.", eff: (L) => L.vacEff(1), note: "Great memories every year, but it's the biggest cost." },
+      { key: "yr2", label: "Every other year.", eff: (L) => L.vacEff(0.5), note: "Half the cost, and you still travel regularly." },
+      { key: "yr3", label: "Every 3 years.", eff: (L) => L.vacEff(1 / 3), note: "A big trip now and then, and more stays invested." },
+      { key: "never", label: "Never.", eff: () => 0, note: "The most money invested, but life is about more than money." },
+    ] },
   { id: "lc_roth", after: "t1", emoji: "🏦", title: "Roth or traditional 401(k)?",
     ramsey: 'Ramsey recommends a Roth 401(k) when your job offers one, so your money grows tax-free.',
     orman: 'Orman is a big fan of Roth accounts: pay the tax now and never pay tax on the growth.',
