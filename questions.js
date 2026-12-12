@@ -146,17 +146,57 @@ window.EXAM_TAX = {
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
   federal(salary) { const ti = Math.max(0, salary - this.STD); let lo = 0, t = 0; for (const [hi, r] of this.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
 };
+// Health and dental care (2026). Worker share of employer premiums, per month:
+//   KFF 2026 Employer Health Benefits Survey: workers pay $1,672 a year for single coverage and $7,471 for family.
+//   Public employers (teachers, police): workers pay 14% of single and 29% of family premiums vs. 22% and 33% in
+//   private industry (BLS), so about $88 and $548. Union workers in private industry pay about 20% and 21% (BLS
+//   2023), so about $126 and $396. Dental (typical employer plan, worker share): about $20 single, $60 family.
+//   Out-of-pocket care (copays, deductibles, prescriptions, dental visits): $1,632 a person in 2024 (CMS) = $136 a month.
+//   Premiums grow about 5% a year (KFF 2026); out-of-pocket costs about 3.3% a year (CMS projections 2026-2033).
+//   Retirement: Fidelity's 2026 estimate is $185,500 for one 65-year-old ($371,000 for a couple), on Medicare.
+//   Before 65 (no Medicare yet): the full single premium, $9,804 a year (KFF 2026), plus out-of-pocket costs.
+//   Payroll premiums come out before taxes (a Section 125 plan), so they lower taxable pay.
+window.EXAM_HEALTH = {
+  plans: { private: { single: 139, family: 623 }, public: { single: 88, family: 548 }, union: { single: 126, family: 396 } },
+  dental: { single: 20, family: 60 }, oop: 136, fullSingle: 9804,
+  growth: { premium: 0.05, oop: 0.033 }, retire: { single: 185500, couple: 371000, medicareAge: 65 },
+};
+// Unions. Yearly raises: contract (union) jobs about 3.5% a year, between union first-year raises before 2020
+// (about 3.2%) and in 2025 (5.0%, Bloomberg Law); jobs without a contract about 2.6% (the average salary-structure
+// raise employers planned for 2026, Mercer). Union pay vs. all workers in the same field (BLS median weekly
+// earnings by union affiliation): construction trades 2024 union $1,492, all $1,017, non-union $974; installation,
+// maintenance and repair 2022 union $1,346, all $1,043, non-union $1,007; healthcare support 2024 union $796,
+// all $753, non-union $750. Union dues are about 1.5% of pay (an estimate; locals differ).
+// Public school teachers can't bargain contracts in Texas or Georgia; Atlanta police can't either.
+window.EXAM_UNION = {
+  raise: { contract: 0.035, none: 0.026 }, dues: 0.015,
+  noTeacherContract: ["TX", "GA"], noPoliceContract: ["GA"],
+  groups: {
+    construction: { name: "construction trades", union: 1492, all: 1017, non: 974, year: 2024, example: "IBEW, Carpenters, Laborers" },
+    repair: { name: "installation, maintenance, and repair", union: 1346, all: 1043, non: 1007, year: 2022, example: "UA pipefitters, SMART sheet metal workers" },
+    health: { name: "healthcare support", union: 796, all: 753, non: 750, year: 2024, example: "SEIU healthcare locals" },
+  },
+  byId: { elec: "construction", carp: "construction", hvac: "repair", med: "health" },
+  match: [
+    [/electric|carpent|plumb|pipefit|weld|iron ?work|sheet metal|construct|mason|brick|roof|drywall|glazier|concrete|laborer|operating engineer/i, "construction"],
+    [/hvac|mechanic|repair|maintenance|elevator|line ?(worker|man)|millwright/i, "repair"],
+    [/medical assistant|nursing assistant|\bcna\b|home health|phlebot|patient care|orderl/i, "health"],
+  ],
+};
 window.EXAM_FINANCE = function (c) {
   const p = window.EXAM_PATHS[c.path] || window.EXAM_PATHS.bach;
   const i = p.rate / 100 / 12, n = 120;
   const payment = Math.round(((p.debt * i) / (1 - Math.pow(1 + i, -n))) * 100) / 100;
   // Taxes taken out of a single filer's pay: federal income tax (2026 brackets after the standard deduction),
   // Social Security (6.2% up to the 2026 wage base) and Medicare (1.45%), and state + city income tax for where you live.
-  const T = window.EXAM_TAX, s = c.salary;
-  const federal = T.federal(s), fica = Math.min(s, T.ssBase) * 0.062 + s * 0.0145, state = s * (c.inc == null ? 0.0495 : c.inc);
-  const takeHome = Math.round((s - federal - fica - state) / 12 / 10) * 10;
+  // Health and dental premiums come out of each paycheck before taxes.
+  const HL = window.EXAM_HEALTH, plan = HL.plans[c.healthPlan] || (c.public ? HL.plans.public : HL.plans.private);
+  const health = { medical: plan.single, dental: HL.dental.single, total: plan.single + HL.dental.single, plan: c.healthPlan || (c.public ? "public" : "private") };
+  const T = window.EXAM_TAX, s = c.salary, taxable = s - 12 * health.total;
+  const federal = T.federal(taxable), fica = Math.min(taxable, T.ssBase) * 0.062 + taxable * 0.0145, state = taxable * (c.inc == null ? 0.0495 : c.inc);
+  const takeHome = Math.round((taxable - federal - fica - state) / 12 / 10) * 10;
   const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12) };
-  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, taxes, startAge: p.startAge || 22 };
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, taxes, health, startAge: p.startAge || 22 };
 };
 // Budget minimums for needs (Chicago area, sharing a 2-bedroom apartment, Dec 2026) and the savings goal.
 //   rent: half of a typical Chicago 2-bedroom (about $1,870–$2,070 a month in 2026) plus utilities
@@ -165,13 +205,13 @@ window.EXAM_FINANCE = function (c) {
 //   phone: a phone plan plus a share of home internet
 // These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
 // and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
-window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 350, phone: 100, saveShare: 0.10 };
+window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 350, phone: 100, health: 136, saveShare: 0.10 }; // health: out-of-pocket care (CMS 2024 average)
 
 window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
     story: "You graduated! You work as <strong>{aJob}</strong>{goal} and take community college classes. Payday is here." },
   { id: "budget", age: 19, emoji: "🏠", title: "Plan Your Budget & Your Debt", short: "Budget", badge: "Budget Boss",
-    story: "To become {aCareer}, you'll do <strong>{path}</strong>. Student loans: about <strong>{debt}</strong>. Pay once trained: <strong>{salary} a year</strong> (<strong>{takeHome} a month</strong> after taxes)." },
+    story: "To become {aCareer}, you'll do <strong>{path}</strong>. Student loans: about <strong>{debt}</strong>. Pay once trained: <strong>{salary} a year</strong> (<strong>{takeHome} a month</strong> after taxes and health &amp; dental insurance)." },
   { id: "taxes", age: 20, emoji: "🧾", title: "Tax Season", short: "Taxes", badge: "Tax Pro",
     story: "It's April. You file your own taxes for the first time." },
   { id: "credit", age: 21, emoji: "🚗", title: "Your First Car & Credit", short: "Credit", badge: "Credit Champion",
@@ -290,19 +330,19 @@ window.EXAM_SECTIONS = [
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
         const saveMin = Math.ceil(F.takeHome * B0.saveShare);
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
-        const keys = ["rent", "food", "transport", "phone"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
+        const keys = ["rent", "food", "transport", "phone", "health"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
         const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
         const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : R.goodsF || 1)) / 10) * 10));
         return {
-          prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong>. Follow all 4 rules:
+          prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong> (after taxes and ${R.money(F.health.total)} for health &amp; dental insurance). Follow all 4 rules:
             <ol class="bud-rules">
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
-              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}.${tight ? " <em>(Tight pay: roommates and the bus.)</em>" : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
               <li><strong>Save:</strong> at least ${R.money(saveMin)} (10%).</li>
             </ol>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin,
-          mins: { rent: B.rent, food: B.food, transport: B.transport, phone: B.phone },
+          mins: { rent: B.rent, food: B.food, transport: B.transport, phone: B.phone, health: B.health },
         };
       } },
 
@@ -662,7 +702,7 @@ window.EXAM_SECTIONS = [
              left > 0 ? `<strong>Start investing while you pay off your loans.</strong> Investing the ${d0(left)} a month left after your loan payment, plus your employer's match, would add about ${d0(early)} by age ${retire}.` : `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can start investing earlier.`,
              `<strong>Invest more every time you get a raise.</strong> This plan assumes your pay never goes up, so raises are your easiest path to more.`];
         const assumptions = [
-          `<strong>Your pay:</strong> you earn about ${d0(F.salary)} a year (${d0(F.takeHome)} a month after taxes) for your whole career, with <em>no raises</em>. Real pay usually rises, so this is a cautious guess.`,
+          `<strong>Your pay:</strong> you earn about ${d0(F.salary)} a year (${d0(F.takeHome)} a month after taxes and health insurance) for your whole career, with <em>no raises</em>. Real pay usually rises, so this is a cautious guess.`,
           `<strong>Student loans:</strong> about ${d0(F.debt)}, the typical amount for your path, on the standard 10-year federal plan at ${F.rate}% (this year's federal rate for ${F.rate > 7 ? "graduate" : "undergraduate"} loans): ${R.money(P)} a month.`,
           `<strong>Employer match:</strong> your employer adds dollar-for-dollar up to 4% of your salary (${R.money(E)} a month), a typical 401(k) match. You get it only if you put in at least that much.`,
           `<strong>Growth:</strong> 10% a year, compounded monthly: the S&P 500's historical average since 1928 (with dividends). Real years go up and down, and some years lose money. After inflation, it's about 7% a year.`,
@@ -713,6 +753,15 @@ window.EXAM_SECTIONS = [
 // Life choices (choose your own adventure). Not graded. Each card shows a short question ("ask");
 // the longer explanation ("story") is in a "How this is figured" dropdown, to keep the exam near 50 minutes.
 window.EXAM_CHOICES = [
+  { id: "lc_union", after: "b3", emoji: "🤝", title: "Union job or non-union job?", union: true,
+    ask: (L) => `Two employers want to hire you as ${L.union.as}. One is a <strong>union</strong> shop with a contract; the other is <strong>non-union</strong>. Which job do you take?`,
+    story: (L) => `Union pay compares BLS median weekly earnings for ${L.union.g.name} (${L.union.g.year}): union members $${L.union.g.union.toLocaleString()}, all workers $${L.union.g.all.toLocaleString()}, non-union $${L.union.g.non.toLocaleString()}. Contract raises are about ${(L.union.rU * 100).toFixed(1)}% a year; without a contract, about ${(L.union.rN * 100).toFixed(1)}%. Union members pay dues (about 1.5% of pay) and usually pay less for health insurance. These compare all union and non-union workers, so some of the gap comes from things like experience and location, not only the union. Real pay depends on the local and the employer.`,
+    options: [
+      { key: "union", label: (L) => `Union job (like ${L.union.g.example}): about ${L.m(L.union.payU)} a year to start, contract raises of about ${(L.union.rU * 100).toFixed(1)}% a year, dues about ${L.m(L.union.duesMo)} a month, health insurance about ${L.m(L.union.hU)} a month.`, eff: (L) => L.union.effU,
+        note: "A contract sets your raises, benefits, and rules in writing, and you have a say in the next one. Dues pay for bargaining and representation." },
+      { key: "non", label: (L) => `Non-union job: about ${L.m(L.union.payN)} a year to start, raises of about ${(L.union.rN * 100).toFixed(1)}% a year if the company gives them, no dues, health insurance about ${L.m(L.union.hN)} a month.`, eff: (L) => L.union.effN,
+        note: "No dues, but your pay, raises, and benefits are whatever the company decides, and they can change." },
+    ] },
   { id: "lc_hustle", after: "b5", emoji: "🚀", title: "Start a side hustle?", hustle: true,
     buffett: '“The best investment you can make is in yourself.” Learning skills people will pay for raises what you can earn.',
     edelman: 'Edelman stresses investing early and steadily, so extra income put to work young has the most time to grow.',
@@ -885,13 +934,13 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman warns that cashing out retirement accounts early costs penalties and taxes and years of growth.',
     ramsey: 'Ramsey says to cut your budget to the basics, live on your emergency fund, and leave retirement money alone.',
     orman: 'Orman says this is why she wants an 8-month emergency fund: so a job loss never forces you into debt or into your retirement money.',
-    ask: () => `At age 40, your company closes and it takes <strong>4 months</strong> to find a new job. How do you get through it?`,
+    ask: (L) => `At age 40, your company closes and it takes <strong>4 months</strong> to find a new job. Your health insurance ends with the job, so you keep it with <strong>COBRA</strong>: the full price, about <strong>${L.m(L.cobraMo)} a month</strong>. How do you get through it?`,
     options: [
-      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12),
+      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - L.cobra,
         note: "Best choice: your fund carries you, and your 401(k) keeps growing untouched." },
-      { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12),
+      { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12) - L.cobra,
         note: "Three years of credit card payments at 24% take a big bite out of what you could invest." },
-      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40),
+      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gstream(L.M, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40) - L.cobra,
         note: "Worst choice: you pay a penalty and taxes, and that money never gets to grow again." },
     ] },
   { id: "lc_tip", after: "i5", emoji: "🪙", title: "A hot tip",
