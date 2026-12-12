@@ -498,12 +498,13 @@
     ["tuition", `Pay for tuition and fees only (about ${k$(12300)} a year in today's prices). My kids cover housing and food with work, grants, or smaller loans.`, "A middle path: your kids graduate with less debt, and you keep more for retirement."],
     ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
   ];
-  // what the side hustle money does: pays off student loans first, then gets invested
+  // what the side hustle money does: part pays for living expenses and fun; the rest pays off student loans first, then gets invested
+  const HUSTLE_SAVE = 0.10; // at most 10% goes to paying off debt (then to investing); 90% pays for living expenses and fun
   function hustleNote(L) {
     const H = L.hustle, ageTxt = (a) => { const y = Math.floor(a + 1e-9), m = Math.round((a - y) * 12); return m ? `${y} and ${m} month${m === 1 ? "" : "s"}` : String(y); };
     if (!H.opt) return "";
     const sooner = L.free - H.freeAge, endAge = 18 + H.yrs;
-    let t = `It goes to your student loans first: about ${L.m(H.toDebt)} in extra payments${L.start > 18 ? " (what you earn while in school goes to the loans when your payments start)" : ""}. `;
+    let t = `You spend ${Math.round((1 - HUSTLE_SAVE) * 100)}% (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) on living expenses and fun. The other ${Math.round(HUSTLE_SAVE * 100)}% (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) goes to your student loans first: about ${L.m(H.toDebt)} in extra payments${L.start > 18 ? " (what you earn while in school goes to the loans when your payments start)" : ""}. `;
     t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${L.free}, so you start investing your 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
     if (endAge > H.freeAge && sooner > 0.01) t += ` After your loans are paid off, your side hustle money is invested until you stop at age ${endAge}.`;
     return t;
@@ -634,7 +635,7 @@
     L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: 0, freeAge: f.free, toDebt: 0, invested: 0 };
     if (hOpt) {
       const hEnd = Math.round((18 + hYrs) * 12), s0 = Math.round(f.start * 12), fv = (amt, k) => (k < R * 12 ? amt * Math.pow(1 + i, R * 12 - k - 1) : 0);
-      const hAt = (k) => (k >= 18 * 12 && k < hEnd ? hMo * up(k / 12, 18) : 0);
+      const hAt = (k) => (k >= 18 * 12 && k < hEnd ? hMo * HUSTLE_SAVE * up(k / 12, 18) : 0); // the rest pays for living expenses and fun
       let pool = 0; for (let k = 18 * 12; k < Math.min(hEnd, s0); k++) pool += hAt(k);
       let D = F.debt, toDebt = Math.min(pool, D), extraFV = 0, k = s0;
       D -= toDebt; if (pool > toDebt) extraFV += fv(pool - toDebt, s0);
