@@ -104,6 +104,25 @@ window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "b
 // Career pay doesn't start until a student finishes school. Until then they work a part-time job at the
 // Illinois minimum wage ($15.00 an hour since January 1, 2025) or start a side hustle. Paid apprentices earn apprentice pay.
 window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHours: 20 }; // students in school work at most 20 hours a week
+// Teachers: first-year pay with a bachelor's degree from each city's public school district contract or salary
+// schedule (2026-27 unless noted). Used instead of the city's average-pay adjustment for teaching careers.
+window.EXAM_TEACHER_START = {
+  "Chicago, IL": { pay: 74612, district: "Chicago Public Schools", note: "CTU contract, Lane 1 Step 1, with the 7% pension pickup" },
+  "New York, NY": { pay: 71314, district: "NYC Public Schools", note: "UFT contract, bachelor's, from Sept. 14, 2026" },
+  "Los Angeles, CA": { pay: 77000, district: "Los Angeles Unified", note: "UTLA agreement, beginning teacher" },
+  "Dallas, TX": { pay: 68000, district: "Dallas ISD", note: "2026-27 starting teacher pay" },
+  "Houston, TX": { pay: 70000, district: "Houston ISD", note: "2026-27 starting teacher pay" },
+  "Washington, DC": { pay: 63373, district: "DC Public Schools", note: "WTU contract, bachelor's, Step 1" },
+  "Philadelphia, PA": { pay: 57444, district: "School District of Philadelphia", note: "PFT contract, bachelor's, Step 1 (2025-26 $55,771 plus the 3% 2026 raise)" },
+  "Miami, FL": { pay: 53159, district: "Miami-Dade County Public Schools", note: "UTD contract, includes the 6% referendum supplement" },
+  "Atlanta, GA": { pay: 61816, district: "Atlanta Public Schools", note: "T4 bachelor's, Step 1 (2025-26 schedule)" },
+  "Boston, MA": { pay: 71501, district: "Boston Public Schools", note: "BTU contract, bachelor's, Step 1" },
+  "Phoenix, AZ": { pay: 53530, district: "Phoenix Union High School District", note: "Range 1 (bachelor's), Step A" },
+  "Las Vegas, NV": { pay: 57471, district: "Clark County School District", note: "CCEA contract, starting pay" },
+  "Indianapolis, IN": { pay: 55600, district: "Indianapolis Public Schools", note: "IEA contract, minimum salary" },
+  "St. Louis, MO": { pay: 52232, district: "St. Louis Public Schools", note: "AFT Local 420 contract, starting salary" },
+  "Pittsburgh, PA": { pay: 48000, district: "Pittsburgh Public Schools", note: "PFT Local 400 contract, starting salary (about)" },
+};
 
 // Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
 // and monthly take-home pay after federal, Social Security and Medicare, and state + city income taxes.
