@@ -1697,3 +1697,33 @@
   }
   init();
 })();
+
+// on-page zoom: − / + buttons (browser zoom and pinch-zoom also work)
+(function () {
+  const KEY = "qls-zoom", MIN = 0.7, MAX = 2, STEP = 0.1;
+  let z = 1;
+  try { z = Math.min(MAX, Math.max(MIN, parseFloat(localStorage.getItem(KEY)) || 1)); } catch (e) {}
+  const box = document.createElement("div");
+  box.className = "zoom-ctl no-print";
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Zoom");
+  box.innerHTML = '<button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-z="0" class="zoom-pct" title="Reset zoom to 100%">100%</button><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>';
+  document.body.appendChild(box);
+  const pct = box.querySelector(".zoom-pct");
+  const apply = () => {
+    document.documentElement.style.setProperty("--page-zoom", z);
+    document.body.classList.toggle("zoomed", z !== 1);
+    pct.textContent = Math.round(z * 100) + "%";
+    box.querySelector('[data-z="-1"]').disabled = z <= MIN + 0.001;
+    box.querySelector('[data-z="1"]').disabled = z >= MAX - 0.001;
+    try { localStorage.setItem(KEY, z); } catch (e) {}
+  };
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-z]");
+    if (!b) return;
+    const d = +b.dataset.z;
+    z = d === 0 ? 1 : Math.round(Math.min(MAX, Math.max(MIN, z + d * STEP)) * 10) / 10;
+    apply();
+  });
+  apply();
+})();
