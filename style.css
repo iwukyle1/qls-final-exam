@@ -833,3 +833,5 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 
 .ef-box { display: flex; flex-direction: column; }
 .ef-note { font-size: .78rem; color: var(--muted); }
+
+.city-warn, .bud-warn { display: block; background: #fdecea; border: 1px solid #e0a39c; color: #8a1c12; border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
