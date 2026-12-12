@@ -28,6 +28,8 @@ window.EXAM_CONFIG = {
   // full screen), it's recorded and points come off their score.
   leavePenalty: 2,            // points taken off each time a student leaves the exam
   maxLeavePenalty: 20,        // the most that can be taken off in total
+  escPenalty: 1,              // points taken off each time a student presses the Esc key during the exam
+  maxEscPenalty: 10,          // the most that can be taken off for Esc in total
   requireFullscreen: true,    // ask for full screen (skipped on devices that can't do it)
 
   // "Teacher reset" box at the bottom of the page: erases a student's exam on that computer
