@@ -1077,7 +1077,7 @@
   }
   const accCodeOK = (code) => codeOK(code, "qls-acc:", CFG.accPinHash);
   // the accommodations panel appears only after the student agrees to the rules (stay on the exam)
-  const showAccPanel = () => { $("accPanel").hidden = !$("ackLeave").checked; $("accWait").hidden = $("ackLeave").checked; if ($("accPanel").hidden) { $("accPanel").open = false; $("accFields").disabled = true; } };
+  const showAccPanel = () => { $("accPanel").hidden = !$("ackLeave").checked; $("accWait").hidden = $("ackLeave").checked; if ($("accPanel").hidden) { $("accFields").disabled = true; } };
   $("ackLeave").addEventListener("change", showAccPanel); showAccPanel();
   $("accPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("accUnlock").click(); });
   $("accUnlock").addEventListener("click", async () => {
