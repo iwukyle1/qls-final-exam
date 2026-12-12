@@ -24,7 +24,8 @@
 // Training paths: typical student debt when you finish, and the federal loan rate.
 // Sources (Dec 2026): College Board / U.S. News (bachelor's ≈ $29,500), Minnesota OHE (associate ≈ $15,000),
 // AAMC class of 2025 (medical median $215,000), ABA/NerdWallet (law ≈ $130,000), ADEA class of 2025
-// (dental $297,800), AVMA 2025 (vet ≈ $212,500), pharmacy ≈ $171,000, master's ≈ $82,000.
+// (dental $297,800), AVMA 2025 (vet ≈ $212,500), pharmacy ≈ $171,000, master's ≈ $82,000,
+// other doctoral degrees ≈ $125,300 (Education Data Initiative, average debt of PhD holders).
 // Federal rates for 2026-27: undergraduate 6.52%, graduate 8.07%. Standard plan = 10 years.
 // Apprenticeships are usually paid, so their debt is a small estimate for related classes and tools.
 window.EXAM_PATHS = {
@@ -39,6 +40,7 @@ window.EXAM_PATHS = {
   vet:        { label: "a bachelor's degree plus 4 years of veterinary school", debt: 212500, rate: 8.07, startAge: 26 },
   med:        { label: "a bachelor's degree, 4 years of medical school, and residency", debt: 215000, rate: 8.07, startAge: 29 },
   dent:       { label: "a bachelor's degree plus 4 years of dental school", debt: 297800, rate: 8.07, startAge: 26 },
+  doct:       { label: "a bachelor's degree plus a doctoral degree", debt: 125300, rate: 8.07, startAge: 27 },
 };
 
 // Careers students choose at the start.
@@ -90,7 +92,7 @@ window.EXAM_PAY_GUESS = [
   { match: /electric|lineman|lineworker/i, startAs: "electrician apprentice", wage: 20.0, path: "apprentice", salary: 70000 },
   { match: /hvac|heating|refrigerat/i, startAs: "HVAC technician trainee", wage: 19.75, path: "cert", salary: 58000 },
   { match: /carpent|construct|roof|mason|brick|iron ?work|laborer|operat(ing|or) engineer|crane/i, startAs: "construction apprentice", wage: 21.0, path: "apprentice", salary: 65000 },
-  { match: /truck|cdl|driver|delivery|uber|lyft/i, startAs: "delivery driver", wage: 18.0, path: "cert", salary: 55000 },
+  { match: /truck|cdl|driver|delivery|\buber\b|lyft/i, startAs: "delivery driver", wage: 18.0, path: "cert", salary: 55000 },
   { match: /pilot|flight|aviation|airline/i, startAs: "airport ramp agent", wage: 18.0, path: "bach", salary: 70000 },
   { match: /warehouse|logistic|amazon|forklift/i, startAs: "warehouse associate", wage: 18.5, path: "somecc", salary: 45000 },
   { match: /athlete|nba|nfl|wnba|mlb|soccer|basketball|football|baseball|sports?\b/i, startAs: "sports facility staff member", wage: 15.5, path: "bach", salary: 45000 },
@@ -99,6 +101,9 @@ window.EXAM_PAY_GUESS = [
   { match: /retail|sales|store|cashier/i, startAs: "retail sales associate", wage: 16.0, path: "somecc", salary: 42000 },
 ];
 window.EXAM_PAY_FALLBACK = { startAs: "entry-level worker", wage: 16.0, path: "bach", salary: 50000 };
+// Career pay doesn't start until a student finishes school. Until then they work a part-time job at the
+// Illinois minimum wage ($15.00 an hour since January 1, 2025) or start a side hustle. Paid apprentices earn apprentice pay.
+window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0 };
 
 // Money facts for a career once fully trained: debt, monthly loan payment (10-year standard plan),
 // and estimated monthly take-home pay (after federal, Illinois, and FICA taxes — a rough estimate).
@@ -628,7 +633,7 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman stresses investing early and steadily, so extra income put to work young has the most time to grow.',
     ramsey: 'Ramsey often tells people to take extra jobs and work hard for a while to get out of debt and build wealth faster.',
     orman: 'Orman encourages earning more and using it to build security first: an emergency fund and retirement savings.',
-    ask: (L) => `Will you earn extra money on the side? Whatever you earn after taxes gets invested, starting at age ${L.start}.`,
+    ask: (L) => `Will you earn extra money on the side? You can start now, while you're still in school. Whatever you earn after taxes gets invested, starting at age 18.`,
     story: () => `Pay is an estimate per hour after expenses like gas or supplies. About 25% goes to self-employment and income taxes, and the rest is invested. Like your pay, side-hustle pay goes up 3% a year.`,
     options: [] },
   { id: "lc_efund", after: "d2", emoji: "🛟", title: "Build an emergency fund",
