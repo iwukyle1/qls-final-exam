@@ -1,9 +1,11 @@
 # Once a month, refresh mortgage rates, home values and rents, car payments, and inflation in data.js.
+# Every July 1, also refresh minimum wages, pay by city, cost of living by city, and federal tax brackets.
 # You can also run it any time: GitHub → Actions → "Update exam data" → Run workflow.
 name: Update exam data
 on:
   schedule:
     - cron: "17 10 3 * *"   # 3rd of every month, 10:17 UTC
+    - cron: "17 11 1 7 *"   # July 1 every year: minimum wages, metro pay, cost of living, tax brackets
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,6 +19,8 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/update-data.mjs
+        env:
+          YEARLY: ${{ github.event.schedule == '17 11 1 7 *' && '1' || '' }}
       - name: Save and publish if anything changed
         env:
           GH_TOKEN: ${{ github.token }}
