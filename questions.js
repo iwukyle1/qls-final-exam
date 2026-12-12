@@ -815,12 +815,14 @@ window.EXAM_SECTIONS = [
 //   earnings (SSA); taxable pay tops out at $184,500. Full benefit at 67; 70% at 62, 124% at 70.
 //   S&P 500 yearly total returns with dividends, 1928–2025 (Aswath Damodaran, NYU Stern, histretSP, January 2026).
 //   Child care: $13,184 a year, the 2025 national average (Child Care Aware of America), adjusted for each city's prices.
+//   Layoff at 55: about 28% of stable, longtime workers are laid off between 50 and retirement, and only 1 in 10 of
+//   those pushed out ever earn as much again (ProPublica and the Urban Institute, 2018, Health and Retirement Study).
 //   Divorce: about 4 in 10 of today's first marriages are expected to end in divorce (Institute for Family Studies, 2025);
 //   marriages that end in divorce last about 12 years (Pew Research Center, 2023 data). Mediation about $3,000–$8,000 total;
 //   a court battle about $15,000–$30,000 per spouse (National Law Review, 2026).
 window.EXAM_RETIRE = {
   limit: { base: 24500, c50: 8000, c6063: 11250 }, bend: [1286, 7749], ssBase: 184500, withdraw: 0.04,
-  care: 13184, divorceOdds: 0.4, divorceAfter: 12, mediate: 5500, court: 22500,
+  care: 13184, layoff55Odds: 0.28, divorceOdds: 0.4, divorceAfter: 12, mediate: 5500, court: 22500,
   sp: { 1928: 43.81, 1929: -8.30, 1930: -25.12, 1931: -43.84, 1932: -8.64, 1933: 49.98, 1934: -1.19, 1935: 46.74, 1936: 31.94, 1937: -35.34,
     1938: 29.28, 1939: -1.10, 1940: -10.67, 1941: -12.77, 1942: 19.17, 1943: 25.06, 1944: 19.03, 1945: 35.82, 1946: -8.43, 1947: 5.20,
     1948: 5.70, 1949: 18.30, 1950: 30.81, 1951: 23.68, 1952: 18.15, 1953: -1.21, 1954: 52.56, 1955: 32.60, 1956: 7.44, 1957: -10.46,
@@ -882,11 +884,11 @@ window.EXAM_CHOICES = [
       { key: "court", label: "Fight it out in court with lawyers.", eff: (L) => L.divorceEff(22500),
         note: "Lawyers bill by the hour; a court battle can cost many times more than mediation." },
     ] },
-  { id: "lc_layoff55", after: "i6", emoji: "🧳", title: "Surprise! Out of work at 55", late: true,
+  { id: "lc_layoff55", after: "i6", emoji: "🧳", title: "Laid off at 55?", late: true,
     ramsey: 'Ramsey says to cut your budget to the basics, live on your emergency fund, and leave retirement money alone.',
     orman: 'Orman says this is why she wants an 8-month emergency fund.',
-    optionsFor: (L) => (L.R > 56 ? null : [{ key: "none", label: "I retire before 56, so this doesn't apply.", eff: () => 0, note: "Nothing changes." }]),
-    ask: (L) => L.R <= 56 ? `You retire before 56, so this one doesn't apply to you.` : `At age 55, your job is cut. Older workers often take longer to find a new job: it takes you <strong>8 months</strong>, and the new job pays <strong>10% less</strong>. You keep your health insurance with COBRA at the full price: about ${L.m(L.cobraMo55)} a month by then (health costs rise about 5% a year). How do you get through it?`,
+    optionsFor: (L) => (L.lay55hit ? null : [{ key: "none", label: L.R <= 56 ? "I retire before 56, so this doesn't apply." : "I keep my job. 🎉", eff: () => 0, note: "Nothing changes." }]),
+    ask: (L) => L.R <= 56 ? `You retire before 56, so this one doesn't apply to you.` : !L.lay55hit ? `About 28% of people with steady, long-time jobs are laid off between age 50 and retirement. Good news: <strong>you keep your job</strong> all the way to retirement.` : `About 28% of people with steady, long-time jobs are laid off between age 50 and retirement, and you're one of them. At age 55, your job is cut. Older workers often take longer to find a new job: it takes you <strong>8 months</strong>, and the new job pays <strong>10% less</strong>. You keep your health insurance with COBRA at the full price: about ${L.m(L.cobraMo55)} a month by then (health costs rise about 5% a year). How do you get through it?`,
     options: [
       { key: "fund", label: "Live on my emergency fund (and a credit card if it runs out), and pause investing.", eff: (L) => L.lay55("fund"),
         note: "Your 401(k) keeps growing untouched. Any shortfall goes on a card at 24%." },
