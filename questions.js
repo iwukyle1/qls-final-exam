@@ -866,7 +866,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey tells married couples to combine their money and make a budget together every month.',
     orman: 'Orman encourages couples to be completely open about money, and suggests a joint account plus a personal account for each partner.',
     ask: () => `Will you get married? Your spouse earns about what you earn and invests 20% too.`,
-    story: (L) => `Married couples file taxes together, share costs, and build a household net worth. The average U.S. wedding costs about ${L.m(34200 * L.K)}, and that money comes out of your investments.`,
+    story: (L) => `Married couples file taxes together, share costs, and build a household net worth. The average U.S. wedding costs about ${L.m(34200 * L.K)}. You pay for it from your savings, then refill your savings over the next few years.`,
     age: { key: "marryAge", label: "Age when you get married", min: 18, max: 60, def: 28, show: (ch) => ch.lc_marry && ch.lc_marry !== "no" },
     options: [
       { key: "no", label: "No, I'll stay single.", eff: () => 0,
