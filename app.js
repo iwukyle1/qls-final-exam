@@ -295,11 +295,22 @@
     return Math.ceil(-Math.log(1 - (debt * i) / pay) / Math.log(1 + i) - 0.05);
   }
   const yrsMos = (n) => { const y = Math.floor(n / 12), m = n % 12; return [y ? `${y} year${y === 1 ? "" : "s"}` : "", m ? `${m} month${m === 1 ? "" : "s"}` : ""].filter(Boolean).join(" ") || "0 months"; };
+  // share of take-home pay for one category, and the 50/30/20 groups
+  const budPct = (q, k) => { const v = budVals(S.answers[q.id]); return v[k] > 0 && q.takeHome > 0 ? `${(v[k] / q.takeHome * 100).toFixed(1)}%` : ""; };
+  function budGroups(q) {
+    const v = budVals(S.answers[q.id]), T = q.takeHome || 1, p = (x) => (x / T * 100).toFixed(1) + "%";
+    const needs = v.rent + v.food + v.transport + v.phone, wants = v.fun, save = v.loan + v.save;
+    if (!budTotal(v)) return "";
+    return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
+      <tr><td>🏠 Needs (rent, food, transportation, phone)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
+      <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
+      <tr><td>📈 Savings &amp; debt (loan + saving)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
+  }
   function budgetLive(q) {
     const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
-    return `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` +
+    return `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -609,9 +620,9 @@
   function famKidAges(n, ch, R) { const m = clampAge(ch.marryAge, 18, R - 1, 28), out = []; for (let k = 0; k < n; k++) out.push(clampAge((ch.kidAges || [])[k], 16, 50, Math.min(50, (ch.lc_marry && ch.lc_marry !== "no" ? m : 28) + 2 + 3 * k))); return out; }
   function lifeResult() {
     const L8 = lifePlan(0.08); if (!L8) return null;
-    const ch = S.choices || {}, managed = ch.lc_fund === "managed";
-    const L = managed ? lifePlan(0.07) : L8;
-    L.feeCost = L.base - L8.base; // negative: what the 1% fee costs on the base plan
+    const ch = S.choices || {}, PORT = window.EXAM_PORTFOLIOS || {}, rate = PORT[ch.lc_fund] || (ch.lc_fund === "managed" ? 0.07 : 0.08);
+    const L = Math.abs(rate - 0.08) > 1e-9 ? lifePlan(rate) : L8; // your 401(k) grows at your portfolio's rate
+    L.feeCost = L.base - L8.base; // your portfolio compared with the 8% plan (an S&P 500 index fund)
     const order = (id) => QDEFS.findIndex((q) => q.id === id);
     const items = CHOICES.slice().sort((x, y) => order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
@@ -803,7 +814,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>`;
+      body = `<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
@@ -1140,6 +1151,7 @@
       S.answers[id] = Object.assign({}, S.answers[id] || {}, { [t.dataset.k]: t.value });
       save(); renderBar();
       const live = $("budlive-" + id); if (live && q) live.innerHTML = budgetLive(q);
+      if (q) BUD.forEach(([k]) => { const c = $(`budpct-${id}-${k}`); if (c) c.textContent = budPct(q, k); });
       refreshFoot(id);
     }
   });
