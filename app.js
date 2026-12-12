@@ -589,14 +589,19 @@
     const loanAt = (age) => (age >= L.start && age < L.paid ? B.loan : 0);
     // what you can invest: take-home pay (with raises) minus living costs (up 3% a year) minus the loan payment.
     // At the start that's your savings line plus your emergency fund line (it gets invested until you build the fund).
-    L.Sat = (age, pf, noLoan) => Math.max(0, T0 * (pf == null ? payUp(age) : pf) - Exp0 * colUp(age) - (noLoan ? 0 : loanAt(age)));
+    // take-home pay after a raise goes through the tax brackets. Brackets (and the Social Security wage base) rise with
+    // prices every year, so: take today's-dollar pay (pay ÷ price growth), find its take-home with today's brackets,
+    // then grow it back with prices. Only raises above inflation push you into a higher bracket.
+    const th0 = F.takeHomeOf ? F.takeHomeOf(F.salary) : T0;
+    L.th = (age, pf) => { const p = pf == null ? payUp(age) : pf; if (!F.takeHomeOf) return T0 * p; const cu = colUp(age); return T0 * F.takeHomeOf(F.salary * p / cu) * cu / th0; };
+    L.Sat = (age, pf, noLoan) => Math.max(0, L.th(age, pf) - Exp0 * colUp(age) - (noLoan ? 0 : loanAt(age)));
     L.Mpay = (age, pf, noLoan) => { const s = L.Sat(age, pf, noLoan); return s + Math.min(s, E * (pf == null ? payUp(age) : pf)); }; // plus the employer match
     L.Mat = (age) => (age >= L.start ? L.Mpay(age) : 0);
     L.MatNL = (age) => L.Mpay(age, null, true); // if the loans were already paid off
     // married: each spouse's living costs are about 20% lower, so more of each paycheck can be invested
-    L.SatM = (age) => Math.max(0, T0 * payUp(age) - Exp0 * colUp(age) * MARRIED_COST - loanAt(age));
+    L.SatM = (age) => Math.max(0, L.th(age) - Exp0 * colUp(age) * MARRIED_COST - loanAt(age));
     L.MatM = (age) => { const s = L.SatM(age); return s + Math.min(s, E * payUp(age)); };
-    L.SatS = (age) => Math.max(0, T0 * payUp(age) - Exp0 * colUp(age) * MARRIED_COST); // your spouse (their own debts are below)
+    L.SatS = (age) => Math.max(0, L.th(age) - Exp0 * colUp(age) * MARRIED_COST); // your spouse (their own debts are below)
     L.MatS = (age) => { const s = L.SatS(age); return s + Math.min(s, E * payUp(age)); };
     L.preM = L.MatM;
     L.pre = (age) => (age >= L.start && age < L.paid ? L.Mat(age) : 0);
@@ -850,7 +855,7 @@
       const key = ch[c.id], opt = c.options.find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
-    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). Rising living costs eat into each raise, so only the part of your raises above 3% adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
+    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). Each raise is taxed at your top tax bracket, and a big enough raise moves you into a higher one, so your take-home pay grows a little slower than your pay. Rising living costs eat into each raise too, so only the part of your raises above 3% (after taxes) adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
     const HL0 = window.EXAM_HEALTH || {}, RH = L8.retireHealth, hp = L8.health;
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
