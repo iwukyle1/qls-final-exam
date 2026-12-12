@@ -32,4 +32,9 @@ window.EXAM_CONFIG = {
   // Typed in the "Teacher reset" box at the bottom of the page to erase a
   // student's exam on that computer (for example, if they need to retake it).
   teacherPin: "3376",
+
+  // Accommodations (IEP / 504) code. Only a scrambled version (SHA-256 of "qls-acc:" + the code) is stored here,
+  // so the code itself can't be read from this public file. The teacher types the code to unlock the panel.
+  // To change it, ask for a new accPinHash.
+  accPinHash: "9af2623bad8b7da237d4f2101198b882f7fbfe32d75c1b88b0567dd613061a1f",
 };
