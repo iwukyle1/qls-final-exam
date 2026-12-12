@@ -3,9 +3,9 @@
    ---------------------------------------------------------------------
    7 chapters of a student's financial life, age 18 → the retirement age they choose (60–71).
    20 multiple choice questions (2 points each)  = 40 points
-   11 calculation questions      (5 points each)  = 55 points
+   12 calculation questions      (5 points each)  = 60 points
     1 budget plan with student loans             =  5 points
-   Total                                          = 100 points
+   Total                                          = 105 points
 
    Multiple choice: the FIRST choice listed is always the correct one.
    The site shuffles the choices for every student.
@@ -111,7 +111,7 @@ window.EXAM_SCHOOL_JOB = { startAs: "part-time retail worker", wage: 15.0, maxHo
 // Expected yearly growth for each expert's portfolio (see lc_fund below for how each is figured).
 window.EXAM_PORTFOLIOS = { orman: 0.08, buffett: 0.0755, ramsey: 0.0726, edelman: 0.0691 };
 window.EXAM_TAX = {
-  STD: 16100, ssBase: 184500,
+  year: 2026, STD: 16100, ssBase: 184500,
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
   federal(salary) { const ti = Math.max(0, salary - this.STD); let lo = 0, t = 0; for (const [hi, r] of this.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
 };
@@ -295,7 +295,7 @@ window.EXAM_SECTIONS = [
 
     { id: "t3", section: "taxes", type: "num", points: 5, goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Taxable income = salary − standard deduction. Tax each slice at its bracket's rate, then add the slices.",
       gen(R) {
-        // 2026 federal brackets, single filer, and the 2026 standard deduction (IRS, Oct 2025, with the One Big Beautiful Bill changes)
+        // federal brackets and standard deduction for a single filer (2026 from the IRS; later years from data.js)
         const STD = window.EXAM_TAX.STD, BR = window.EXAM_TAX.BR;
         const sal = Math.round(R.fin.salary), ti = Math.max(0, sal - STD);
         const slices = []; let lo = 0, tax = 0;
@@ -306,7 +306,7 @@ window.EXAM_SECTIONS = [
         const rows = BR.map(([hi, rate], k) => `<tr><td>${rate}%</td><td>${k === 0 ? "$0" : d0(BR[k - 1][0] + 1)} ${hi === Infinity ? "and up" : "to " + d0(hi)}</td></tr>`).join("");
         return {
           prompt: `You earn <strong>${d0(sal)} a year</strong>. First subtract the <strong>${d0(STD)} standard deduction</strong>. Then use the table to find your <strong>federal income tax</strong>.
-            <table class="tax-table"><thead><tr><th>Rate</th><th>Taxable income (single, 2026)</th></tr></thead><tbody>${rows}</tbody></table>`,
+            <table class="tax-table"><thead><tr><th>Rate</th><th>Taxable income (single, ${window.EXAM_TAX.year || 2026})</th></tr></thead><tbody>${rows}</tbody></table>`,
           answer: tax, unit: "$", decimals: 0, tol: 1,
           work: [`Taxable income: ${d0(sal)} − ${d0(STD)} = ${d0(ti)}`].concat(slices.map(([a, b, rate, amt, t]) => `${rate}% of ${d0(amt)} (${d0(a)} to ${d0(b)}) = ${R.money(t)}`), [`Total tax = <strong>${R.money(tax)}</strong>`]),
           diag(v) {
@@ -431,6 +431,30 @@ window.EXAM_SECTIONS = [
       choices: ["95%", "68%", "99.7%", "50%"],
       hint: "How many standard deviations away from the mean are $300 and $500? Use the 68–95–99.7 rule.",
       explain: "$300 and $500 are each $100 = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean, so a $500 grocery line covers almost every month." },
+
+    { id: "s9", section: "data", type: "num", points: 5, goal: "Stocks drop some years. Knowing how often helps you stay calm and keep investing.", formulaHelp: "On the TI-84: 2nd → VARS (DISTR) → normalcdf(lower, upper, μ, σ). Use −1E99 or 1E99 for “no limit.” Then × 100 for a percent.",
+      gen(R) {
+        // the normal CDF (Abramowitz & Stegun 7.1.26 for erf; error under 0.0000002)
+        const erf = (x) => { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+        const Phi = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+        const mu = 8, sd = R.pick([14, 15, 16, 17, 18]);
+        const kind = R.pick([["lose money", "below", 0], ["lose more than 10%", "below", -10], ["gain more than 20%", "above", 20], ["gain between 0% and 20%", "between", 0, 20]]);
+        let p, lo, hi;
+        if (kind[1] === "below") { p = Phi((kind[2] - mu) / sd); lo = "−1E99"; hi = kind[2]; }
+        else if (kind[1] === "above") { p = 1 - Phi((kind[2] - mu) / sd); lo = kind[2]; hi = "1E99"; }
+        else { p = Phi((kind[3] - mu) / sd) - Phi((kind[2] - mu) / sd); lo = kind[2]; hi = kind[3]; }
+        const ans = r2(p * 100);
+        return {
+          prompt: `Your stock index fund's yearly return is about <strong>Normal</strong>: mean <strong>${mu}%</strong>, SD <strong>${sd}%</strong>. In what <strong>percent of years</strong> would you <strong>${kind[0]}</strong>? Use <strong>normalcdf</strong>.`,
+          answer: ans, unit: "%", decimals: 2, tol: 0.05,
+          work: [`normalcdf(${lo}, ${hi}, ${mu}, ${sd}) = ${p.toFixed(4)}`, `${p.toFixed(4)} × 100 = <strong>${ans.toFixed(2)}%</strong>`],
+          diag(v) {
+            if (near(v, p, 0.002)) return "That's a decimal. Multiply by 100 to make it a percent.";
+            if (near(v, 100 - ans, 0.1)) return "You found the other side of the curve. Check which way the inequality goes.";
+            return `On the calculator: normalcdf(${lo}, ${hi}, ${mu}, ${sd}), then × 100.`;
+          },
+        };
+      } },
 
     { id: "s5", section: "data", type: "mc", points: 2, goal: "Daily spending habits and savings go together. Small choices change how much you can invest.",
       prompt: "In 20 cities, fast-food restaurants and household savings have <strong>r = −0.66</strong>. Which is correct?",
@@ -907,7 +931,7 @@ window.EXAM_CITIES = [
   { name: "Los Angeles, CA", value: 948800, tax: 0.0075, pay: 1.064, rent2: 2964, rent1: 2402, inc: 0.045, minWage: 16.9, col: 113.6, goods: 106.6 },
   { name: "Dallas, TX", value: 355200, tax: 0.018, pay: 0.956, rent2: 1807, rent1: 1536, inc: 0, minWage: 7.25, col: 103.1, goods: 102.8 },
   { name: "Houston, TX", value: 300500, tax: 0.019, pay: 0.926, rent2: 1497, rent1: 1261, inc: 0, minWage: 7.25, col: 98.6, goods: 100.6 },
-  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 17.95, col: 108.9, goods: 104.8 },
+  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 18.4, col: 108.9, goods: 104.8 },
   { name: "Philadelphia, PA", value: 384800, tax: 0.014, pay: 0.972, rent2: 1860, rent1: 1558, inc: 0.068, minWage: 7.25, col: 102.6, goods: 96.8 },
   { name: "Miami, FL", value: 478700, tax: 0.009, pay: 0.926, rent2: 2564, rent1: 2121, inc: 0, minWage: 15.0, col: 114.2, goods: 103.6 },
   { name: "Atlanta, GA", value: 372900, tax: 0.009, pay: 0.98, rent2: 1762, rent1: 1619, inc: 0.0519, minWage: 7.25, col: 100.1, goods: 100.4 },
@@ -918,3 +942,13 @@ window.EXAM_CITIES = [
   { name: "St. Louis, MO", value: 261700, tax: 0.012, pay: 0.888, rent2: 1349, rent1: 1104, inc: 0.057, minWage: 15.0, col: 95.1, goods: 100.0 },
   { name: "Pittsburgh, PA", value: 221700, tax: 0.016, pay: 0.878, rent2: 1389, rent1: 1146, inc: 0.061, minWage: 7.25, col: 94.7, goods: 100.7 },
 ];
+// Numbers that change every year come from data.js (updated automatically every July 1; rents monthly):
+// minimum wages, pay compared with Chicago, cost of living, goods prices, 2-bedroom rents, and federal tax brackets.
+(function () {
+  const D = window.EXAM_DATA || {}, F = D.cityFacts || {};
+  (window.EXAM_CITIES || []).forEach((c) => { const f = F[c.name]; if (f) ["pay", "minWage", "col", "goods", "rent2"].forEach((k) => { if (Number(f[k]) > 0) c[k] = Number(f[k]); }); });
+  if (D.tax && Array.isArray(D.tax.BR) && Number(D.tax.STD) > 0) {
+    window.EXAM_TAX.year = D.tax.year; window.EXAM_TAX.STD = Number(D.tax.STD);
+    window.EXAM_TAX.BR = D.tax.BR.map(([hi, r]) => [hi == null ? Infinity : Number(hi), Number(r)]);
+  }
+})();
