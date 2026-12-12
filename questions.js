@@ -115,8 +115,14 @@ window.EXAM_FINANCE = function (c) {
   const takeHome = Math.round((c.salary * f) / 12 / 10) * 10;
   return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: c.salary, takeHome, startAge: p.startAge || 22 };
 };
-// Budget minimums for needs (Chicago area, sharing an apartment) and the savings goal.
-window.EXAM_BUDGET_RULES = { rent: 1000, food: 350, transport: 250, phone: 80, saveShare: 0.10 };
+// Budget minimums for needs (Chicago area, sharing a 2-bedroom apartment, Dec 2026) and the savings goal.
+//   rent: half of a typical Chicago 2-bedroom (about $1,870–$2,070 a month in 2026) plus utilities
+//   food: the USDA Low-Cost Food Plan for an adult 19–50 (about $335–$397 a month in May 2026)
+//   transport: minimum car insurance for a 20-year-old in Illinois (about $130 a month) plus gas and upkeep
+//   phone: a phone plan plus a share of home internet
+// These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
+// and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
+window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 350, phone: 100, saveShare: 0.10 };
 
 window.EXAM_SECTIONS = [
   { id: "job", age: 18, emoji: "💼", title: "Your First Paycheck", short: "Paycheck", badge: "Paycheck Pro",
@@ -238,14 +244,18 @@ window.EXAM_SECTIONS = [
 
     { id: "d2", section: "budget", type: "budget", points: 5, goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
       gen(R) {
-        const F = R.fin, B = window.EXAM_BUDGET_RULES;
-        const saveMin = Math.ceil(F.takeHome * B.saveShare);
+        const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
+        const saveMin = Math.ceil(F.takeHome * B0.saveShare);
+        // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
+        const keys = ["rent", "food", "transport", "phone"], need0 = keys.reduce((t, k) => t + B0[k] * K, 0);
+        const room = F.takeHome - F.payment - saveMin, scale = Math.min(1, room / need0), tight = scale < 1;
+        const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale) / 10) * 10));
         return {
           prompt: `<strong>Build your monthly budget</strong> for when you're fully trained. Your take-home pay is <strong>${R.money(F.takeHome)}</strong> a month. Give every dollar a job so your budget follows <strong>all four rules</strong>:
             <ol class="bud-rules">
               <li><strong>Every dollar has a job:</strong> your categories add up to exactly ${R.money(F.takeHome)} (a zero-based budget).</li>
               <li><strong>Pay your loans:</strong> a student loan payment of at least ${R.money(F.payment)}. You can pay extra to be debt-free sooner!</li>
-              <li><strong>Cover your needs:</strong> rent &amp; utilities at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.</li>
+              <li><strong>Cover your needs:</strong> rent &amp; utilities at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation at least ${R.money(B.transport)}, phone &amp; internet at least ${R.money(B.phone)}.${tight ? " <em>(Your take-home pay is tight, so these minimums assume extra roommates and taking the bus.)</em>" : " <em>(These are real Chicago-area costs for sharing a 2-bedroom apartment and driving an older car.)</em>"}</li>
               <li><strong>Pay your future self:</strong> savings &amp; investing of at least ${R.money(saveMin)} (10% of take-home) — the multimillionaire habit.</li>
             </ol>
             <p class="muted">Heads up: while you're paying off your loans, you won't have as much left for wants. That's the trade-off that gets you debt-free, and once your loans are gone, that money goes to investing.</p>`,
