@@ -138,9 +138,27 @@ window.EXAM_TEACHER_START = {
 // and monthly take-home pay after federal, Social Security and Medicare, and state + city income taxes.
 // 2026 federal income tax for a single filer: $16,100 standard deduction, then each slice taxed at its bracket's rate.
 // The exam's plan grows at the S&P 500's historical average: about 10% a year since 1928 with dividends
-// (9.9% compounded 1928–2025, Shiller data). Each expert's portfolio uses real long-run returns (see lc_fund below).
+// (9.9% compounded 1928–2025, Shiller data). Each expert's portfolio uses real long-run returns (see EXAM_STYLES below).
 window.EXAM_GROWTH = 0.10;
 window.EXAM_PORTFOLIOS = { orman: 0.0995, buffett: 0.0928, ramsey: 0.0898, edelman: 0.0838 };
+// Investment styles, picked on the start page. Expected yearly growth = each part's long-run return × its share − fees.
+// Historical long-run returns used in this exam (with dividends/interest, before inflation):
+//   U.S. stocks (S&P 500) 10.0% a year since 1928; international stocks (MSCI EAFE) about 8.5% since 1970;
+//   short-term government bonds (T-bills) about 3.3% since 1928; other bonds (10-year Treasuries) about 4.5%.
+//   Orman 10.0 − 0.05 fee = 9.95%. Buffett 0.9×10 + 0.1×3.3 − 0.05 = 9.28%.
+//   Ramsey 0.75×10 + 0.25×8.5 − 0.65 managed-fund fees = 8.98%. Edelman 0.75×10 + 0.25×4.5 − 0.25 = 8.38%.
+// No one knows crypto's long-run return (bitcoin is only ~17 years old), so it's treated like stocks here (it swings far more).
+// Worst years: 2008 for stock funds (S&P 500 −37%), 2022 for Edelman's mix (stocks −18%, bitcoin −64%, bonds −13%).
+window.EXAM_STYLES = [
+  { key: "orman", expert: "Suze Orman", name: "All stocks, lowest fees", mix: "100% in a low-cost S&P 500 index fund", growth: "the S&P 500's 10% historical average", fee: "0.05%", rate: 0.0995, drop: 37, worstYr: 2008,
+    note: "The most growth, but all stocks: in a crash you can lose about a third of your money for a while." },
+  { key: "buffett", expert: "Warren Buffett", name: "Mostly stocks, a little safety", mix: "90% S&P 500 index fund and 10% short-term government bonds", growth: "stocks 10%, bonds 3.3%", fee: "0.05%", rate: 0.0928, drop: 33, worstYr: 2008,
+    note: "A little less growth than all stocks, but the bonds soften crashes, which helps many people stay invested." },
+  { key: "ramsey", expert: "Dave Ramsey", name: "All stocks, managed funds", mix: "25% each in growth and income, growth, aggressive growth, and international stock mutual funds", growth: "U.S. stocks 10%, international 8.5%", fee: "about 0.65%", rate: 0.0898, drop: 40, worstYr: 2008,
+    note: "Spread across company sizes and countries, but managed-fund fees take a cut every year." },
+  { key: "edelman", expert: "Ric Edelman", name: "Stocks, crypto, and bonds", mix: "50% stocks, 25% crypto, and 25% bonds", growth: "stocks 10%, bonds 4.5%, crypto assumed to grow like stocks (no one knows)", fee: "about 0.25%", rate: 0.0838, drop: 28, worstYr: 2022,
+    note: "Crypto could grow much faster or crash much harder than stocks (bitcoin fell 64% in 2022). The most unpredictable mix." },
+];
 window.EXAM_TAX = {
   year: 2026, STD: 16100, ssBase: 184500,
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
@@ -683,7 +701,8 @@ window.EXAM_SECTIONS = [
         const extra = Math.max(0, Math.round((P - S) * 100) / 100);
         const E = Math.round(F.salary * 0.04 / 12 * 100) / 100; // employer match: 4% of salary
         const M = Math.round((S + E) * 100) / 100;
-        const years = retire - free, i = window.EXAM_GROWTH / 12;
+        const g = R.growth || window.EXAM_GROWTH, st = R.style, gTxt = (Math.round(g * 10000) / 100).toString() + "%";
+        const years = retire - free, i = g / 12;
         const ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0), grow = (y) => Math.pow(1 + i, 12 * Math.max(0, y));
         // while paying the loans: invest what's left of the 20%, and the employer matches it (up to the 4% match)
         const left = Math.max(0, Math.round((S - P) * 100) / 100), matchL = Math.min(left, E), L1 = Math.round((left + matchL) * 100) / 100, ly = free - start;
@@ -709,8 +728,8 @@ window.EXAM_SECTIONS = [
           `<strong>Your pay:</strong> you earn about ${d0(F.salary)} a year (${d0(F.takeHome)} a month after taxes and health insurance) for your whole career, with <em>no raises</em>. Real pay usually rises, so this is a cautious guess.`,
           `<strong>Student loans:</strong> about ${d0(F.debt)}, the typical amount for your path, on the standard 10-year federal plan at ${F.rate}% (this year's federal rate for ${F.rate > 7 ? "graduate" : "undergraduate"} loans): ${R.money(P)} a month.`,
           `<strong>Employer match:</strong> your employer adds dollar-for-dollar up to 4% of your salary (${R.money(E)} a month), a typical 401(k) match. You get it only if you put in at least that much.`,
-          `<strong>Growth:</strong> 10% a year, compounded monthly: the S&P 500's historical average since 1928 (with dividends). Real years go up and down, and some years lose money. After inflation, it's about 7% a year.`,
-          `<strong>Fees:</strong> a low-cost S&P 500 index fund, so fees are tiny and left out.`,
+          st ? `<strong>Growth:</strong> about ${gTxt} a year, compounded monthly: the expected rate for your investment style, ${st.expert}'s ${st.mix} (${st.growth}, minus fees of ${st.fee}). Real years go up and down. Its worst year was about −${st.drop}% (${st.worstYr}).` : `<strong>Growth:</strong> 10% a year, compounded monthly: the S&P 500's historical average since 1928 (with dividends). Real years go up and down, and some years lose money. After inflation, it's about 7% a year.`,
+          st ? `<strong>Fees:</strong> ${st.fee} a year, already taken out of the growth rate.` : `<strong>Fees:</strong> a low-cost S&P 500 index fund, so fees are tiny and left out.`,
           `<strong>Inflation:</strong> prices rise over time, so ${d0(FV)} in the future will buy less than it would today. That's one more reason to invest more as your pay grows.`,
           `<strong>Taxes:</strong> a traditional 401(k) is taxed when you take money out in retirement, so you'll keep a little less than the total.`,
           `<strong>Not counted:</strong> Social Security, a home you own, and anything you save outside your 401(k). These would add to your net worth.`];
@@ -727,7 +746,7 @@ window.EXAM_SECTIONS = [
           ? `Your loan payment (<strong>${R.money(P)}</strong>) was more than your 20%, so <strong>${R.money(extra)}</strong> a month came out of wants.`
           : `Your loan payment (<strong>${R.money(P)}</strong>) came out of that 20%, and you invested the <strong>${R.money(left)}</strong> left over, plus your <strong>employer's match</strong>.`;
         return {
-          prompt: `Age ${start} to ${free}: your 20% from <strong>question ${pq.n}</strong> paid off your loans. ${loanLine} After that, you invested the full 20% plus your employer's match. Everything grew <strong>10% a year</strong> (the S&P 500's historical average). Your numbers are in the box below.<br><br>How much of your net worth is <strong>compound growth</strong> (money you never put in)? <em>Net worth − total money invested.</em>`,
+          prompt: `Age ${start} to ${free}: your 20% from <strong>question ${pq.n}</strong> paid off your loans. ${loanLine} After that, you invested the full 20% plus your employer's match. Everything grew <strong>${gTxt} a year</strong> (${st ? `your ${st.expert} investment style's expected rate, after fees` : "the S&P 500's historical average"}). Your numbers are in the box below.<br><br>How much of your net worth is <strong>compound growth</strong> (money you never put in)? <em>Net worth − total money invested.</em>`,
           reveal, revealLocked: `🔒 Check your answer to <strong>question ${pq.n}</strong> to open your Retirement Day numbers.`,
           answer: growth, unit: "$", decimals: 0, tol: 1, tolNote: "Answers within $1 count as correct.",
           finale: { S, P, M, match: E, E, start, free, years, put, debt: F.debt, extra, FV, L1, left, matchL },
@@ -973,34 +992,18 @@ window.EXAM_CHOICES = [
   //   Ramsey 0.75×10 + 0.25×8.5 − 0.65 managed-fund fees = 8.98%. Edelman 0.75×10 + 0.25×4.5 − 0.25 = 8.38%.
   // No one knows crypto's long-run return (bitcoin is only ~17 years old), so it's treated like stocks here (it swings far more). Worst years: 2008 for stock
   // funds (S&P 500 −37%), 2022 for Edelman's mix (stocks −18%, bitcoin −64%, bonds −13%).
-  { id: "lc_fund", after: "i6", emoji: "📊", title: "Pick your 401(k) portfolio",
-    buffett: 'In his 2013 letter, Buffett said his wife’s inheritance should go 90% into a very low-cost S&P 500 index fund and 10% into short-term government bonds.',
-    edelman: 'In 2025, Edelman said a moderate portfolio should be about 50% stocks, 25% crypto, and 25% bonds (at least 10% crypto for cautious investors, up to 40% for bold ones).',
-    ramsey: 'Ramsey says to split your money evenly, 25% each, among four kinds of growth stock mutual funds: growth and income, growth, aggressive growth, and international.',
-    orman: 'Orman tells young people to start with a low-cost index fund or ETF that tracks a broad U.S. index like the S&P 500, and to go for growth while they’re young.',
-    ask: () => `Each money expert invests differently. Pick the portfolio you'll use for your 401(k) until you retire. Your Retirement Day grows at that portfolio's rate.`,
-    options: [
-      { key: "orman", label: "Suze Orman: 100% in a low-cost S&P 500 index fund. Expected growth: about 9.95% a year, the S&P 500's 10% historical average minus a 0.05% fee. Worst year: about −37% (2008).", eff: (L) => L.feeCost,
-        note: "The most growth, but all stocks: in a crash you can lose a third of your money for a while. Stay calm and keep investing." },
-      { key: "buffett", label: "Warren Buffett: 90% S&P 500 index fund and 10% short-term government bonds. Expected growth: about 9.3% a year (stocks 10%, bonds 3.3%, fee 0.05%). Worst year: about −33% (2008).", eff: (L) => L.feeCost,
-        note: "A little less growth than all stocks, but the bonds soften crashes, which helps many people stay invested." },
-      { key: "ramsey", label: "Dave Ramsey: 25% each in growth and income, growth, aggressive growth, and international stock mutual funds. Expected growth: about 9.0% a year (U.S. stocks 10%, international 8.5%, minus typical managed-fund fees of about 0.65%). Worst year: about −40% (2008).", eff: (L) => L.feeCost,
-        note: "All stocks, spread across company sizes and countries. Ramsey often says to expect 10–12% a year; history says about 10% before fees, and managed-fund fees take a cut every year." },
-      { key: "edelman", label: "Ric Edelman: 50% stocks, 25% crypto, and 25% bonds. Expected growth: about 8.4% a year (stocks 10%, bonds 4.5%, fees about 0.25%) if crypto grows like stocks (no one knows). Worst year: about −28% (2022).", eff: (L) => L.feeCost,
-        note: "Crypto could grow much faster or crash much harder than stocks (bitcoin fell 64% in 2022). This mix is the most unpredictable." },
-    ] },
   { id: "lc_crash", after: "i7", emoji: "📉", title: "The market crashes",
     buffett: '“Be fearful when others are greedy and greedy when others are fearful.”',
     edelman: 'Edelman says to stay invested and keep your plan. Downturns are temporary for long-term investors.',
     ramsey: 'Ramsey says not to panic or sell. You only lock in a loss if you sell.',
     orman: 'Orman says to keep investing every month through a downturn. If you have many years to go, falling prices are a chance to buy more.',
-    ask: () => `At 45, the stock market drops 30% in a few months. What do you do?`,
+    ask: (L) => `At 45, the stock market crashes. Your ${L.style ? `${L.style.expert} portfolio` : "portfolio"} drops about ${L.style ? L.style.drop : 30}% in a few months, like its worst year (${L.style ? L.style.worstYr : 2008}). What do you do?`,
     options: [
       { key: "stay", label: "Keep investing every month.", eff: () => 0,
         note: "Markets have always recovered, and you kept buying while prices were low." },
       { key: "pause", label: "Stop investing for 2 years.", eff: (L) => -L.gstream(L.M, 45, 47),
         note: "You missed buying while prices were low." },
-      { key: "sell", label: "Sell everything and buy back in 2 years.", eff: (L) => -0.3 * L.bal(45) * L.grow(L.R - 45),
+      { key: "sell", label: "Sell everything and buy back in 2 years.", eff: (L) => -((L.style ? L.style.drop : 30) / 100) * L.bal(45) * L.grow(L.R - 45),
         note: "Selling locked in the 30% loss, and you missed the recovery." },
     ] },
 ];
