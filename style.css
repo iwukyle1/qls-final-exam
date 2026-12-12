@@ -782,3 +782,5 @@ html.text-xl { font-size: 130%; }
 .tax-table th, .tax-table td { border: 1px solid #c9d3e0; padding: 3px 10px; text-align: left; }
 .tax-table th { background: #eef3fa; }
 #stepJump optgroup { font-style: normal; }
+.finale-debt { background: #fdecec; border-left: 4px solid #b42318; border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+.finale-net.in-debt strong { color: #b42318; }
