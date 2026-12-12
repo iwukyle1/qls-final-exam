@@ -302,27 +302,34 @@
   // ---------- life choices (choose your own adventure; never graded) ----------
   const CHOICES = window.EXAM_CHOICES || [];
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
-  const KID_COST = 250, CARE_COST = 500; // per child, per month, cut from investing (today's dollars)
+  // live numbers from data.js (updated monthly); K = inflation since the exam was written, applied to fixed dollar amounts
+  const DATA = window.EXAM_DATA || {}, K = Number(DATA.cpiFactor) > 0 ? Number(DATA.cpiFactor) : 1;
+  const MORT = { 30: (DATA.mortgage && DATA.mortgage.rate30) || 7.21, 15: (DATA.mortgage && DATA.mortgage.rate15) || 6.5 };
+  const CARPAY = { new: (DATA.cars && DATA.cars.newPay) || 765, used: (DATA.cars && DATA.cars.usedPay) || 542, lease: (DATA.cars && DATA.cars.leasePay) || 617 };
+  const cityData = (name) => (DATA.homes && DATA.homes.cities && DATA.homes.cities[name]) || {};
+  const monthName = (s) => { const m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+m[2] - 1]} ${m[1]}` : s || ""; };
+  const KID_COST = 250 * K, CARE_COST = 500 * K; // per child, per month, cut from investing (today's dollars)
   // college per year at an in-state public 4-year university, today's prices (College Board 2026-27 tuition and fees; 2025-26 housing and food)
-  const COLLEGE = { full: 26000, tuition: 12300, loans: 0 };
+  const COLLEGE = { full: 26000 * K, tuition: 12300 * K, loans: 0 };
+  const k$ = (x) => money(Math.round(x * K / 100) * 100).replace(/\.00$/, "");
   const COLLEGE_OPTS = [
-    ["full", "Pay for all of it: 4 years of tuition, fees, housing, and food at an in-state public university (about $26,000 a year in today's prices).", "Your kids start adult life debt-free and can start investing right away. The money you save for them doesn't grow for your retirement."],
-    ["tuition", "Pay for tuition and fees only (about $12,300 a year in today's prices). My kids cover housing and food with work, grants, or smaller loans.", "A middle path: your kids graduate with less debt, and you keep more for retirement."],
+    ["full", `Pay for all of it: 4 years of tuition, fees, housing, and food at an in-state public university (about ${k$(26000)} a year in today's prices).`, "Your kids start adult life debt-free and can start investing right away. The money you save for them doesn't grow for your retirement."],
+    ["tuition", `Pay for tuition and fees only (about ${k$(12300)} a year in today's prices). My kids cover housing and food with work, grants, or smaller loans.`, "A middle path: your kids graduate with less debt, and you keep more for retirement."],
     ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
   ];
   // side hustle ideas: one that fits the student's career, plus ones anyone can do (pay per hour after expenses, today's dollars)
   const HUSTLE_KEEP = 0.75; // share kept after self-employment and income taxes
   function hustleOpts(c) {
     const t = `${c.title || ""} ${c.startAs || ""}`, out = [];
-    if (c.path === "apprentice" || /electric|carpent|hvac|plumb|weld|mechanic|construct|roof|mason/i.test(t)) out.push({ key: "trade", name: "Side jobs in my trade", label: "Do small side jobs in my trade on weekends", rate: 35 });
-    if (/teach|educat|aide|tutor|professor|coach/i.test(t)) out.push({ key: "tutor", name: "Tutoring", label: "Tutor students after school", rate: 28 });
-    if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) out.push({ key: "clients", name: "Private salon clients", label: "Do hair and nails for my own clients", rate: 30 });
-    if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support/i.test(t)) out.push({ key: "techfix", name: "Computer repair", label: "Fix computers and set up home Wi-Fi for neighbors", rate: 30 });
-    if (/medic|nurs|health|dental|pharm|patient|hospital|cna/i.test(t)) out.push({ key: "shifts", name: "Extra health care shifts", label: "Pick up extra shifts through a health care staffing app", rate: 25 });
-    if (/police|officer|sheriff|security|fire|emt/i.test(t)) out.push({ key: "security", name: "Private security shifts", label: "Work private security shifts at events", rate: 30 });
-    if (/retail|sales|store|business|manag|market/i.test(t)) out.push({ key: "resell", name: "Online reselling", label: "Buy and resell clothes and sneakers online", rate: 18 });
-    out.push({ key: "drive", name: "Rideshare or delivery driving", label: "Drive for Uber, Lyft, or DoorDash", rate: 15 });
-    out.push({ key: "pets", name: "Dog walking and pet sitting", label: "Walk dogs and pet-sit on apps like Rover", rate: 18 });
+    if (c.path === "apprentice" || /electric|carpent|hvac|plumb|weld|mechanic|construct|roof|mason/i.test(t)) out.push({ key: "trade", name: "Side jobs in my trade", label: "Do small side jobs in my trade on weekends", rate: Math.round(35 * K) });
+    if (/teach|educat|aide|tutor|professor|coach/i.test(t)) out.push({ key: "tutor", name: "Tutoring", label: "Tutor students after school", rate: Math.round(28 * K) });
+    if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) out.push({ key: "clients", name: "Private salon clients", label: "Do hair and nails for my own clients", rate: Math.round(30 * K) });
+    if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support/i.test(t)) out.push({ key: "techfix", name: "Computer repair", label: "Fix computers and set up home Wi-Fi for neighbors", rate: Math.round(30 * K) });
+    if (/medic|nurs|health|dental|pharm|patient|hospital|cna/i.test(t)) out.push({ key: "shifts", name: "Extra health care shifts", label: "Pick up extra shifts through a health care staffing app", rate: Math.round(25 * K) });
+    if (/police|officer|sheriff|security|fire|emt/i.test(t)) out.push({ key: "security", name: "Private security shifts", label: "Work private security shifts at events", rate: Math.round(30 * K) });
+    if (/retail|sales|store|business|manag|market/i.test(t)) out.push({ key: "resell", name: "Online reselling", label: "Buy and resell clothes and sneakers online", rate: Math.round(18 * K) });
+    out.push({ key: "drive", name: "Rideshare or delivery driving", label: "Drive for Uber, Lyft, or DoorDash", rate: Math.round(15 * K) });
+    out.push({ key: "pets", name: "Dog walking and pet sitting", label: "Walk dogs and pet-sit on apps like Rover", rate: Math.round(18 * K) });
     return out;
   }
   function lifePlan(rate) {
@@ -337,12 +344,13 @@
     const L = { S: f.S, P: f.P, E, M: f.S + E, start: f.start, free: f.free, R, i, ann, grow, stream, up, gsum, m: (x) => money(Math.round(x)).replace(/\.00$/, ""),
       raise: Math.max(100, Math.round(F.takeHome * 0.08 / 10) * 10), raiseAge: f.start + 5 };
     // car cycles from the age your loans are paid off until retirement (2026 U.S. average payments, rising 3% a year)
-    const CAR = { used: { pay: 542, years: 5, cycle: 8 }, new: { pay: 765, years: 6, cycle: 10 }, lease: { pay: 617, years: 3, cycle: 3 } };
+    const CAR = { used: { pay: CARPAY.used, years: 5, cycle: 8 }, new: { pay: CARPAY.new, years: 6, cycle: 10 }, lease: { pay: CARPAY.lease, years: 3, cycle: 3 } };
+    L.carPay = CARPAY; L.K = K; L.mort = MORT; L.data = DATA; L.monthName = monthName;
     const carPay = (k, age) => { const c = CAR[k], y = (age - f.free) % c.cycle; return y < c.years ? c.pay * up(age, 18) : 0; };
     L.carCost = (k) => gsum((age) => carPay(k, age) - carPay("used", age), f.free, R);
     // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
-    L.at = (amt, age) => amt * up(age, 18);
-    L.lump = (amt, age) => (age < R ? amt * up(age, 18) * grow(R - age) : 0);
+    L.at = (amt, age) => amt * K * up(age, 18);
+    L.lump = (amt, age) => (age < R ? amt * K * up(age, 18) * grow(R - age) : 0);
     L.expAt = (age) => F.takeHome * 0.8 * up(age, L.start); // monthly needs + wants at an age
     // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
     L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
@@ -369,7 +377,7 @@
       }
       return Math.max(0, inv);
     }, Math.min(L.start, mAge), R);
-    const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * up(mAge, L.start) * grow(R - mAge) : 0;
+    const wedding = married ? (ch.lc_marry === "small" ? 10000 : 34200) * K * up(mAge, L.start) * grow(R - mAge) : 0;
     const hM = household(true, false) - wedding, hK = household(true, true) - wedding;
     L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM };
     // college: save in a 529 from birth to 18; the money is spent on college instead of growing for retirement
@@ -404,12 +412,14 @@
     const hAge = clampAge(ch.homeAge, L.start, R - 1, Math.max(L.start, L.fam.married ? L.fam.mAge + 2 : 32));
     const typeF = { condo: 0.65, town: 0.8, house: 1 }[hType] || 1;
     const bedF = { 1: 0.65, 2: 0.82, 3: 1, 4: 1.22, 5: 1.45 }[beds], bathF = { 1: 0.93, 1.5: 0.97, 2: 1, 2.5: 1.04, 3: 1.08, 3.5: 1.12 }[baths];
-    const price0 = city.value * typeF * bedF * bathF, priceB = price0 * Math.pow(1 + RAISE, hAge - 18);
+    const cityValue = cityData(city.name).value || city.value;
+    const price0 = cityValue * typeF * bedF * bathF, priceB = price0 * Math.pow(1 + RAISE, hAge - 18);
     // housing budget: about 30% of gross pay (two incomes once married); only spending above it cuts what you invest
     const isWed = (age) => L.fam.married && age >= L.fam.mAge;
     const baseRent = (age) => 0.3 * F.salary / 12 * up(age, L.start) * (isWed(age) ? 2 : 1);
-    const rent1 = (age) => (600 + city.value * 0.0028) * up(age, 18); // a 1-bedroom apartment in that city
-    const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : 1000 * up(age, 18));
+    // a 1-bedroom apartment in that city: Zillow's typical rent when data.js has it, otherwise an estimate from home values
+    const rent1 = (age) => (cityData(city.name).rent1 || 600 + cityValue * 0.0028) * up(age, 18);
+    const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : 1000 * K * up(age, 18));
     const rentEnd = buying ? hAge : R;
     const H = { apt, type: hType, buying, city, beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
     H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)), L.start, rentEnd);
@@ -417,7 +427,7 @@
     if (buying) {
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
       const term = ch.mortTerm === "15" ? 15 : 30; H.term = term;
-      const loan = priceB * 0.9, r = (term === 15 ? 0.065 : 0.072) / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
+      const loan = priceB * 0.9, r = MORT[term] / 100 / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
       const maint = { condo: 0.004, town: 0.006, house: 0.01 }[hType], hoa = { condo: 350, town: 250, house: 0 }[hType];
       const bal = (k) => (k >= n ? 0 : loan * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1));
       const pmiMonths = term === 15 ? 48 : 108; // about how long until you own 20% of the home
@@ -481,14 +491,14 @@
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       body = `<div class="lc-fields"><label>City <select data-lc="homeCity"${dis}>${CITIES.map((x, k) => `<option value="${k}"${H.city === x ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label></div>`;
       body += `<p class="lc-q"><strong>${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?</strong> Your housing budget is about ${L.m(H.budget)} a month to start (30% of your pay before taxes).</p>`;
-      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(1000 * L.up(L.start, 18))} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
+      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(1000 * K * L.up(L.start, 18))} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
       body += `<p class="lc-q"><strong>Will you buy a home? If so, what kind?</strong></p>`;
       body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", "I'll keep renting and never buy."]]);
       if (H.buying) {
         body += `<div class="lc-fields"><label>Age you buy <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
           <label>Bathrooms <select data-lc="homeBaths"${dis}>${[1, 1.5, 2, 2.5, 3, 3.5].map((b) => `<option value="${b}"${H.baths === b ? " selected" : ""}>${b}</option>`).join("")}</select></label></div>`;
-        body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", "30-year fixed at about 7.2%: a smaller monthly payment, but much more interest."], ["15", "15-year fixed at about 6.5%: a bigger monthly payment, but the home is paid off in half the time."]]);
+        body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", `30-year fixed at about ${MORT[30].toFixed(2)}%: a smaller monthly payment, but much more interest.`], ["15", `15-year fixed at about ${MORT[15].toFixed(2)}%: a bigger monthly payment, but the home is paid off in half the time.`]]);
         body += `<p class="muted">Estimated price: <strong>${L.m(H.price0)}</strong> today, about <strong>${L.m(H.priceB)}</strong> at age ${H.age}. Down payment and closing costs: ${L.m(H.priceB * 0.13)}. Monthly cost at first: about <strong>${L.m(H.monthly)}</strong> (${H.term}-year mortgage ${L.m(H.pmt)}, plus taxes, insurance, upkeep${H.type !== "house" ? ", HOA" : ""}, and mortgage insurance). Your housing budget at ${H.age}: about ${L.m(H.buyBudget)} a month.</p>`;
       }
     } else if (c.hustle && L) {
