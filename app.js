@@ -299,7 +299,7 @@
   }
   // ---------- budget plan ----------
   const BUD = [
-    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
+    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation (gas, upkeep, fares)"], ["insurance", "🛡️ Car & renters insurance"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
     ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["fun", "🎉 Wants & fun"],
   ];
   const budVals = (a) => { const o = {}; BUD.forEach(([k]) => { const v = parseNum(a && a[k]); o[k] = isNaN(v) ? 0 : v; }); return o; };
@@ -310,8 +310,8 @@
       { pts: 2, ok: Math.abs(budTotal(v) - q.takeHome) < 0.01, text: `Every dollar has a job (total = ${money(q.takeHome)})`,
         miss: () => { const left = Math.round((q.takeHome - budTotal(v)) * 100) / 100; return left > 0 ? `You still have ${money(left)} without a job. Add it to a category.` : `You budgeted ${money(-left)} more than you take home. Cut some spending.`; } },
       { pts: 1, ok: v.loan >= q.payment - 0.005, text: `Student loan payment is at least ${money(q.payment)}`, miss: () => `Your loan payment must be at least ${money(q.payment)}.` },
-      { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.phone >= m.phone && v.health >= (m.health || 0), text: "Needs meet the minimums",
-        miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["phone", "phone & internet"], ["health", "health & dental care"]].filter(([k]) => v[k] < (m[k] || 0)).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
+      { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.insurance >= (m.insurance || 0) && v.phone >= m.phone && v.health >= (m.health || 0), text: "Needs meet the minimums",
+        miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["insurance", "car & renters insurance"], ["phone", "phone & internet"], ["health", "health & dental care"]].filter(([k]) => v[k] < (m[k] || 0)).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
       { pts: 1, ok: v.save >= q.saveMin - 0.005, text: `Savings & investing is at least ${money(q.saveMin)}`, miss: () => `Pay your future self: savings & investing must be at least ${money(q.saveMin)}.` },
     ];
   }
@@ -327,10 +327,10 @@
   const budPct = (q, k) => { const v = budVals(S.answers[q.id]); return v[k] > 0 && q.takeHome > 0 ? `${(v[k] / q.takeHome * 100).toFixed(1)}%` : ""; };
   function budGroups(q) {
     const v = budVals(S.answers[q.id]), T = q.takeHome || 1, p = (x) => (x / T * 100).toFixed(1) + "%";
-    const needs = v.rent + v.food + v.transport + v.phone + v.health, wants = v.fun, save = v.loan + v.save;
+    const needs = v.rent + v.food + v.transport + v.insurance + v.phone + v.health, wants = v.fun, save = v.loan + v.save;
     if (!budTotal(v)) return "";
     return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
-      <tr><td>🏠 Needs (rent, food, transportation, phone, health care)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
+      <tr><td>🏠 Needs (rent, food, transportation, insurance, phone, health care)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
       <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
       <tr><td>📈 Savings &amp; debt (loan + saving)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
   }
@@ -721,6 +721,27 @@
     L.efTime = (m) => { const n = L.efMonths(m); return n < 12 ? `${n} months` : `${Math.floor(n / 12)} year${n >= 24 ? "s" : ""}${n % 12 ? ` ${n % 12} months` : ""}`; };
     // first: nothing goes to the 401(k) (so no match) until the fund is full; split: half of the 20% plus the full match keeps going in
     L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.free - t) - gsum((age) => (L.efSplit ? L.Sat(age) / 2 : L.Mat(age)), L.free, L.free + t); };
+    // running balance of the emergency fund in a high-yield money market account (about 4% a year, paid monthly).
+    // It fills from age L.free; if the student lives on it after losing their job at 40, 4 months of living costs
+    // plus COBRA come out of it.
+    L.efM = Number(ch.lc_efund) || 0;
+    L.efNeed40 = 4 * (L.expAt(40) + L.cobraMo);
+    L.efBal = (age, useLayoff) => {
+      if (!L.efM) return 0;
+      // the goal keeps up with your living costs (up 3% a year), so you top it up when it falls short, and refill it after using it
+      const c = L.S * up(L.free, L.start) * (L.efSplit ? 0.5 : 1), r = 0.04 / 12;
+      let bal = 0;
+      for (let k = Math.round(L.free * 12), e = Math.round(Math.min(age, R) * 12); k < e; k++) {
+        const a = k / 12, tgt = L.efGoal(a);
+        bal *= 1 + r;
+        if (bal < tgt) bal += Math.min(c * up(a, L.free), tgt - bal);
+        if (k === 40 * 12 && useLayoff !== false && ch.lc_layoff === "fund") bal -= Math.min(bal, L.efNeed40);
+      }
+      return bal;
+    };
+    L.efGoal = (age) => (L.efM ? L.efAmt(L.efM) * up(age, L.free) : 0);
+    L.efFull = (age) => L.efM && L.efBal(age) >= L.efGoal(age) - 1;
+    L.efUse40 = L.efM ? Math.min(L.efBal(40, false), L.efNeed40) : 0; // what living on the fund at 40 takes out of it
     // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
     // or your own 1-bedroom. Married couples rent a 2-bedroom until they buy. Then: buy a condo, townhome, or
     // single-family home at the age you choose, or keep renting.
@@ -933,7 +954,23 @@
       ${body}
       <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
   }
-  function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); }
+  function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); renderEF(); }
+  // running emergency fund tracker in the top bar: the balance at the age of the step the student is on
+  const LC_AGE = { lc_layoff: 40, lc_crash: 45 };
+  function renderEF() {
+    const box = $("efBox"); if (!box) return;
+    const L = S && S.started ? lifePlan(styleRate()) : null;
+    if (!L) { box.hidden = true; return; }
+    box.hidden = false;
+    let age = 18;
+    if (S.locked) age = L.R;
+    else if (stepMode() && STEPS.length) { const s = STEPS[stepIdx()], sec = SECTIONS.find((x) => x.id === s.sec); age = s.kind === "end" ? L.R : LC_AGE[s.id] || (sec && sec.age) || 18; }
+    else age = L.R;
+    const bal = L.efBal(age);
+    $("efAmt").textContent = money0(Math.round(bal));
+    const goal = L.efGoal(age), used = (S.choices || {}).lc_layoff === "fund" && age > 40;
+    $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.free ? `Starts at age ${L.free}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
+  }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
   // "Show formula" button on calculation questions (the formula stays open once shown)
   const openFormulas = new Set();
@@ -1032,10 +1069,10 @@
   function keyBlock(q) {
     if (q.type === "budget") {
       const rules = budRules(q, S.answers[q.id]);
-      const m = q.mins, fixed = m.rent + m.food + m.transport + m.phone + (m.health || 0) + q.payment + q.saveMin;
+      const m = q.mins, fixed = m.rent + m.food + m.transport + (m.insurance || 0) + m.phone + (m.health || 0) + q.payment + q.saveMin;
       const fun = Math.round((q.takeHome - fixed) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
+        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
@@ -1153,6 +1190,7 @@
     st.textContent = s.kind === "end" ? "#exam .section{display:none!important}"
       : `#exam .section:not(#sec-${s.sec}){display:none!important}#sec-${s.sec} .q:not(#q-${s.id}),#sec-${s.sec} .lc-card:not(#lc-${s.id}){display:none!important}${first ? "" : `#sec-${s.sec} .scene,#sec-${s.sec} .tips{display:none!important}`}`;
     $("submitCard").hidden = s.kind !== "end";
+    renderEF();
     nav.hidden = false;
     $("stepBack").disabled = i === 0;
     $("stepNext").hidden = s.kind === "end";
@@ -1197,6 +1235,7 @@
     renderRoad();
     const n = Q.filter(answered).length;
     $("answeredCount").textContent = `${n} / ${Q.length}`;
+    renderEF();
     $("meterFill").style.width = `${(n / Q.length) * 100}%`;
     renderLeaveNote();
     tick();
@@ -1446,9 +1485,9 @@
     const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     sel.disabled = !!S.started;
-    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 350, phone: 100, health: 136 };
+    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136 };
     const DK = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1, gC = CHI.goods || 107.3, rC = CHI.rent2 || 2011;
-    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC });
+    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, insurance: (BR0.insurance || 0) * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC });
     const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
     const vs = (x, unit) => (Math.abs(x - 1) < 0.005 ? "the same as Chicago" : `about <strong>${pct(x)} ${x > 1 ? "more" : "less"}</strong> than Chicago${unit || ""}`);
     const here = k > 0, picked = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
@@ -1457,7 +1496,7 @@
       const cH = careerOf(), cC = careerIn(CHI), FH = window.EXAM_FINANCE(cH), FC = window.EXAM_FINANCE(cC);
       inc = `<tr><td>💼 Your pay as ${esc(aCareer(cH))}${cH.district ? `<br><span class="small">first-year pay at ${esc(cH.district)}</span>` : ""}</td><td><strong>${money0(cH.salary)} a year</strong>, ${money0(FH.takeHome)} a month after taxes</td>${here ? `<td>${money0(cC.salary)} a year, ${money0(FC.takeHome)} a month</td>` : ""}</tr>`;
     }
-    $("cityNote").innerHTML = `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "Argo is in the Chicago area."}</strong></p>
+    $("cityNote").innerHTML = `<p>Where you live changes what you earn and what things cost. <strong>${here ? "Compared with Chicago:" : "These are Chicago's numbers."}</strong></p>
       <ul class="city-facts">
         <li>💵 <strong>Pay:</strong> ${vs(C.pay)}${here ? " (average pay for all jobs)" : ""}</li>
         <li>🛒 <strong>Cost of living:</strong> ${vs((C.col || 103.6) / (CHI.col || 103.6))} (all prices, including rent)</li>
@@ -1469,7 +1508,8 @@
         <tr><td>⏱️ Minimum wage (your pay while in school)</td><td><strong>${money(C.minWage)} an hour</strong>${C.minWage <= 7.25 ? " (the federal minimum)" : ""}</td>${here ? `<td>${money(CHI.minWage)}</td>` : ""}</tr>
         <tr><td>🏠 Rent (your share of a 2-bedroom)</td><td>at least ${r10(mH.rent)}</td>${here ? `<td>${r10(mC.rent)}</td>` : ""}</tr>
         <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
-        <tr><td>🚗 Transportation</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
+        <tr><td>🚗 Transportation (gas, upkeep, fares)</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
+        <tr><td>🛡️ Car &amp; renters insurance</td><td>at least ${r10(mH.insurance)}</td>${here ? `<td>${r10(mC.insurance)}</td>` : ""}</tr>
         <tr><td>📱 Phone &amp; internet</td><td>at least ${r10(mH.phone)}</td>${here ? `<td>${r10(mC.phone)}</td>` : ""}</tr>
         <tr><td>🩺 Health &amp; dental care (copays, prescriptions, dentist)</td><td>at least ${r10(mH.health)}</td>${here ? `<td>${r10(mC.health)}</td>` : ""}</tr>
 ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of your pay)</td><td>${money0(window.EXAM_FINANCE(careerOf()).health.total)}${careerOf().public ? " (public employer)" : ""}</td>${here ? `<td>${money0(window.EXAM_FINANCE(careerIn(CHI)).health.total)}</td>` : ""}</tr>` : ""}
