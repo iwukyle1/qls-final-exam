@@ -824,3 +824,6 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .calc-wiz-err { color: #fca5a5; min-height: 1em; margin: 4px 0; font-size: .85rem; }
 .calc-cancel { background: #9ca3af; }
 .career-raise { grid-column: 2; font-size: .8rem; color: #166534; }
+
+.style-grid { margin: 8px 0 4px; }
+.style-opt .muted { display: block; margin-top: 2px; font-size: .9rem; }
