@@ -1318,8 +1318,8 @@
   function applyAcc() {
     const A = (S && S.acc) || {};
     const mins = Math.round(CFG.examMinutes * (A.time || 1));
-    $("minutesText").textContent = mins;
-    $("accTimeNote").hidden = !(A.time > 1);
+    if ($("minutesText")) $("minutesText").textContent = mins;
+    if ($("accTimeNote")) $("accTimeNote").hidden = !(A.time > 1);
     $("breakBtn").hidden = !(A.breaks && S.started && !S.locked);
     document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(penaltyEach())));
     const list = accList();
@@ -1560,7 +1560,7 @@
     document.title = CFG.title;
     $("examTitle").textContent = CFG.title;
     $("courseLine").textContent = CFG.course;
-    $("minutesText").textContent = CFG.examMinutes;
+    if ($("minutesText")) $("minutesText").textContent = CFG.examMinutes;
     S = load();
     if (!S || S.v !== 1 || typeof S.seed !== "number") S = fresh();
     S = mergeKnown(S);
