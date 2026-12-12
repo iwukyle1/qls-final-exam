@@ -381,10 +381,52 @@
     if (wasMe) return;
     const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open])").forEach((x) => x.remove());
     const text = clone.innerText.replace(/[🎯🔀📊💵🎓💼💳🚀🤝💍🚗🏠👶📉🛟💬🎲🪙🛡️]/gu, "").replace(/\$/g, " dollars ").replace(/\s+/g, " ").trim();
-    const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.lang = "en-US";
+    const u = voiceUtter(text);
     u.onend = u.onerror = () => b.classList.remove("speaking");
     b.classList.add("speaking"); speechSynthesis.speak(u);
   });
+  // ---------- read-aloud voice: the class default is in config.js; a teacher can pick a different one on a computer ----------
+  const VOICE_KEY = "qls-voice";
+  const voiceSettings = () => { let o = null; try { o = JSON.parse(localStorage.getItem(VOICE_KEY) || "null"); } catch (e) { /* ignore */ } return Object.assign({ names: [], gender: "male", rate: 0.95, pitch: 1 }, CFG.voice || {}, o || {}); };
+  const MALE = /\b(male|man|guy|david|mark|alex|daniel|fred|tom|james|george|ryan|andrew|brian|christopher|eric|roger|aaron|arthur|davis|jason|tony|steffan|thomas|oliver|rishi)\b/i;
+  const FEMALE = /\b(female|woman|zira|aria|jenny|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|libby|sonia|emma|ava|allison|michelle|serena|kate|nicky|catherine)\b/i;
+  function pickVoice(st) {
+    const all = canSpeak() ? speechSynthesis.getVoices() : [], en = all.filter((v) => /^en/i.test(v.lang));
+    for (const n of [].concat(st.name || [], st.names || [])) { const v = all.find((x) => x.name === n); if (v) return v; }
+    const want = st.gender === "female" ? FEMALE : st.gender === "male" ? MALE : null, avoid = st.gender === "female" ? MALE : FEMALE;
+    const us = en.filter((v) => /en[-_]US/i.test(v.lang));
+    if (want) { const v = us.find((x) => want.test(x.name) && !avoid.test(x.name)) || en.find((x) => want.test(x.name) && !avoid.test(x.name)); if (v) return v; }
+    return us.find((v) => v.default) || us[0] || en[0] || null;
+  }
+  function voiceUtter(text, st) {
+    st = st || voiceSettings();
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice(st);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+    u.rate = Number(st.rate) || 0.95; u.pitch = Number(st.pitch) || 1;
+    return u;
+  }
+  if (canSpeak()) speechSynthesis.getVoices(); // starts loading the device's voices
+  // teacher panel: test voices on this computer and save one for it
+  function fillVoicePanel() {
+    const st = voiceSettings(), cur = pickVoice(st), all = canSpeak() ? speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)) : [];
+    $("voiceSel").innerHTML = all.length ? all.map((v) => `<option value="${esc(v.name)}"${cur && cur.name === v.name ? " selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("") : `<option value="">No voices found on this computer</option>`;
+    $("voiceRate").value = st.rate; $("voicePitch").value = st.pitch;
+    $("voiceRateOut").textContent = Number(st.rate).toFixed(2); $("voicePitchOut").textContent = Number(st.pitch).toFixed(2);
+    $("voiceNow").textContent = cur ? `Students on this computer hear: ${cur.name}.` : "This computer has no read-aloud voices.";
+  }
+  if (canSpeak() && "onvoiceschanged" in speechSynthesis) speechSynthesis.addEventListener("voiceschanged", () => { if (!$("voiceFields").hidden) fillVoicePanel(); });
+  const panelSt = () => ({ name: $("voiceSel").value, names: [], gender: voiceSettings().gender, rate: Number($("voiceRate").value), pitch: Number($("voicePitch").value) });
+  $("voiceUnlock").addEventListener("click", async () => {
+    const code = $("voicePin").value.trim(); $("voicePin").value = "";
+    const ok = (await codeOK(code, "qls-reset:", CFG.resetPinHash)) || (await codeOK(code, "qls-acc:", CFG.accPinHash));
+    $("voiceMsg").textContent = ok ? "" : "That code isn't right.";
+    $("voiceFields").hidden = !ok; if (ok) fillVoicePanel();
+  });
+  $("voicePin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("voiceUnlock").click(); });
+  ["voiceRate", "voicePitch"].forEach((id) => $(id).addEventListener("input", () => ($(id + "Out").textContent = Number($(id).value).toFixed(2))));
+  $("voiceTest").addEventListener("click", () => { if (!canSpeak()) return; speechSynthesis.cancel(); speechSynthesis.speak(voiceUtter("Hi, this is Mr. Stern. Your goal is to retire a multimillionaire, so let's work through this question together.", panelSt())); });
+  $("voiceSave").addEventListener("click", () => { const s = panelSt(); try { localStorage.setItem(VOICE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } fillVoicePanel(); $("voiceMsg").textContent = `Saved for this computer: ${s.name}, speed ${s.rate.toFixed(2)}, pitch ${s.pitch.toFixed(2)}.`; });
+  $("voiceReset").addEventListener("click", () => { try { localStorage.removeItem(VOICE_KEY); } catch (e) { /* ignore */ } fillVoicePanel(); $("voiceMsg").textContent = "This computer now uses the class default voice."; });
   // ---------- life choices (choose your own adventure; never graded) ----------
   const CHOICES = window.EXAM_CHOICES || [];
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
