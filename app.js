@@ -65,7 +65,14 @@
   }
   // until they finish school, students work a part-time minimum-wage job (paid apprentices earn apprentice pay)
   const SCHOOL_JOB = window.EXAM_SCHOOL_JOB || { startAs: "part-time retail worker", wage: 15 };
-  const atStart = (c) => (c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }));
+  // the city a student lives in changes pay (BLS metro pay compared with Chicago), income taxes, and rent
+  const cityOf = () => (window.EXAM_CITIES || [])[Number(S && S.city) || 0] || { name: "Chicago, IL", pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15 };
+  const localize = (c) => {
+    const C = cityOf(), p = C.pay || 1;
+    const wage = c.inSchool ? Math.max(C.minWage || 0, Math.round(SCHOOL_JOB.wage * p * 4) / 4) : Math.round(c.wage * p * 4) / 4;
+    return Object.assign({}, c, { salary: Math.round(c.salary * p / 100) * 100, wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
+  };
+  const atStart = (c) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }));
   function careerOf() {
     if (S && S.career === "custom" && S.custom && S.custom.title) return atStart(Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title))); // an OOH match replaces the title with its singular form
     return atStart(CAREERS.find((c) => c.id === S.career) || CAREERS[0]);
@@ -103,7 +110,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(),
+      rand, job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / 2011,
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -540,7 +547,7 @@
     // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
     // or your own 1-bedroom. Married couples rent a 2-bedroom until they buy. Then: buy a condo, townhome, or
     // single-family home at the age you choose, or keep renting.
-    const city = (window.EXAM_CITIES || [])[Number(ch.homeCity) || 0] || { name: "", value: 360000, tax: 0.012 };
+    const city = Object.assign({ value: 360000, tax: 0.012 }, cityOf()); // where the student chose to live on the start page
     const apt = ch.aptType === "single" ? "single" : "share";
     const hType = ["condo", "town", "house", "rent"].includes(ch.homeType) ? ch.homeType : null;
     const buying = hType && hType !== "rent";
@@ -555,10 +562,11 @@
     const isWed = (age) => L.fam.married && age >= L.fam.mAge;
     const baseRent = (age) => 0.3 * F.salary / 12 * up(age, L.start) * (isWed(age) ? 2 : 1);
     // a 1-bedroom apartment in that city: Zillow's typical rent when data.js has it, otherwise an estimate from home values
-    const rent1 = (age) => (cityData(city.name).rent1 || 600 + cityValue * 0.0028) * up(age, 18);
-    const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : 1000 * K * up(age, 18));
+    const rent1 = (age) => (cityData(city.name).rent1 || city.rent1 || 600 + cityValue * 0.0028) * up(age, 18);
+    const shareRent = (age) => 1000 * K * ((city.rent2 || 2011) / 2011) * up(age, 18); // your half of a 2-bedroom, scaled to the city
+    const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
-    const H = { apt, type: hType, buying, city, beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
+    const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
     H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)), L.start, rentEnd);
     H.delta = H.rentDelta;
     if (buying) {
@@ -627,7 +635,7 @@
   // after a choice is locked in: what every option would have done to Retirement Day, so students can see which is best
   const cmpCache = { key: "", map: {} };
   function optionDeltas(field, itemId, keys) {
-    const ck = JSON.stringify([S.choices, S.career, S.retireAge, S.custom]);
+    const ck = JSON.stringify([S.choices, S.career, S.retireAge, S.custom, S.city]);
     if (cmpCache.key !== ck) { cmpCache.key = ck; cmpCache.map = {}; }
     const mk = field + "|" + itemId + "|" + keys.join(",");
     if (cmpCache.map[mk]) return cmpCache.map[mk];
@@ -679,9 +687,9 @@
     let body = "";
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
-      body = `<div class="lc-fields"><label>City <select data-lc="homeCity"${dis}>${CITIES.map((x, k) => `<option value="${k}"${H.city === x ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label></div>`;
+      void CITIES; body = `<p class="lc-q">📍 You live in <strong>${esc(H.city.name)}</strong>.</p>`;
       body += `<p class="lc-q"><strong>${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?</strong> Your housing budget is about ${L.m(H.budget)} a month to start (30% of your pay before taxes).</p>`;
-      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(1000 * K * L.up(L.start, 18))} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
+      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(H.share)} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
       body += `<p class="lc-q"><strong>Will you buy a home? If so, what kind?</strong></p>`;
       body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", "I'll keep renting and never buy."]]);
       if (H.buying) {
@@ -1022,7 +1030,7 @@
     $("studentLine").textContent = started ? `${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
     if (Q.length) { if ($("qCount")) $("qCount").textContent = Q.length; if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
     renderCareers();
-    renderRetire();
+    renderRetire(); renderCity();
     if (!started) return;
     renderExam();
     renderBar();
@@ -1210,9 +1218,20 @@
   }
 
   // career picker
+  function renderCity() {
+    const sel = $("citySel"); if (!sel) return;
+    const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
+    sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+    sel.disabled = !!S.started;
+    $("cityNote").innerHTML = `💵 Pay: ${C.pay === 1 ? "the Chicago-area level" : `about ${pct(C.pay)} ${C.pay > 1 ? "more" : "less"} than in Chicago`} · 🏠 Rent for a 2-bedroom: about ${money0(C.rent2)} a month · 🧾 State and city income tax: ${C.inc ? `about ${(C.inc * 100).toFixed(1).replace(/\.0$/, "")}%` : "none"} · 🏡 Typical home: about ${money0(C.value)}`;
+  }
+  if ($("citySel")) $("citySel").addEventListener("change", (e) => {
+    if (S.started) return;
+    S.city = Number(e.target.value) || 0; save(); renderCity(); renderCareers(); if (typeof showEstimate === "function") showEstimate();
+  });
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map(atStart).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map(atStart).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `part-time job, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
@@ -1239,10 +1258,10 @@
     const F = window.EXAM_FINANCE(c), yr = Math.round(c.wage * 2080 / 100) * 100;
     const src = c.ooh ? `<p class="cs-src">📘 From the U.S. Bureau of Labor Statistics <strong>Occupational Outlook Handbook</strong>: <em>${esc(c.ooh.name)}</em>. ${c.ooh.pay ? `National median pay: <strong>${money0(c.ooh.pay)} a year</strong>.` : c.ooh.hourly ? `BLS lists only an hourly median: <strong>${money(c.ooh.hourly)} an hour</strong>, so the yearly pay assumes full time (2,080 hours). Many people in this career work part time.` : "BLS doesn't publish a median pay for this career, so the pay is a classroom estimate."} Typical entry-level education: ${esc(c.ooh.edu)}.${window.EXAM_OOH && window.EXAM_OOH.asOf ? ` <span class="muted">(${esc(window.EXAM_OOH.asOf)})</span>` : ""}</p>` : est ? `<p class="cs-src muted">This career isn't on the Handbook list, so this is a rougher classroom estimate. Pick a career from the list for Handbook pay.</p>` : "";
     return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p>${src}<table class="cs-table"><tbody>
-      ${c.inSchool ? `<tr><td>💵 While you're in school</td><td><strong>${money(c.wage)}/hour</strong> at a part-time job (the Illinois minimum wage), up to ${SCHOOL_JOB.maxHours || 20} hours a week, or a side hustle<br><span class="muted">Your career pay doesn't start until you finish your training at age ${F.startAge}.</span></td></tr>` : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
+      ${c.inSchool ? `<tr><td>💵 While you're in school</td><td><strong>${money(c.wage)}/hour</strong> at a part-time job in ${esc(cityOf().name)}, up to ${SCHOOL_JOB.maxHours || 20} hours a week, or a side hustle<br><span class="muted">Your career pay doesn't start until you finish your training at age ${F.startAge}.</span></td></tr>` : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
-      <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes</span></td></tr>
+      <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
     </tbody></table>`;
   }
   if ($("oohList") && OOH.length) $("oohList").innerHTML = OOH.map((r) => `<option value="${esc(r[0])}"></option>`).join("");
