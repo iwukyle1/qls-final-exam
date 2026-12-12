@@ -66,10 +66,12 @@
   // until they finish school, students work a part-time minimum-wage job (paid apprentices earn apprentice pay)
   const SCHOOL_JOB = window.EXAM_SCHOOL_JOB || { startAs: "part-time retail worker", wage: 15 };
   // the city a student lives in changes pay (BLS metro pay compared with Chicago), income taxes, and rent
+  const STATES = { IL: "Illinois", NY: "New York City", CA: "California", TX: "Texas", DC: "Washington, DC", PA: "Pennsylvania", FL: "Florida", GA: "Georgia", MA: "Massachusetts", AZ: "Arizona", NV: "Nevada", IN: "Indiana", MO: "Missouri" };
+  const stateOf = (C) => STATES[(C.name || "").split(", ").pop()] || C.name;
   const cityOf = () => (window.EXAM_CITIES || [])[Number(S && S.city) || 0] || { name: "Chicago, IL", pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15 };
   const localize = (c, C) => {
     C = C || cityOf(); const p = C.pay || 1;
-    const wage = c.inSchool ? Math.max(C.minWage || 0, Math.round(SCHOOL_JOB.wage * p * 4) / 4) : Math.round(c.wage * p * 4) / 4;
+    const wage = c.inSchool ? C.minWage || SCHOOL_JOB.wage : Math.round(c.wage * p * 4) / 4; // in school: the local minimum wage
     return Object.assign({}, c, { salary: Math.round(c.salary * p / 100) * 100, wage, inc: C.inc == null ? 0.0495 : C.inc, city: C.name });
   };
   const atStart = (c, C) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }), C);
@@ -459,7 +461,6 @@
     ["loans", "Nothing. My kids take out student loans and pay for college themselves.", "Your retirement keeps growing, but your kids start adult life in debt and must pay it off before they can invest, just like you did."],
   ];
   // side hustle ideas: one that fits the student's career, plus ones anyone can do (pay per hour after expenses, today's dollars)
-  const HUSTLE_KEEP = 0.75; // share kept after self-employment and income taxes
   function hustleOpts(c) {
     // students still in school can only do hustles an 18-year-old can do; career side jobs come with an apprenticeship
     const t = c.inSchool ? "" : `${c.title || ""} ${c.startAs || ""}`, out = [];
@@ -533,11 +534,17 @@
     L.fam.college = kids ? ch.college : null;
     L.fam.pmt529 = (b) => (cost18(b) ? cost18(b) / ann(18) : 0);
     L.fam.college$ = kids && col ? -kAges.reduce((t, b) => t + stream(L.fam.pmt529(b), b, b + 18), 0) : 0;
+    // taxes, realistic for where you live: a side hustle pays self-employment tax (15.3% on 92.35% of profit) plus about
+    // 12% federal and the state + city rate. Cashing out a 401(k) early: 10% penalty + your federal bracket + state + city.
+    const cityInc = cityOf().inc == null ? 0.0495 : cityOf().inc, T = window.EXAM_TAX;
+    const fedRate = (() => { const ti = Math.max(0, F.salary - T.STD); let lo = 0; for (const [hi, r] of T.BR) { if (ti <= hi) return r / 100; lo = hi; } return 0.37; })();
+    L.hustleTax = 0.153 * 0.9235 + 0.12 + cityInc; L.hustleKeep = 1 - L.hustleTax;
+    L.cashTax = 0.10 + fedRate + cityInc; L.cashKeep = 1 - L.cashTax;
     // side hustle: invested after taxes from the age you're fully trained, for the years the student picks
     const hOpt = hustleOpts(careerOf()).find((o) => o.key === ch.hustle);
     const hHrs = [5, 10, 15, 20].includes(Number(ch.hustleHrs)) ? Number(ch.hustleHrs) : 10;
     const hYrs = clampAge(ch.hustleYrs, 1, Math.max(1, R - 18), 5);
-    const hMo = hOpt ? hOpt.rate * hHrs * 52 / 12 * HUSTLE_KEEP : 0;
+    const hMo = hOpt ? hOpt.rate * hHrs * 52 / 12 * L.hustleKeep : 0;
     // a side hustle can start at 18, while the student is still in school
     L.hustle = { opt: hOpt, hrs: hHrs, yrs: hYrs, monthly: hMo, delta: hOpt ? L.gstream(hMo, 18, 18 + hYrs, 18) : 0 };
     // emergency fund: months of expenses (needs + wants, about 80% of take-home) saved in a money market
@@ -569,7 +576,8 @@
     // a 1-bedroom apartment in that city: Zillow's typical rent when data.js has it, otherwise an estimate from home values
     const rent1 = (age) => (cityData(city.name).rent1 || city.rent1 || 600 + cityValue * 0.0028) * up(age, 18);
     const shareRent = (age) => 1000 * K * ((city.rent2 || 2011) / 2011) * up(age, 18); // your half of a 2-bedroom, scaled to the city
-    const aptCost = (age) => (isWed(age) ? rent1(age) * 1.3 : apt === "single" ? rent1(age) : shareRent(age));
+    const rent2 = (age) => (city.rent2 || rent1(18) * 1.3) * up(age, 18); // a married couple rents a whole 2-bedroom (HUD)
+    const aptCost = (age) => (isWed(age) ? rent2(age) : apt === "single" ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
     const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
     // typical (median) price today in this city for each kind of home with these bedrooms and bathrooms
@@ -722,7 +730,7 @@
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
       body = `<div class="lc-options"><label class="lc-opt${hk === "none" ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="none"${hk === "none" ? " checked" : ""}${dis}> <span>No side hustle. I'll focus on my main job.</span></label>${opts.map((o) => `<label class="lc-opt${hk === o.key ? " picked" : ""}"><input type="radio" name="lcs-hustle" value="${o.key}"${hk === o.key ? " checked" : ""}${dis}> <span>${esc(o.label)} <span class="muted">(about ${money0(o.rate)} an hour)</span></span></label>`).join("")}</div>`;
-      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - 18)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus 25% for taxes = about <strong>${L.m(H.monthly)} a month</strong> to invest.</p>`;
+      if (H.opt) body += `<div class="lc-fields"><label>Hours a week <select data-lc="hustleHrs"${dis}>${[5, 10, 15, 20].map((h) => `<option value="${h}"${H.hrs === h ? " selected" : ""}>${h}</option>`).join("")}</select></label><label>How many years? <input type="number" min="1" max="${Math.max(1, L.R - 18)}" step="1" data-lc="hustleYrs" value="${H.yrs}"${dis}></label></div><p class="muted">${H.hrs} hours × ${money0(H.opt.rate)} × 52 weeks ÷ 12 months, minus ${Math.round(L.hustleTax * 100)}% for taxes (self-employment, federal, and state) = about <strong>${L.m(H.monthly)} a month</strong> to invest.</p>`;
     } else if (c.kids) {
       const n = ch.kids == null ? "" : String(ch.kids), F = L ? L.fam : null;
       body = `<div class="lc-fields"><label>How many kids? <select data-lc="kids"${dis}><option value=""${n === "" ? " selected" : ""}>Choose…</option>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}"${n === String(k) ? " selected" : ""}>${k}</option>`).join("")}</select></label>`;
@@ -1262,12 +1270,17 @@
       </ul>
       <table class="cs-table city-table"><thead><tr><th>Each month</th><th>${esc(C.name)}</th>${here ? "<th>Chicago</th>" : ""}</tr></thead><tbody>
         ${inc}
+        <tr><td>⏱️ Minimum wage (your pay while in school)</td><td><strong>${money(C.minWage)} an hour</strong>${C.minWage <= 7.25 ? " (the federal minimum)" : ""}</td>${here ? `<td>${money(CHI.minWage)}</td>` : ""}</tr>
         <tr><td>🏠 Rent (your share of a 2-bedroom)</td><td>at least ${r10(mH.rent)}</td>${here ? `<td>${r10(mC.rent)}</td>` : ""}</tr>
         <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
         <tr><td>🚗 Transportation</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
         <tr><td>📱 Phone &amp; internet</td><td>at least ${r10(mH.phone)}</td>${here ? `<td>${r10(mC.phone)}</td>` : ""}</tr>
       </tbody></table>
-      <p>Your budget question uses these minimums.${picked ? "" : " Pick a career below to see your pay here."}</p>`;
+      <p>Your budget question uses these minimums.${picked ? "" : " Pick a career below to see your pay here."}</p>
+      <details class="minwage-list"><summary>⏱️ Minimum wage in every state on the list (2026)</summary>
+        <p class="muted">The federal minimum wage is $7.25 an hour. States and some cities set a higher one.</p>
+        <table class="cs-table"><tbody>${CITIES.slice().sort((x, y) => y.minWage - x.minWage || stateOf(x).localeCompare(stateOf(y))).filter((x, i, arr) => arr.findIndex((z) => stateOf(z) === stateOf(x)) === i).map((x) => `<tr${stateOf(x) === stateOf(C) ? ' class="picked"' : ""}><td>${esc(stateOf(x))}</td><td>${money(x.minWage)}${x.minWage <= 7.25 ? " (federal)" : ""}</td></tr>`).join("")}</tbody></table>
+      </details>`;
   }
   if ($("citySel")) $("citySel").addEventListener("change", (e) => {
     if (S.started) return;
@@ -1275,7 +1288,7 @@
   });
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map(atStart).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `part-time job, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained: ${money0(c.salary)}/year</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
@@ -1303,7 +1316,7 @@
     const F = window.EXAM_FINANCE(c), yr = Math.round(c.wage * 2080 / 100) * 100;
     const src = c.ooh ? `<p class="cs-src">📘 From the U.S. Bureau of Labor Statistics <strong>Occupational Outlook Handbook</strong>: <em>${esc(c.ooh.name)}</em>. ${c.ooh.pay ? `National median pay: <strong>${money0(c.ooh.pay)} a year</strong>.` : c.ooh.hourly ? `BLS lists only an hourly median: <strong>${money(c.ooh.hourly)} an hour</strong>, so the yearly pay assumes full time (2,080 hours). Many people in this career work part time.` : "BLS doesn't publish a median pay for this career, so the pay is a classroom estimate."} Typical entry-level education: ${esc(c.ooh.edu)}.${window.EXAM_OOH && window.EXAM_OOH.asOf ? ` <span class="muted">(${esc(window.EXAM_OOH.asOf)})</span>` : ""}</p>` : est ? `<p class="cs-src muted">This career isn't on the Handbook list, so this is a rougher classroom estimate. Pick a career from the list for Handbook pay.</p>` : "";
     return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p>${src}<table class="cs-table"><tbody>
-      ${c.inSchool ? `<tr><td>💵 While you're in school</td><td><strong>${money(c.wage)}/hour</strong> at a part-time job in ${esc(cityOf().name)}, up to ${SCHOOL_JOB.maxHours || 20} hours a week, or a side hustle<br><span class="muted">Your career pay doesn't start until you finish your training at age ${F.startAge}.</span></td></tr>` : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
+      ${c.inSchool ? `<tr><td>💵 While you're in school</td><td><strong>${money(c.wage)}/hour</strong> at a part-time job (the minimum wage in ${esc(stateOf(cityOf()))}), up to ${SCHOOL_JOB.maxHours || 20} hours a week, or a side hustle<br><span class="muted">Your career pay doesn't start until you finish your training at age ${F.startAge}.</span></td></tr>` : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
