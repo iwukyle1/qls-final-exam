@@ -676,6 +676,11 @@
       }
       return { at: (age) => out[Math.round(age * 12) - k0] || 0, paid: paid == null ? mAge : paid, pmt };
     })();
+    // household monthly wants (both spouses after the wedding) and household vacation cost at an age
+    { const VF = { yr1: 1, yr2: 0.5, yr3: 1 / 3, never: 0 }, VC = (window.EXAM_RETIRE || {}).vacation || { stay: 500, us: 1991, intl: 2918 };
+      const pp = (t) => (t === "both" ? (VC.us + VC.intl) / 2 : VC[t] || VC.us), ppl = (age) => 1 + (married && age >= mAge ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
+      L.wantsHH = (age) => (B.wants || 0) * colUp(age) * (married && age >= mAge ? 2 : 1);
+      L.vacHH = (age, perYr) => (perYr == null ? VF[ch.lc_vacation] || 0 : perYr) / 12 * L.at(pp(ch.vacType || "us"), age) * ppl(age); }
     const hInt = (useMarry, useKids) => (age) => {
       const wed = useMarry && married && age >= mAge;
       let inv = wed ? (age >= L.start ? L.MatM(age) : 0) : L.Mat(age);
@@ -690,7 +695,7 @@
         }
         // the student chooses how to pay: cut wants first (up to all, or half, of the wants in their budget), or invest less
         const share = KID_PAY[ch.kidPay] != null ? KID_PAY[ch.kidPay] : 0;
-        const wantsNow = (B.wants || 0) * colUp(age) * (wed ? 2 : 1) * share;
+        const wantsNow = Math.max(0, L.wantsHH(age) - L.vacHH(age)) * share; // vacations use wants first
         inv -= Math.max(0, kc - wantsNow);
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
@@ -706,11 +711,13 @@
     L.careMo = careCost(); L.kidMo = kidCost();
     // vacations: cost per person per trip (today's dollars), for you, your spouse after the wedding, and kids at home;
     // married: your half of the household's trips. It comes out of what you invest.
+    // Trips come out of the wants in your budget first; only what's left over comes out of investing.
     { const VC = (window.EXAM_RETIRE || {}).vacation || { stay: 500, us: 1991, intl: 2918 };
       L.vacType = ch.vacType || "us";
       L.vacPP = (t) => (t === "both" ? (VC.us + VC.intl) / 2 : VC[t] || VC.us);
       const ppl = (age) => 1 + (married && age >= mAge ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
-      L.vacEff = (perYr) => -gsum((age) => (age < L.start ? 0 : perYr / 12 * L.at(L.vacPP(L.vacType), age) * ppl(age) * (married && age >= mAge ? 0.5 : 1)), L.start, R); }
+      L.vacEff = (perYr) => -gsum((age) => { if (age < L.start) return 0; const wed = married && age >= mAge; return Math.max(0, L.vacHH(age, perYr) - L.wantsHH(age)) * (wed ? 0.5 : 1); }, L.start, R);
+      L.vacMoNow = (perYr) => perYr / 12 * L.at(L.vacPP(L.vacType), L.start) * 1; }
     // divorce: about 4 in 10 marriages; this student's luck decides. It happens about 12 years after the wedding.
     { const RT = window.EXAM_RETIRE || {}; L.divAge = Math.min(R - 2, mAge + (RT.divorceAfter || 12));
       L.divorced = married && L.divAge > mAge && luck("divorce") < (RT.divorceOdds || 0.4);
@@ -982,6 +989,7 @@
   function cmpTable(L, title, field, itemId, list, cur) {
     if (!L || list.length < 2) return "";
     const d = optionDeltas(field, itemId, list.map((x) => x[0]));
+    { const vals = list.map((x) => d[x[0]]); if (Math.max(...vals) - Math.min(...vals) < 1) return `<p class="muted small">📊 Every choice here gives the same Retirement Day number.</p>`; }
     const best = Math.max(...list.map((x) => d[x[0]])), pick = field === itemId && BEST_PICK[itemId];
     const rows = list.map(([k, label]) => {
       const v = d[k], mine = String(k) === String(cur);
@@ -1064,6 +1072,10 @@
       }
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${optsOf(c, L).map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
+      if (c.id === "lc_vacation" && L && key) {
+        const per = { yr1: 1, yr2: 0.5, yr3: 1 / 3, never: 0 }[key] || 0, a = L.start, trip = L.vacHH(a, per), w = L.wantsHH(a);
+        body += `<p class="lc-effect">${per ? `✈️ At age ${a}, your trips cost about <strong>${L.m(trip)} a month</strong> (saved up for each trip), out of your ${L.m(w)} a month in wants: <strong>${Math.round(trip / Math.max(1, w) * 100)}%</strong> of your fun money. Trips cost more once you have a spouse and kids traveling with you.${trip > w ? " That's more than your wants, so the rest comes out of investing." : ""}` : "✈️ No trips: all of your wants money goes to other fun."}</p>`;
+      }
       // a second question on the same card (like where you'll go on vacation)
       if (c.sub && L) { const sv = ch[c.sub.key] || c.sub.def; body += `<p class="lc-q"><strong>${c.sub.q}</strong></p><div class="lc-options">${c.sub.opts.map(([k, t]) => `<label class="lc-opt${sv === k ? " picked" : ""}"><input type="radio" name="lcs-${c.sub.key}" value="${k}"${sv === k ? " checked" : ""}${dis}> <span>${typeof t === "function" ? t(L) : t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
