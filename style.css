@@ -843,3 +843,4 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .formula-list .howto { margin: 0 0 10px; font-size: .92rem; }
 .formula-list .howto summary { cursor: pointer; font-weight: 700; color: #1d4ed8; }
 .formula-list .howto ol { margin: 6px 0 0 1.2em; padding: 0; }
+.bud-gate { margin: 0 0 10px; font-size: .95rem; }
