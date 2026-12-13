@@ -557,25 +557,23 @@ window.EXAM_SECTIONS = [
       hint: "How many standard deviations away from the mean are $300 and $500? Use the 68–95–99.7 rule.",
       explain: "$300 and $500 are each $100 = 2 standard deviations from the mean. About 95% of values are within 2 SD of the mean, so a $500 grocery line covers almost every month." },
 
-    { id: "s9", section: "data", type: "num", points: 5, goal: "Stocks drop some years. Knowing how often helps you stay calm and keep investing.", calcHelp: "ncdf", formulaHelp: "normalcdf(lower, upper, μ, σ) × 100. Less than a number: lower = −1E99. More than a number: upper = 1E99. On the 🧮 Calculator, press normalcdf(, fill in the boxes, then Paste.",
+    { id: "s9", section: "data", type: "num", points: 5, goal: "Stocks drop some years. Knowing how often helps you stay calm and keep investing.", calcHelp: "ncdf", formulaHelp: "normalcdf(lower, upper, μ, σ) × 100. lower = the smaller number, upper = the bigger number. On the 🧮 Calculator, press normalcdf(, fill in the boxes, then Paste.",
       gen(R) {
         // the normal CDF (Abramowitz & Stegun 7.1.26 for erf; error under 0.0000002)
         const erf = (x) => { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
         const Phi = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
         const mu = 12, sd = R.pick([18, 19, 20]); // S&P 500 yearly returns since 1928: simple average about 12%, SD about 19–20%
-        const kind = R.pick([["lose money", "below", 0], ["lose more than 10%", "below", -10], ["gain more than 20%", "above", 20], ["gain between 0% and 20%", "between", 0, 20]]);
-        let p, lo, hi;
-        if (kind[1] === "below") { p = Phi((kind[2] - mu) / sd); lo = "−1E99"; hi = kind[2]; }
-        else if (kind[1] === "above") { p = 1 - Phi((kind[2] - mu) / sd); lo = kind[2]; hi = "1E99"; }
-        else { p = Phi((kind[3] - mu) / sd) - Phi((kind[2] - mu) / sd); lo = kind[2]; hi = kind[3]; }
+        // always a lower and an upper bound: the share of years with a return between two numbers
+        const [lo, hi, what] = R.pick([[-10, 0, "a loss of up to 10%"], [-20, 0, "a loss of up to 20%"], [0, 20, "a gain of up to 20%"], [10, 30, "a gain of 10% to 30%"], [-10, 10, "between a 10% loss and a 10% gain"]]);
+        const p = Phi((hi - mu) / sd) - Phi((lo - mu) / sd);
         const ans = r2(p * 100);
         return {
-          prompt: `Since 1928, the S&P 500's yearly return has been roughly <strong>Normal</strong>: mean <strong>${mu}%</strong>, SD <strong>${sd}%</strong>. In what <strong>percent of years</strong> would you <strong>${kind[0]}</strong>?`,
+          prompt: `Since 1928, the S&P 500's yearly return has been roughly <strong>Normal</strong>: mean <strong>${mu}%</strong>, SD <strong>${sd}%</strong>. In what <strong>percent of years</strong> would the return be <strong>between ${lo}% and ${hi}%</strong> (${what})?<br><span class="muted">lower = ${lo}, upper = ${hi}</span>`,
           answer: ans, unit: "%", decimals: 2, tol: 0.05,
           work: [`normalcdf(${lo}, ${hi}, ${mu}, ${sd}) = ${p.toFixed(4)}`, `${p.toFixed(4)} × 100 = <strong>${ans.toFixed(2)}%</strong>`],
           diag(v) {
             if (near(v, p, 0.002)) return "That's a decimal. Multiply by 100 to make it a percent.";
-            if (near(v, 100 - ans, 0.1)) return "You found the other side of the curve. Check which way the inequality goes.";
+            if (near(v, -ans, 0.1)) return `Your lower and upper are switched. lower = ${lo} (the smaller number), upper = ${hi}.`;
             return `On the calculator: normalcdf(${lo}, ${hi}, ${mu}, ${sd}), then × 100.`;
           },
         };
