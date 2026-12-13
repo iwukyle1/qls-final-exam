@@ -863,3 +863,18 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .leave-reset { margin-top: 16px; text-align: left; border-top: 1px solid #e5e7eb; padding-top: 10px; }
 .leave-reset summary { cursor: pointer; color: #475569; font-size: .95rem; }
 .leave-reset input { padding: 8px; font-size: 1rem; margin: 6px 6px 0 0; }
+/* phones and iPads */
+.short-note { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 90; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px; background: #1f2937; color: #fff; font-size: .95rem; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.dev-check { margin-top: 8px; }
+.dev-check summary { cursor: pointer; font-weight: 600; }
+.dev-check input { padding: 8px; font-size: 1rem; margin: 6px 6px 0 0; }
+@media (max-width: 700px), (pointer: coarse) {
+  .btn, button.btn { min-height: 44px; }
+  .step-nav { flex-wrap: wrap; gap: 8px; }
+  .step-nav .btn { flex: 1 1 40%; }
+  .choice, .lc-opt { padding: 12px 14px; }
+  input[type="text"], input[type="number"], input[type="password"], select { font-size: 16px; min-height: 40px; } /* 16px stops iPhone zooming in */
+  .calc-fab { top: auto; bottom: 16px; right: 12px; padding: 12px 18px; }
+  .calc-panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-width: none; max-height: 72vh; }
+  .calc-panel button { min-height: 40px; }
+}
