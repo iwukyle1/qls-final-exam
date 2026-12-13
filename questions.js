@@ -6,7 +6,7 @@
    12 calculation questions      (5 points each)  = 60 points
     1 budget plan with student loans             =  5 points
    Total                                          = 105 points
-   + 1 point for each life choice the student locks in (23 or 24 cards)
+   + 1 point for each life choice the student locks in (24 or 25 cards)
 
    Multiple choice: the FIRST choice listed is always the correct one.
    The site shuffles the choices for every student.
@@ -1061,6 +1061,20 @@ window.EXAM_CHOICES = [
     ask: () => `Where will you live until you're married or buy a home, and will you buy a condo, townhome, or single-family home?`,
     story: (L) => `Your housing budget is about 30% of your pay before taxes (two incomes once you're married). Anything you spend above it comes out of what you invest. A shared apartment is about ${L.m(1000 * L.K)} a month for your share today; a 1-bedroom depends on the city${L.data.homes && L.data.homes.rentAsOf ? ` (Zillow, ${L.monthName(L.data.homes.rentAsOf)})` : ""}. Married couples rent a 2-bedroom until they buy. Home prices start from each area's typical home value (Zillow${L.data.homes && L.data.homes.asOf ? `, ${L.monthName(L.data.homes.asOf)}` : ""}) and change with the type and size of home. Buying assumes 10% down plus 3% closing costs, your choice of a 30-year fixed mortgage at ${L.mort[30].toFixed(2)}% or a 15-year fixed at ${L.mort[15].toFixed(2)}% (Freddie Mac${L.data.mortgage && L.data.mortgage.asOf ? `, ${L.monthName(L.data.mortgage.asOf)}` : ""}), property tax for that state, insurance, upkeep, HOA fees for condos and townhomes, and mortgage insurance until you own 20%. Homes and rents go up 3% a year. When the mortgage is paid off, the payment you used to make gets invested. A home you buy counts toward your net worth on Retirement Day.`,
     options: [] },
+  { id: "lc_payoff", after: "c7", emoji: "❄️", title: "Snowball or avalanche?",
+    buffett: 'Buffett has said that if he owed money at 18% interest, the first thing he would do with any money he had is pay it off.',
+    ramsey: 'Ramsey teaches the debt snowball: pay off debts from smallest balance to largest, because quick wins keep you going.',
+    orman: 'Orman recommends paying off the debt with the highest interest rate first, because it costs you the most.',
+    ask: (L) => `When you owe on more than one debt, how will you pay them off? With both methods, you make the minimum payment on every debt, and all of your extra money goes to one debt at a time. When that debt is gone, its payment rolls into the next one.<br><br>
+      ⛄ <strong>Debt snowball:</strong> pay off the <strong>smallest balance</strong> first, no matter the interest rate. You get quick wins, which keeps many people motivated.<br>
+      🏔️ <strong>Debt avalanche:</strong> pay off the <strong>highest interest rate</strong> first. You pay the least interest overall, so you're debt-free sooner and can invest more.<br><br>
+      ${L.debtCount > 1 ? `In this simulation your debts can include your student loan (${L.m(L.bud.loan)} a month at ${L.loanRate}%)${L.card.gap > 0 || (L.home && (L.home.rentGap > 0 || (L.home.buying && L.home.gap > 0))) ? ", a credit card at 24%" : ""}${L.fam.married ? ", and your spouse's student loan and credit card" : ""}.` : `Right now your only debt is your student loan, so both methods work the same for you. The method matters as soon as you owe on more than one debt.`}`,
+    options: [
+      { key: "snowball", label: "⛄ Debt snowball: smallest balance first.", eff: (L) => L.snowCost,
+        note: (L) => (L.snowCost < -1 ? `Quick wins keep you motivated, but paying your smaller student loan first let your 24% credit card keep growing. You paid more interest and had less to invest.` : L.debtCount > 1 ? "For your debts, the smallest balance was also the one with the highest interest rate, so snowball and avalanche worked the same." : "With only one debt, snowball and avalanche work the same. Quick wins keep you motivated if you ever owe on more than one.") },
+      { key: "avalanche", label: "🏔️ Debt avalanche: highest interest rate first.", eff: () => 0,
+        note: (L) => (L.snowCost < -1 ? "Paying the 24% credit card first saved you the most interest, so more of your money went to investing sooner." : L.debtCount > 1 ? "For your debts, the highest interest rate was also the smallest balance, so snowball and avalanche worked the same." : "With only one debt, snowball and avalanche work the same. If you ever owe on more than one, the avalanche saves the most interest.") },
+    ] },
   { id: "lc_kids", after: "c7", emoji: "👶", title: "Will you have kids?", kids: true,
     buffett: 'Buffett said parents should leave their kids enough to do anything, but not so much that they do nothing.',
     edelman: 'Edelman encourages starting a 529 college savings plan early so compounding does most of the work.',
