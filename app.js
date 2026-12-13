@@ -272,7 +272,7 @@
   }
   // life choices: 1 point each for answering (locking in a choice). Only the cards this student sees count.
   const LC_PTS = 1;
-  const lcCards = () => { const ix = (c) => Q.findIndex((q) => q.id === afterOf(c)); return CHOICES.filter((c) => showChoice(c) && ix(c) >= 0).sort((x, y) => ix(x) - ix(y)); };
+  const lcCards = () => { if (S && S.noDay1) return []; /* missed Day 1: life choices are excused */ const ix = (c) => Q.findIndex((q) => q.id === afterOf(c)); return CHOICES.filter((c) => showChoice(c) && ix(c) >= 0).sort((x, y) => ix(x) - ix(y)); };
   const lcDone = (c) => !!(S && S.choices && S.choices.final && S.choices.final[c.id]);
   const lcGot = () => lcCards().filter(lcDone).length * LC_PTS;
   const TOTAL = () => Q.reduce((s, q) => s + q.points, 0) + lcCards().length * LC_PTS;
@@ -1434,7 +1434,7 @@
     el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Points</span><b>${ptsTxt(total)} / ${G.total}</b></div>
       <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
-      <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}${G.lcN ? `<tr><td>🔀 Life choices (${LC_PTS} point each for locking in an answer)</td><td class="num">${G.lcGot / LC_PTS} of ${G.lcN} answered</td><td class="num"><b>${ptsTxt(G.lcGot)}</b> / ${G.lcN * LC_PTS}</td></tr>` : ""}</tbody>
+      <table class="grade-table"><tbody>${G.secs.map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}${G.lcN ? `<tr><td>🔀 Life choices (${LC_PTS} point each for locking in an answer)</td><td class="num">${G.lcGot / LC_PTS} of ${G.lcN} answered</td><td class="num"><b>${ptsTxt(G.lcGot)}</b> / ${G.lcN * LC_PTS}</td></tr>` : ""}${S.noDay1 ? `<tr><td>🔀 Life choices: <b>missed Day 1</b> (excused, not counted)</td><td class="num"></td><td class="num">—</td></tr>` : ""}</tbody>
       <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
       <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${G.checkPen ? "−" + ptsTxt(G.checkPen) : "0"}</b></td></tr>
       <tr class="leave-row"><td>⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${G.leaves} time${G.leaves === 1 ? "" : "s"}${penaltyEach() ? ` (${ptsTxt(penaltyEach())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}</td><td class="num">${G.awayText} away</td><td class="num"><b>${G.penalty ? "−" + ptsTxt(G.penalty) : "0"}</b></td></tr>
@@ -2264,6 +2264,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     S.sid = ($("idIn").value || "").trim();
     S.started = Date.now();
     S.leaves = S.leaves || [];
+    if (PAGE_DAY === 2) { S.noDay1 = true; S.day2 = S.started; } // missed Day 1
     build();
     save();
     render();
@@ -2287,6 +2288,33 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("submitBtn").addEventListener("click", askSubmit);
   $("barSubmit").addEventListener("click", askSubmit);
   $("submitNo").addEventListener("click", () => closeModal("submitConfirm"));
+  // ---------- results to the teacher (resultsUrl in config.js: a Google Apps Script web app) ----------
+  // After submitting, the student's results go to the teacher's script, which emails a strengths/weaknesses summary
+  // and keeps a sheet for the 3 p.m. class summary. If the computer is offline, it tries again next time the page opens.
+  const plain = (h) => String(h == null ? "" : h).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+  function resultsPayload() {
+    const G = computeGrade(), LR = lifeResult();
+    const bq = Q.find((q) => q.type === "budget");
+    return {
+      v: 1, sid: S.sid || "", period: S.period || "", when: (S.final && S.final.when) || new Date().toISOString(), version: versionCode(),
+      career: plain(jobOf(careerOf())), city: cityOf().name, retireAge: retireAge(), style: (styleOf() || {}).expert || "",
+      got: G.got, total: G.total, pct: G.total ? Math.round(G.got / G.total * 1000) / 10 : 0, minutes: (S.final && S.final.minutes) || null,
+      leaves: G.leaves, leavePts: G.penalty, escs: G.escs, wrongChecks: G.wrong, acc: accList(),
+      sections: G.secs.map((x) => ({ title: x.title, got: x.got, pts: x.pts })),
+      lcGot: G.lcGot, lcN: G.lcN, noDay1: !!S.noDay1, unlocked: lcCards().filter((c) => !lcDone(c)).map((c) => c.title),
+      items: Q.map((q) => ({ id: q.id, n: q.n, sec: (SECTIONS.find((x) => x.id === q.section) || {}).title || q.section, type: q.type, pts: q.points,
+        earned: earned(q), blank: !answered(q), ans: plain(shownAnswer(q, S.answers[q.id])), correct: plain(correctShown(q)), prompt: plain(q.prompt).slice(0, 240) })),
+      budgetMissed: bq ? budRules(bq, S.answers[bq.id]).filter((r) => !r.ok).map((r) => plain(r.text)) : [],
+      retirementDay: LR ? Math.round(LR.total) : null,
+    };
+  }
+  function sendResults() {
+    if (!CFG.resultsUrl || !S || !S.locked || S.resultsSent) return;
+    try {
+      fetch(CFG.resultsUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(resultsPayload()) })
+        .then(() => { S.resultsSent = Date.now(); save(); }).catch(() => {});
+    } catch (e) { /* try again next time */ }
+  }
   $("submitYes").addEventListener("click", () => {
     closeModal("submitConfirm");
     const G = computeGrade();
@@ -2301,6 +2329,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     render();
     window.scrollTo({ top: 0 });
     confetti(null, 90);
+    sendResults();
     setTimeout(() => window.print(), 1800);
   });
   $("printAgain").addEventListener("click", () => window.print());
@@ -2453,9 +2482,10 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     renderLeaveNote();
     applyAcc();
     if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
+    sendResults(); // results that didn't go through last time (offline)
     if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
-    if (PAGE_DAY === 2 && !S.started) { // Day 2 needs Day 1 first, on this computer
-      $("startCard").innerHTML = `<h2>📅 Day 2: Graded questions</h2><p class="msg error">This computer has no Day 1 for you yet. Day 2 picks up where Day 1 left off, so you must finish <strong>Day 1 (your life choices) on this same computer and browser</strong> first.</p><p><a class="btn primary" href="./">Go to Day 1</a></p>`;
+    if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
+      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your life choices are skipped and don't count for or against you. <em>If you did Day 1 on a different computer or browser, tell your teacher before you start.</em></div>`);
     }
     if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
     if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
