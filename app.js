@@ -620,7 +620,7 @@
     // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.bud = B; L.Lp = B.loan;
+    L.bud = B; L.Lp = B.loan; L.loanRate = F.rate;
     // a bigger loan payment pays the loans off sooner (the standard plan takes 10 years)
     const nPay = payoffMonths(F.debt, F.rate, B.loan);
     L.paid = Math.min(f.free, f.start + (nPay == null ? 10 : nPay / 12));
@@ -650,30 +650,63 @@
     L.bal = (age) => (age > L.start ? gsum(L.Mat, L.start, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
     // living beyond your means (question 7): the monthly gap goes on a credit card at 24%. Raises and paying off your
     // student loans free up money; that money goes to the card (and the gap) before anything else, instead of investing.
-    { const bq = Q.find((x) => x.type === "budget"), gap0 = bq ? budShort(bq) : 0;
-      L.card = { gap: gap0, cost: 0, peak: 0, payoff: null, left: 0, cutAge: null, maxed: false };
+    // paying off more than one debt (the "Snowball or avalanche?" life choice). You always pay the student loan's monthly
+    // payment and at least the card's minimum (interest + 1% of the balance). Extra money goes to one debt at a time:
+    //   avalanche: the highest interest rate first (the credit card, 24%), then the next;
+    //   snowball: the smallest balance first. Paying the loan off early frees up its monthly payment for the card.
+    const LRm = (F.rate || 0) / 1200;
+    const loanBalAt = (age) => { if (!(F.debt > 0) || age >= L.paid) return 0; const k = Math.max(0, Math.round((age - L.start) * 12)); return LRm ? Math.max(0, F.debt * Math.pow(1 + LRm, k) - B.loan * (Math.pow(1 + LRm, k) - 1) / LRm) : Math.max(0, F.debt - B.loan * k); };
+    const debtPayer = (method, age0) => {
+      const D = { lb: loanBalAt(age0), early: null };
+      // one month: card balance (with this month's interest) and the money you have for it; returns what's left on the
+      // card, what you spent from investing money, and the loan payment you no longer have to make
+      D.pay = (bal, avail, age) => {
+        let bonus = 0;
+        if (age >= L.paid) D.lb = 0;
+        else if (D.lb > 0) D.lb = Math.max(0, D.lb * (1 + LRm) - B.loan);
+        else if (D.early != null) bonus = B.loan;
+        avail += bonus;
+        let toCard = Math.min(avail, bal), toLoan = 0;
+        if (method === "snowball" && D.lb > 0 && D.lb < bal) {
+          toCard = Math.min(avail, bal, bal * (0.01 + CARD_APR / 12));
+          toLoan = Math.min(avail - toCard, D.lb); D.lb -= toLoan;
+          if (D.lb < 1 && D.early == null) { D.lb = 0; D.early = age; }
+        }
+        return { bal: bal - toCard, used: toCard + toLoan - bonus };
+      };
+      // after the card is paid off: months the loan payment is still free (snowball paid the loan off early)
+      D.after = (age) => (D.early != null && age < L.paid ? gsum(() => B.loan, age, L.paid) : 0);
+      return D;
+    };
+    L.debtPayer = debtPayer;
+    const budgetCard = (method) => { const bq = Q.find((x) => x.type === "budget"), gap0 = bq ? budShort(bq) : 0;
+      const out = { gap: gap0, cost: 0, peak: 0, payoff: null, left: 0, cutAge: null, maxed: false };
       if (gap0 > 0) {
         // phase 1: the gap goes on the card until raises and paying off your loans cover it, or the card hits its limit.
         // phase 2: no more new charges, and everything you'd invest goes to the card until it's paid off (at 24%,
         // paying it off beats investing).
-        let bal = 0, over = true; const cr = CARD_APR / 12, base0 = B.save + B.ef;
+        let bal = 0, over = true, D = null, endAge = R; const cr = CARD_APR / 12, base0 = B.save + B.ef;
         for (let k = Math.round(L.start * 12), e = Math.round(R * 12); k < e; k++) {
-          const age = k / 12, sat = L.Sat(age);
+          const age = k / 12, sat = L.Sat(age), gk = Math.pow(1 + i, R * 12 - k - 1);
           bal *= 1 + cr;
           let use;
           if (over) {
             const need = gap0 * colUp(age), ex = Math.max(0, sat - base0 * colUp(age));
-            if (ex >= need) { over = false; L.card.cutAge = age; use = Math.min(sat, need + bal); bal = Math.max(0, bal + need - use); }
-            else if (bal + need - ex > CARD_LIMIT * colUp(age)) { over = false; L.card.maxed = true; L.card.cutAge = age; use = Math.min(sat, bal); bal -= use; }
+            if (ex >= need) { over = false; out.cutAge = age; D = debtPayer(method, age); const r = D.pay(bal + need, sat, age); bal = r.bal; use = r.used; }
+            else if (bal + need - ex > CARD_LIMIT * colUp(age)) { over = false; out.maxed = true; out.cutAge = age; D = debtPayer(method, age); const r = D.pay(bal, sat, age); bal = r.bal; use = r.used; }
             else { use = ex; bal += need - ex; }
-          } else { use = Math.min(sat, bal); bal -= use; }
-          L.card.cost += use * Math.pow(1 + i, R * 12 - k - 1);
-          L.card.peak = Math.max(L.card.peak, bal);
-          if (!over && L.card.payoff == null && bal < 1) L.card.payoff = age;
-          if (!over && bal < 1) break;
+          } else { const r = D.pay(bal, sat, age); bal = r.bal; use = r.used; }
+          out.cost += use * gk;
+          out.peak = Math.max(out.peak, bal);
+          if (!over && out.payoff == null && bal < 1) out.payoff = age;
+          if (!over && bal < 1) { endAge = age + 1 / 12; break; }
         }
-        L.card.left = bal; L.card.cost += bal; // still owed at retirement: paid from your nest egg
-      } }
+        if (D) out.cost -= D.after(endAge);
+        out.left = bal; out.cost += bal; // still owed at retirement: paid from your nest egg
+      }
+      return out; };
+    L.card = budgetCard("avalanche");
+    L.snow = { budget: budgetCard("snowball").cost - L.card.cost, rent: 0, home: 0 }; // extra cost of the snowball method
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
     // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
@@ -903,21 +936,25 @@
     // you have to move back in with roommates.
     const soloEnd = Math.min(rentEnd, L.fam.married ? L.fam.mAge : R), rentOver = (age) => Math.max(0, rent1(age) - baseRent(age));
     H.rentGap = apt === "single" && soloEnd > L.start ? Math.max(0, rentOver(L.start) - L.Sat(L.start)) : 0;
-    const RC = { extra: 0, peak: 0, payoff: null, moved: null, left: 0 };
-    if (H.rentGap > 0) {
-      let cb = 0; const cr = CARD_APR / 12;
+    const rentCard = (method, live) => {
+      const RC = { extra: 0, peak: 0, payoff: null, moved: null, left: 0 };
+      if (!(H.rentGap > 0)) return RC;
+      let cb = 0, moved = null, D = null, endAge = R; const cr = CARD_APR / 12;
       for (let k = Math.round(L.start * 12), e = Math.round(R * 12); k < e; k++) {
-        const age = k / 12, gk = Math.pow(1 + i, R * 12 - k - 1), gap = (age < soloEnd && rentMove == null ? rentOver(age) : 0) - L.Sat(age);
+        const age = k / 12, gk = Math.pow(1 + i, R * 12 - k - 1), gap = (age < soloEnd && moved == null ? rentOver(age) : 0) - L.Sat(age);
         cb *= 1 + cr;
         if (gap > 0) {
-          if (cb + gap > CARD_LIMIT * up(age, 18)) { rentMove = age; RC.moved = age; continue; }
+          if (cb + gap > CARD_LIMIT * up(age, 18)) { moved = age; RC.moved = age; if (live) rentMove = age; continue; }
           cb += gap; RC.extra -= gap * gk;
-        } else if (cb > 0) { const pay = Math.min(-gap, cb); cb -= pay; RC.extra += pay * gk; }
+        } else if (cb > 0) { if (!D) D = debtPayer(method, age); const r = D.pay(cb, -gap, age); cb = r.bal; RC.extra += r.used * gk; }
         RC.peak = Math.max(RC.peak, cb);
-        if (RC.payoff == null && cb < 1 && RC.peak > 0) { RC.payoff = age; break; }
+        if (RC.payoff == null && cb < 1 && RC.peak > 0) { RC.payoff = age; endAge = age + 1 / 12; break; }
       }
+      if (D) RC.extra -= D.after(endAge);
       RC.left = cb;
-    }
+      return RC; };
+    const RC = rentCard("avalanche", true);
+    L.snow.rent = (() => { const s2 = rentCard("snowball", false); return s2.extra + s2.left - RC.extra - RC.left; })();
     H.rentCard = RC;
     H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), L.start, rentEnd) - RC.extra - RC.left;
     H.delta = H.rentDelta;
@@ -941,21 +978,25 @@
       // card back later, instead of investing. If the card hits its limit, you have to sell the home and rent again.
       const capAt = (age) => (isWed(age) ? L.SatM(age) : L.Sat(age));
       H.gap = Math.max(0, overAt(hAge) - capAt(hAge));
-      const C = { extra: 0, peak: 0, payoff: null, sold: null, left: 0 };
-      if (H.gap > 0) {
-        let bal = 0; const cr = CARD_APR / 12;
+      const homeCard = (method) => {
+        const C = { extra: 0, peak: 0, payoff: null, sold: null, left: 0 };
+        if (!(H.gap > 0)) return C;
+        let bal = 0, D = null, endAge = R; const cr = CARD_APR / 12;
         for (let k = Math.round(hAge * 12), e = Math.round(R * 12); k < e; k++) {
           const age = k / 12, gk = Math.pow(1 + i, R * 12 - k - 1), gap = overAt(age) - capAt(age);
           bal *= 1 + cr;
           if (gap > 0) {
             if (bal + gap > CARD_LIMIT * up(age, 18)) { C.sold = age; break; }
             bal += gap; C.extra -= gap * gk; // borrowed, so it didn't come out of investing...
-          } else if (bal > 0) { const pay = Math.min(-gap, bal); bal -= pay; C.extra += pay * gk; } // ...but paying it back does
+          } else if (bal > 0) { if (!D) D = debtPayer(method, age); const r = D.pay(bal, -gap, age); bal = r.bal; C.extra += r.used * gk; } // ...but paying it back does
           C.peak = Math.max(C.peak, bal);
-          if (C.payoff == null && bal < 1 && gap <= 0 && C.peak > 0) C.payoff = age;
+          if (C.payoff == null && bal < 1 && gap <= 0 && C.peak > 0) { C.payoff = age; endAge = age + 1 / 12; break; }
         }
+        if (D && C.sold == null) C.extra -= D.after(endAge);
         C.left = bal;
-      }
+        return C; };
+      const C = homeCard("avalanche");
+      { const C2 = homeCard("snowball"); L.snow.home = C.sold == null && C2.sold == null ? C2.extra + C2.left - C.extra - C.left : 0; }
       H.card = C;
       if (C.sold != null) {
         // forced sale: sell (6% selling costs), pay off the card from what you get, and rent again
@@ -970,6 +1011,9 @@
       H.delta += H.buyDelta;
     }
     L.home = H;
+    // snowball vs. avalanche: what paying the smallest balance first costs you, compared with the highest rate first
+    L.snowCost = -Math.max(0, L.snow.budget + L.snow.rent + L.snow.home);
+    L.debtCount = 1 + (L.card.gap > 0 || H.rentGap > 0 || (H.buying && H.gap > 0) ? 1 : 0) + (L.fam.married ? 2 : 0);
     // ---------- realism: 401(k) limit, taxes in retirement, Social Security, fees, lifestyle creep, shocks ----------
     {
       const RT = window.EXAM_RETIRE || {}, lim = RT.limit || { base: 24500, c50: 8000, c6063: 11250 };
@@ -1069,7 +1113,8 @@
         if (co) out.push({ c: { id: "college", emoji: "🎓", title: "Kids' college" }, opt: { key: co[0], label: co[1], note: co[2] }, delta: F.college$ });
         return out;
       }
-      const key = ch[c.id], opt = (optsOf(c, L) || []).find((o) => o.key === key);
+      const key = ch[c.id], opt0 = (optsOf(c, L) || []).find((o) => o.key === key);
+      const opt = opt0 && typeof opt0.note === "function" ? Object.assign({}, opt0, { note: opt0.note(L) }) : opt0; // a note can depend on the student's plan
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
     const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start, uc = (S.choices || {}).lc_union, UNI = L8.union && (uc === "union" || uc === "non") ? L8.union : null;
