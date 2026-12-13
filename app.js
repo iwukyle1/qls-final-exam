@@ -1584,7 +1584,17 @@
   const FUT_WRAP = document.getElementById("futureWrap"); // the calculator: on the Day 1 stop, then again after Day 2
   function renderDay1() {
     let card = $("day1Card");
-    if (!card) { card = document.createElement("section"); card.id = "day1Card"; card.className = "card highlight no-print"; $("submitCard").parentNode.insertBefore(card, $("submitCard")); }
+    if (!card) {
+      card = document.createElement("section"); card.id = "day1Card"; card.className = "card highlight no-print"; $("submitCard").parentNode.insertBefore(card, $("submitCard"));
+      // backup code buttons (the card is redrawn often, so listen on the card)
+      card.addEventListener("click", async (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        const code = $("d1Code") ? $("d1Code").value : "", msg = $("d1Msg");
+        if (b.id === "d1Copy") { try { await navigator.clipboard.writeText(code); } catch (x) { $("d1Code").select(); document.execCommand("copy"); } if (msg) msg.textContent = "Copied! Now paste it into an email to yourself or a private Google Classroom comment."; }
+        if (b.id === "d1Dl") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([code + "\n"], { type: "text/plain" })); a.download = `Final-exam-Day-1-backup${S.sid ? "-" + S.sid : ""}.txt`; document.body.appendChild(a); a.click(); a.remove(); if (msg) msg.textContent = "Downloaded. Keep the file (Google Drive is a good place)."; }
+      });
+      card.addEventListener("change", (e) => { if (e.target.id === "d1Saved") { S.backupSaved = e.target.checked ? Date.now() : null; save(); renderDay1(); } });
+    }
     const show = stepMode() && PAGE_DAY === 1 && S.stepAt === "day1";
     card.hidden = !show; if (!show) return;
     if (!S.day1Date) { S.day1Date = new Date().toDateString(); save(); }
@@ -1593,9 +1603,18 @@
       : `<h2>🏁 End of Day 1: Life choices &amp; your budget</h2>
       ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
       <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: ${LC_PTS} point for each one you lock in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
-      <p>Your choices are saved on <strong>this computer</strong>. You're done for today: you can close the exam now, and leaving at this point doesn't cost any points.</p>
+      <p>Your choices are saved on <strong>this computer</strong>. You're done for today: <strong>back up your work below</strong>, then you can close the exam. Leaving at this point doesn't cost any points.</p>
       <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
     if (S.day2) return;
+    // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
+    card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (do this now)"}</h3>
+      <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one on Day 2, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Google Classroom comment), or download it.</p>
+      <textarea id="d1Code" readonly rows="3">Making your code…</textarea>
+      <div class="actions"><button id="d1Copy" class="btn primary" type="button">📋 Copy my code</button><button id="d1Dl" class="btn" type="button">⬇️ Download it</button><span id="d1Msg" class="muted small"></span></div>
+      <label class="backup-ok"><input type="checkbox" id="d1Saved"${S.backupSaved ? " checked" : ""}> I saved my code somewhere I can find it on Day 2.</label>
+      ${S.backupSaved ? "" : `<p class="msg error">Don't close the exam until you've saved your code and checked the box.</p>`}
+      <p class="small">On Day 2, if your work isn't there, click <strong>I have a save code</strong> on the start page and paste your code.</p></div>`);
+    makeCode().then((c) => { if ($("d1Code")) $("d1Code").value = c; }).catch(() => {});
     // Day 1 payoff: a Retirement Day preview from the life choices, then the multimillionaire calculator to play with
     const fq = Q.find((q) => q.finale);
     if (fq) { try { card.insertAdjacentHTML("beforeend", `<div class="finale day1-finale"><p class="finale-kicker">🏖️ Age ${retireAge()} · Your Retirement Day preview</p><div class="finale-line">${finaleHTML(fq)}</div></div>`); } catch (e) { /* preview is optional */ } }
@@ -2425,6 +2444,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       const obj = mergeKnown(await readCode($("loadCode").value));
       S = obj; save(); build(); render();
       closeModal("savePanel");
+      if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
+      if (watching() && needFS() && !inFS()) showLeave(false);
     } catch (e) { m.className = "msg error"; m.textContent = "That code didn't work. Make sure you copied the whole thing."; }
   });
 
@@ -2552,7 +2573,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     sendResults(); // results that didn't go through last time (offline)
     if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
     if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
-      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade will show as missed. <em>If you did Day 1 on a different computer or browser, tell your teacher before you start.</em></div>`);
+      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade will show as missed. <em>Did Day 1 on a different computer, or your work disappeared? Click <strong>I have a save code</strong> below and paste the code you saved on Day 1.</em></div>`);
     }
     if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
     if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
