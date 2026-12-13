@@ -3,7 +3,9 @@
   "use strict";
   const CFG = window.EXAM_CONFIG;
   const SECTIONS = window.EXAM_SECTIONS;
-  const QDEFS = window.EXAM_QUESTIONS;
+  // all questions, and the ones on the exam (a teacher can leave some out with removeQuestions in config.js)
+  const QALL = window.EXAM_QUESTIONS, CUT = new Set(CFG.removeQuestions || []);
+  const QDEFS = QALL.filter((d) => !CUT.has(d.id));
   const CAREERS = window.EXAM_CAREERS;
   const GUESS = window.EXAM_PAY_GUESS || [];
   const FALLBACK = window.EXAM_PAY_FALLBACK || { startAs: "entry-level worker", wage: 16 };
@@ -244,8 +246,8 @@
   // a life choice shows after its question; if that question was removed, after the closest earlier question still on the exam
   function afterOf(c) {
     if (Q.some((q) => q.id === c.after)) return c.after;
-    const i = QDEFS.findIndex((d) => d.id === c.after);
-    for (let k = i; k >= 0; k--) if (Q.some((q) => q.id === QDEFS[k].id)) return QDEFS[k].id;
+    const i = QALL.findIndex((d) => d.id === c.after);
+    for (let k = i; k >= 0; k--) if (Q.some((q) => q.id === QALL[k].id)) return QALL[k].id;
     return Q.length ? Q[0].id : c.after;
   }
   function build() {
@@ -353,6 +355,7 @@
   // Question 7 gate: students can't move past the budget question until every minimum is met
   // (each need, the loan payment, savings & investing, the emergency fund, and enough wants to cover eating out)
   let budGateTried = false;
+  const budN = () => { const q = Q.find((x) => x.type === "budget"); return q ? q.n : 7; }; // the budget question's number
   // eating out: the Wants & fun line must cover the meals out the student chose before the exam
   const eatMin = () => (S.eatOut ? Math.round(eatMonthly()) : 0);
   // the least a student can spend: every minimum in the 4 rules plus eating out. If that's more than take-home pay,
@@ -620,7 +623,7 @@
     // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.bud = B; L.Lp = B.loan; L.loanRate = F.rate;
+    L.bud = B; L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN();
     // a bigger loan payment pays the loans off sooner (the standard plan takes 10 years)
     const nPay = payoffMonths(F.debt, F.rate, B.loan);
     L.paid = Math.min(f.free, f.start + (nPay == null ? 10 : nPay / 12));
@@ -1074,7 +1077,7 @@
   function lifeResult() {
     const G = styleRate(), L8 = lifePlan(G); if (!L8) return null; // your 401(k) grows at your investment style's rate
     const ch = S.choices || {}, L = L8;
-    const order = (id) => QDEFS.findIndex((q) => q.id === id);
+    const order = (id) => QALL.findIndex((q) => q.id === id);
     const items = CHOICES.slice().filter(showChoice).sort((x, y) => order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
         if (!ch.hustle) return { c, opt: null, delta: 0 };
@@ -1128,7 +1131,7 @@
     const RT0 = window.EXAM_RETIRE || {}, lim0 = (RT0.limit || {}).base || 24500;
     const k401Item = { c: { id: "k401", emoji: "🏦", title: "401(k) limit and taxes" }, opt: { label: `You can put up to ${money0(lim0)} a year into a 401(k) in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a regular investing account, where you pay 15% tax on its gains.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
     const CD = L8.card || {};
-    const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget in question 7 spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
+    const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget in question ${budN()} spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
     const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + (cardItem ? cardItem.delta : 0) + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, healthItem, ...(cardItem ? [cardItem] : []), ...items, k401Item, retHealthItem], total };
   }
@@ -1674,11 +1677,11 @@
     const hh = LR && LR.L.fam.married && !div;
     if (LR) { // your budget from question 7 is your plan for life
       const B = LR.L.bud, pa = LR.L.paid, y = Math.floor(pa + 1e-9), mo = Math.round((pa - y) * 12), paTxt = mo ? `${y} and ${mo} month${mo === 1 ? "" : "s"}` : y;
-      h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget from question 7 became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
+      h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget from question ${budN()} became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
     }
     if (LR) {
       FV = LR.L8.flat;
-      h += `<p>Your budget plan from question 7 alone, with pay that never goes up, would give you <strong>${d0(FV)}</strong>. Then real life changed it${chosen.length ? ", including your life choices" : ""}:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
+      h += `<p>Your budget plan from question ${budN()} alone, with pay that never goes up, would give you <strong>${d0(FV)}</strong>. Then real life changed it${chosen.length ? ", including your life choices" : ""}:</p><table class="lc-table"><tbody>${LR.items.map((x) => `<tr><td>${x.c.emoji} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>You didn't choose</em>"}</td><td class="num ${x.delta > 0 ? "up" : x.delta < 0 ? "down" : ""}">${x.delta > 0 ? "+" : x.delta < 0 ? "−" : ""}${d0(Math.abs(x.delta))}</td></tr>`).join("")}</tbody></table>`;
       const NW = netWorth(LR); FV = NW.nw;
       if (FV < 0) {
         const worst = LR.items.filter((x) => x.delta < 0 && !x.auto).sort((p, q) => p.delta - q.delta).slice(0, 3).map((x) => esc(x.c.title));
