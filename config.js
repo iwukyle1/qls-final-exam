@@ -8,7 +8,14 @@ window.EXAM_CONFIG = {
   teacher: "Mr. Stern",
 
   // "It should take about __ minutes" on the start page (there is no timer).
-  examMinutes: 45,
+  examMinutes: 50,
+
+  // Questions left off the exam to fit one class period (ids from questions.js). Delete an id to put it back.
+  //   t1 progressive tax · t4 standard deduction · c1 parts of a loan · c2 secured loan · s1 quantitative variable
+  //   s4 Normal 68-95 · s5 correlation · i1 saving vs. investing · i3 bull market · i6 bond prices
+  //   t5 payroll tax · d1 student loan interest · t3 tax brackets · c6 simple interest · s9 normalcdf
+  //   s7 residual · i7 ROI
+  removeQuestions: ["t1", "t4", "c1", "c2", "s1", "s4", "s5", "i1", "i3", "i6", "t5", "d1", "t3", "c6", "s9", "s7", "i7"],
 
   // "Check" button on each question:
   //   maxChecks: 2  → right on the 1st check = full points,
