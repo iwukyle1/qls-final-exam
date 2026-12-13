@@ -890,14 +890,36 @@
     const rent1 = (age) => (cityData(city.name).rent1 || city.rent1 || 600 + cityValue * 0.0028) * up(age, 18);
     const shareRent = (age) => 1000 * K * ((city.rent2 || 2011) / (chiOf().rent2 || 2011)) * up(age, 18); // your half of a 2-bedroom, scaled to the city
     const rent2 = (age) => (city.rent2 || rent1(18) * 1.3) * up(age, 18); // a married couple rents a whole 2-bedroom (HUD)
-    const aptCost = (age) => (isWed(age) ? rent2(age) : apt === "single" ? rent1(age) : shareRent(age));
+    let rentMove = null; // age you had to move back in with roommates (couldn't afford your own 1-bedroom)
+    const aptCost = (age) => (isWed(age) ? rent2(age) : apt === "single" && !(rentMove != null && age >= rentMove) ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
     const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), rent2: rent2(Math.max(L.start, L.fam.mAge || L.start)), budget: baseRent(L.start) };
     // typical (median) price today in this city for each kind of home with these bedrooms and bathrooms
     H.prices = { condo: cityValue * 0.65 * bedF * bathF, town: cityValue * 0.8 * bedF * bathF, house: cityValue * bedF * bathF };
     H.takeHome = F.takeHome * up(hAge, L.start) * (isWed(hAge) ? 2 : 1);
     const sh = (age) => (isWed(age) ? 0.5 : 1); // married: housing is shared, and you count your half
-    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), L.start, rentEnd);
+    // your own 1-bedroom: if the rent above your housing budget is more than you have left to invest each month, the gap
+    // goes on a credit card at 24%. Raises let you pay it back later (instead of investing). If the card hits its limit,
+    // you have to move back in with roommates.
+    const soloEnd = Math.min(rentEnd, L.fam.married ? L.fam.mAge : R), rentOver = (age) => Math.max(0, rent1(age) - baseRent(age));
+    H.rentGap = apt === "single" && soloEnd > L.start ? Math.max(0, rentOver(L.start) - L.Sat(L.start)) : 0;
+    const RC = { extra: 0, peak: 0, payoff: null, moved: null, left: 0 };
+    if (H.rentGap > 0) {
+      let cb = 0; const cr = CARD_APR / 12;
+      for (let k = Math.round(L.start * 12), e = Math.round(R * 12); k < e; k++) {
+        const age = k / 12, gk = Math.pow(1 + i, R * 12 - k - 1), gap = (age < soloEnd && rentMove == null ? rentOver(age) : 0) - L.Sat(age);
+        cb *= 1 + cr;
+        if (gap > 0) {
+          if (cb + gap > CARD_LIMIT * up(age, 18)) { rentMove = age; RC.moved = age; continue; }
+          cb += gap; RC.extra -= gap * gk;
+        } else if (cb > 0) { const pay = Math.min(-gap, cb); cb -= pay; RC.extra += pay * gk; }
+        RC.peak = Math.max(RC.peak, cb);
+        if (RC.payoff == null && cb < 1 && RC.peak > 0) { RC.payoff = age; break; }
+      }
+      RC.left = cb;
+    }
+    H.rentCard = RC;
+    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), L.start, rentEnd) - RC.extra - RC.left;
     H.delta = H.rentDelta;
     if (buying) {
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
@@ -1024,7 +1046,10 @@
         const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)}, ${H.term}-year mortgage)` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
         const HC = H.card || {};
         const cardNote = H.buying && H.gap > 0 ? (HC.sold != null ? ` 💳 You couldn't afford it: the gap went on a credit card at ${Math.round(CARD_APR * 100)}%, and at about age ${Math.floor(HC.sold)} the card hit its limit, so you had to sell the home and rent again.` : ` 💳 You couldn't afford it: about ${L.m(H.gap)} a month went on a credit card at ${Math.round(CARD_APR * 100)}%. The balance peaked at about ${L.m(HC.peak)}${HC.payoff != null ? ` and was paid off at about age ${Math.floor(HC.payoff)}` : ""}, and paying it back took money away from investing.`) : "";
-        const note = H.buying ? (HC.sold != null ? `About ${L.m(H.monthly)} a month at first.${cardNote}` : `About ${L.m(H.monthly)} a month at first. ${H.age + H.term < L.R ? `The mortgage is paid off at age ${H.age + H.term}, and then you invest what you used to pay each month. ` : "The mortgage payment stays the same while your pay grows. "}You own a home worth about ${L.m(H.equity)} on Retirement Day.${cardNote}`) : L.fam.married ? "You rent your own 2-bedroom once you're married. Rent goes up every year, and you never build home equity." : "Rent goes up every year, and you never build home equity.";
+        const RCn = H.rentCard || {};
+        const rentNote = H.apt === "single" && H.rentGap > 0 ? ` 💳 You couldn't afford your own 1-bedroom: about ${L.m(H.rentGap)} a month went on a credit card at ${Math.round(CARD_APR * 100)}%${RCn.moved != null ? `, and at about age ${Math.floor(RCn.moved)} the card hit its limit, so you moved back in with roommates` : ""}. The balance peaked at about ${L.m(RCn.peak)}${RCn.payoff != null ? ` and was paid off at about age ${Math.floor(RCn.payoff)}` : ""}.` : "";
+        const note0 = H.buying ? (HC.sold != null ? `About ${L.m(H.monthly)} a month at first.${cardNote}` : `About ${L.m(H.monthly)} a month at first. ${H.age + H.term < L.R ? `The mortgage is paid off at age ${H.age + H.term}, and then you invest what you used to pay each month. ` : "The mortgage payment stays the same while your pay grows. "}You own a home worth about ${L.m(H.equity)} on Retirement Day.${cardNote}`) : L.fam.married ? "You rent your own 2-bedroom once you're married. Rent goes up every year, and you never build home equity." : "Rent goes up every year, and you never build home equity.";
+        const note = note0 + rentNote;
         return { c, opt: { key: "home", label, note }, delta: H.delta };
       }
       if (c.vacation) {
@@ -1127,6 +1152,7 @@
       void CITIES; body = `<p class="lc-q">📍 You live in <strong>${esc(H.city.name)}</strong>.</p>`;
       body += `<p class="lc-q"><strong>${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?</strong> Your housing budget is about ${L.m(H.budget)} a month to start (30% of your pay before taxes).</p>`;
       body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(H.share)} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
+      if (H.rentGap > 0) body += `<p class="home-over home-cant">💳 <strong>You can't afford your own 1-bedroom.</strong> The rent is ${L.m(H.rentGap)} a month more than you have left after your budget. If you rent it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to move back in with roommates. This will hurt your retirement.</p>`;
       const wed = L.fam.married;
       body += `<p class="lc-q"><strong>${wed ? `Once you're married (age ${L.fam.mAge}), will you buy a home or rent an apartment?` : "Will you buy a home? If so, what kind?"}</strong></p>`;
       if (wed) body += `<p class="lc-note">💍 Married couples need their own place, so no more roommates. You must <strong>buy a home</strong> or <strong>rent your own apartment</strong>.${ch.homeType ? "" : " Choose one below."}</p>`;
