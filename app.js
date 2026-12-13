@@ -1553,12 +1553,14 @@
   }
   // ---------- one question at a time (for every student until they submit) ----------
   let STEPS = [];
-  const stepMode = () => !!(S && S.started && !S.locked) && !window.QLS_ALL_QUESTIONS; // QLS_ALL_QUESTIONS: used only by automated tests
+  const stepMode = () => !!(S && S.started && !S.locked) && !window.QLS_ALL_QUESTIONS && !day2Gate(); // QLS_ALL_QUESTIONS: used only by automated tests
   // two days (twoDays in config.js), two pages: index.html is Day 1 (every life choice, then a stop: "day1"),
   // day2.html opens this page with ?day=2 for the graded questions and the submit button
   const TWO_DAYS = CFG.twoDays !== false;
   const PAGE_DAY = TWO_DAYS ? (window.QLS_DAY || (/[?&]day=2\b/.test(location.search) ? 2 : 1)) : 0;
   const atDay1Stop = () => PAGE_DAY === 1 && stepMode() && S.stepAt === "day1";
+  // Day 2 starts like Day 1: the rules, then IEP/504 accommodations, then get ready (for students who did Day 1)
+  const day2Gate = () => PAGE_DAY === 2 && !!S && !!S.started && !S.locked && !S.day2Ready;
   const inDay1 = () => PAGE_DAY === 1;
   const isCalcQ = (q) => !!q && (q.type === "num" || q.type === "budget");
   function buildSteps() {
@@ -1713,7 +1715,7 @@
   }
 
   function render() {
-    const started = !!S.started;
+    const started = !!S.started && !day2Gate();
     $("startCard").hidden = started;
     $("bar").hidden = !started;
     $("exam").hidden = !started;
@@ -2137,7 +2139,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const penaltyEachRaw = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
   const penaltyEach = () => (PAGE_DAY === 1 ? 0 : penaltyEachRaw());
   const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, ((S && S.leaves) || []).length * penaltyEach());
-  const watching = () => S && S.started && !S.locked && !S.onBreak && !atDay1Stop();
+  const watching = () => S && S.started && !S.locked && !S.onBreak && !atDay1Stop() && !day2Gate();
   let away = false;
   // time away: each leave records when it started (at) and when the student came back (back)
   const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} sec` : `${s} sec`; };
@@ -2274,14 +2276,20 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   let wizStep = 1;
   const WIZ_N = 5;
   const wizMsg = (t) => { $("startMsg").hidden = !t; $("startMsg").textContent = t || ""; };
+  const wizList = () => (day2Gate() ? [1, 2, 5] : [1, 2, 3, 4, 5]); // Day 2 after Day 1: rules, accommodations, get ready
+  const wizMove = (d) => { const L = wizList(), i = L.indexOf(wizStep); return L[Math.max(0, Math.min(L.length - 1, (i < 0 ? 0 : i) + d))]; };
   function showWiz(n) {
-    wizStep = Math.max(1, Math.min(WIZ_N, n));
+    const L = wizList();
+    wizStep = L.includes(n) ? n : L[Math.max(0, Math.min(L.length - 1, L.findIndex((x) => x >= n)))] || L[0];
+    const k = L.indexOf(wizStep);
     document.querySelectorAll(".wiz-step").forEach((el) => (el.hidden = Number(el.dataset.step) !== wizStep));
-    $("wizProgress").textContent = `Step ${wizStep} of ${WIZ_N}`;
-    $("wizHero").hidden = wizStep !== 1;
-    $("wizBack").hidden = wizStep === 1;
-    $("wizNext").hidden = wizStep === WIZ_N;
-    $("startBtn").hidden = wizStep !== WIZ_N;
+    $("wizProgress").textContent = `Step ${k + 1} of ${L.length}`;
+    document.querySelectorAll(".wiz-step h3").forEach((h) => { const m = h.firstChild; if (m && m.nodeType === 3) m.nodeValue = m.nodeValue.replace(/^Step \d+:/, `Step ${L.indexOf(Number(h.parentNode.dataset.step)) + 1}:`); });
+    $("wizHero").hidden = k !== 0;
+    $("wizBack").hidden = k === 0;
+    $("wizNext").hidden = k === L.length - 1;
+    $("startBtn").hidden = k !== L.length - 1;
+    $("startBtn").textContent = day2Gate() ? "Start Day 2 →" : "Start my journey →";
     wizMsg("");
     const card = $("startCard"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "start" });
     const head = document.querySelector(`.wiz-step[data-step="${wizStep}"] h3`); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
@@ -2309,11 +2317,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("wizNext").addEventListener("click", () => {
     const m = wizCheck(wizStep); if (m) return wizMsg(m);
     if (wizStep === 1) { openModal("rulesConfirm"); $("rulesNo").focus(); return; } // make sure they really read the rules
-    showWiz(wizStep + 1);
+    showWiz(wizMove(1));
   });
-  $("rulesYes").addEventListener("click", () => { closeModal("rulesConfirm"); showWiz(2); });
+  $("rulesYes").addEventListener("click", () => { closeModal("rulesConfirm"); showWiz(wizMove(1)); });
   $("rulesNo").addEventListener("click", () => { closeModal("rulesConfirm"); const s = document.querySelector('.wiz-step[data-step="1"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: "start" }); });
-  $("wizBack").addEventListener("click", () => showWiz(wizStep - 1));
+  $("wizBack").addEventListener("click", () => showWiz(wizMove(-1)));
   // right before the exam starts: remind students to close other tabs and windows. A web page can't see other tabs,
   // but it can tell if this exam is open in another tab (BroadcastChannel) or if another window is in front of it.
   let tabsOK = false, otherExamTabs = 0;
@@ -2332,8 +2340,16 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("tabsYes").addEventListener("click", () => { closeModal("tabsConfirm"); tabsOK = true; $("startBtn").click(); });
   $("tabsNo").addEventListener("click", () => closeModal("tabsConfirm"));
   $("startBtn").addEventListener("click", () => {
-    for (let n = 1; n <= WIZ_N; n++) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
+    for (const n of wizList()) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
     if (!tabsOK && !window.QLS_ALL_QUESTIONS) return showTabsCheck();
+    if (day2Gate()) { // back for Day 2: their Day 1 setup is already saved
+      if (needFS()) goFS();
+      S.period = $("periodIn").value || S.period; S.sid = ($("idIn").value || "").trim() || S.sid;
+      S.day2Ready = Date.now(); S.day2 = S.day2 || S.day2Ready;
+      build(); save(); render();
+      if (!STEPS.some((x) => x.id === S.stepAt)) { S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
+      applyAcc(); window.scrollTo({ top: 0 }); return;
+    }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
     if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (55–71)."; return; }
     if (!styleOf()) { showWiz(4); return wizMsg("Pick your investment style."); }
@@ -2347,7 +2363,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     S.sid = ($("idIn").value || "").trim();
     S.started = Date.now();
     S.leaves = S.leaves || [];
-    if (PAGE_DAY === 2) { S.noDay1 = true; S.day2 = S.started; } // missed Day 1
+    if (PAGE_DAY === 2) { S.noDay1 = true; S.day2 = S.started; S.day2Ready = S.started; } // missed Day 1
     build();
     save();
     render();
@@ -2444,7 +2460,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       const obj = mergeKnown(await readCode($("loadCode").value));
       S = obj; save(); build(); render();
       closeModal("savePanel");
-      if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
+      if (PAGE_DAY === 2 && S.started && !S.locked && !day2Gate() && STEPS.length && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
       if (watching() && needFS() && !inFS()) showLeave(false);
     } catch (e) { m.className = "msg error"; m.textContent = "That code didn't work. Make sure you copied the whole thing."; }
   });
@@ -2567,6 +2583,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     renderLeaveNote();
     applyAcc();
     if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
+    if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
+    if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
     // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
     { const PR = window.EXAM_PAYROLL || {}, T = window.EXAM_TAX || {}, V = { ss: PR.ss, medicare: PR.medicare, fica: PR.total, ficaDec: PR.dec, std: T.STD ? "$" + T.STD.toLocaleString("en-US") : null, taxYear: T.year };
       document.querySelectorAll("[data-rate]").forEach((el) => { const v = V[el.dataset.rate]; if (v != null) el.textContent = v; }); }
@@ -2575,7 +2593,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
       $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade will show as missed. <em>Did Day 1 on a different computer, or your work disappeared? Click <strong>I have a save code</strong> below and paste the code you saved on Day 1.</em></div>`);
     }
-    if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
+    if (PAGE_DAY === 2 && S.started && !S.locked && !day2Gate() && STEPS.length && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
     if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
     if (S.onBreak && !S.locked) $("breakOverlay").hidden = false;
     // came back to an exam in progress (reload): ask for full screen again before continuing
