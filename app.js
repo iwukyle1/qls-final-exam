@@ -312,8 +312,8 @@
   function budRules(q, a) {
     const v = budVals(a), m = q.mins;
     return [
-      { pts: 2, ok: Math.abs(budTotal(v) - q.takeHome) < 0.01, text: `Every dollar has a job (total = ${money(q.takeHome)})`,
-        miss: () => { const left = Math.round((q.takeHome - budTotal(v)) * 100) / 100; return left > 0 ? `You still have ${money(left)} without a job. Add it to a category.` : `You budgeted ${money(-left)} more than you take home. Cut some spending.`; } },
+      { pts: 2, ok: Math.abs(budTotal(v) - Math.max(q.takeHome, budFloor(q))) < 0.01, text: budShort(q) ? `Every dollar has a job, and you spend no more than your minimums (total = ${money(budFloor(q))})` : `Every dollar has a job (total = ${money(q.takeHome)})`,
+        miss: () => { if (budShort(q)) { const d = Math.round((budTotal(v) - budFloor(q)) * 100) / 100; return d > 0 ? `You're already spending more than you take home. Cut ${money(d)} so every line is at its minimum.` : `Every line must be at least its minimum (total ${money(budFloor(q))}).`; } const left = Math.round((q.takeHome - budTotal(v)) * 100) / 100; return left > 0 ? `You still have ${money(left)} without a job. Add it to a category.` : `You budgeted ${money(-left)} more than you take home. Cut some spending.`; } },
       { pts: 1, ok: v.loan >= q.payment - 0.005, text: `Student loan payment is at least ${money(q.payment)}`, miss: () => `Your loan payment must be at least ${money(q.payment)}.` },
       { pts: 1, ok: v.rent >= m.rent && v.food >= m.food && v.transport >= m.transport && v.insurance >= (m.insurance || 0) && v.phone >= m.phone && v.health >= (m.health || 0), text: "Needs meet the minimums",
         miss: () => "Check your needs: " + [["rent", "rent & utilities"], ["food", "food"], ["transport", "transportation"], ["insurance", "car & renters insurance"], ["phone", "phone & internet"], ["health", "health & dental care"]].filter(([k]) => v[k] < (m[k] || 0)).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
@@ -355,6 +355,11 @@
   let budGateTried = false;
   // eating out: the Wants & fun line must cover the meals out the student chose before the exam
   const eatMin = () => (S.eatOut ? Math.round(eatMonthly()) : 0);
+  // the least a student can spend: every minimum in the 4 rules plus eating out. If that's more than take-home pay,
+  // they're living beyond their means and the gap goes on a credit card.
+  const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + eatMin()) * 100) / 100;
+  const budShort = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100);
+  const CARD_APR = 0.24, CARD_LIMIT = 10000; // credit card interest and limit (limit in today's dollars, grows with prices)
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
     if (eatMin() && budVals(S.answers[q.id]).fun < eatMin()) m.push(`Eating out ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week costs about ${money0(eatMin())} a month, so your Wants & fun line must be at least ${money0(eatMin())}.`);
     return m.length ? m : null; };
@@ -364,7 +369,9 @@
     const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
-    return budGateHTML() + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
+    const sh = budShort(q);
+    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? " plus eating out" : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
+    return budGateHTML() + over + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -641,6 +648,32 @@
     L.flat = stream(s1 + Math.min(s1, E), L.start, L.paid) + stream(s2 + Math.min(s2, E), L.paid, R); // your budget with pay that never goes up
     L.base = gsum(L.Mat, L.start, R);
     L.bal = (age) => (age > L.start ? gsum(L.Mat, L.start, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
+    // living beyond your means (question 7): the monthly gap goes on a credit card at 24%. Raises and paying off your
+    // student loans free up money; that money goes to the card (and the gap) before anything else, instead of investing.
+    { const bq = Q.find((x) => x.type === "budget"), gap0 = bq ? budShort(bq) : 0;
+      L.card = { gap: gap0, cost: 0, peak: 0, payoff: null, left: 0, cutAge: null, maxed: false };
+      if (gap0 > 0) {
+        // phase 1: the gap goes on the card until raises and paying off your loans cover it, or the card hits its limit.
+        // phase 2: no more new charges, and everything you'd invest goes to the card until it's paid off (at 24%,
+        // paying it off beats investing).
+        let bal = 0, over = true; const cr = CARD_APR / 12, base0 = B.save + B.ef;
+        for (let k = Math.round(L.start * 12), e = Math.round(R * 12); k < e; k++) {
+          const age = k / 12, sat = L.Sat(age);
+          bal *= 1 + cr;
+          let use;
+          if (over) {
+            const need = gap0 * colUp(age), ex = Math.max(0, sat - base0 * colUp(age));
+            if (ex >= need) { over = false; L.card.cutAge = age; use = Math.min(sat, need + bal); bal = Math.max(0, bal + need - use); }
+            else if (bal + need - ex > CARD_LIMIT * colUp(age)) { over = false; L.card.maxed = true; L.card.cutAge = age; use = Math.min(sat, bal); bal -= use; }
+            else { use = ex; bal += need - ex; }
+          } else { use = Math.min(sat, bal); bal -= use; }
+          L.card.cost += use * Math.pow(1 + i, R * 12 - k - 1);
+          L.card.peak = Math.max(L.card.peak, bal);
+          if (!over && L.card.payoff == null && bal < 1) L.card.payoff = age;
+          if (!over && bal < 1) break;
+        }
+        L.card.left = bal; L.card.cost += bal; // still owed at retirement: paid from your nest egg
+      } }
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
     // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
@@ -990,8 +1023,10 @@
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
     const RT0 = window.EXAM_RETIRE || {}, lim0 = (RT0.limit || {}).base || 24500;
     const k401Item = { c: { id: "k401", emoji: "🏦", title: "401(k) limit and taxes" }, opt: { label: `You can put up to ${money0(lim0)} a year into a 401(k) in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a regular investing account, where you pay 15% tax on its gains.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
-    const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + items.reduce((t, x) => t + x.delta, 0);
-    return { L, L8, items: [raiseItem, healthItem, ...items, k401Item, retHealthItem], total };
+    const CD = L8.card || {};
+    const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget in question 7 spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
+    const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + (cardItem ? cardItem.delta : 0) + items.reduce((t, x) => t + x.delta, 0);
+    return { L, L8, items: [raiseItem, healthItem, ...(cardItem ? [cardItem] : []), ...items, k401Item, retHealthItem], total };
   }
   // net worth can be negative (you owe more than you own). In real life lenders cut you off long before debt grows
   // without limit, so debt stops at about one year of pay; past that come collections and often bankruptcy.
@@ -1257,9 +1292,9 @@
     if (q.type === "budget") {
       const rules = budRules(q, S.answers[q.id]);
       const m = q.mins, fixed = m.rent + m.food + m.transport + (m.insurance || 0) + m.phone + (m.health || 0) + q.payment + q.saveMin + (q.efMin || 0);
-      const fun = Math.round((q.takeHome - fixed) * 100) / 100;
+      const short = budShort(q), fun = short ? eatMin() : Math.round((q.takeHome - fixed) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, wants ${money(fun)} = ${money(q.takeHome)}. Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner.</p></div>`;
+        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, wants ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out less is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
