@@ -10,6 +10,8 @@
 //   Cost of living and goods prices by metro (BEA Regional Price Parities, via FRED: RPPALL*, RPPGOOD*)
 //   Federal tax brackets and standard deduction for the new tax year (indexed with chained CPI, FRED SUUR0000SA0,
 //   the way the IRS does it; check them against the IRS numbers when they come out)
+//   Payroll (FICA) tax: Social Security and Medicare rates (SSA tax rates table) and the Social Security wage base
+//   (SSA contribution and benefit base). These change only by law; the formula sheets and questions read them.
 // Rent for a 2-bedroom in each city follows Zillow's rent index every month.
 // If a source fails or looks wrong, the previous value is kept.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -189,6 +191,22 @@ if (YEARLY) {
       }
     }
   } catch (e) { log.push("tax brackets kept: " + e.message); }
+  // payroll (FICA) tax rates and the Social Security wage base, from the Social Security Administration
+  try {
+    const year = now.getUTCFullYear(), P = { ...(D.payroll || {}) }, text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+    // tax rates table: "<year> [and later]  OASI  DI  OASDI  HI  Total" (employee rates, percent)
+    const t = text(await get("https://www.ssa.gov/oact/progdata/taxRates.html"));
+    const rows = [...t.matchAll(/(\d{4})(?: and later)?\s+(\d+\.\d+)\s+(\d+\.\d+)\s+(\d+\.\d+)\s+(\d+\.\d+)\s+(\d+\.\d+)/g)]
+      .map((m) => ({ y: +m[1], ss: +m[4], hi: +m[5], tot: +m[6] })).filter((r) => r.y <= year && Math.abs(r.ss + r.hi - r.tot) < 0.011 && ok(r.ss, 3, 10) && ok(r.hi, 0.5, 4));
+    const r = rows.sort((a, b) => b.y - a.y)[0];
+    if (r) { P.ss = r.ss; P.medicare = r.hi; }
+    // wage base: "<year> $<amount>"
+    const b = text(await get("https://www.ssa.gov/oact/cola/cbb.html"));
+    const base = [...b.matchAll(/\b(\d{4})\s+\$?(\d{3},\d{3})\b/g)].map((m) => [+m[1], +m[2].replace(/,/g, "")]).filter(([y, v]) => y === year && ok(v, 100000, 400000));
+    if (base.length) P.ssBase = base[0][1];
+    if (r || base.length) { P.year = year; P.source = "SSA"; D.payroll = P; log.push(`payroll ${P.ss}% + ${P.medicare}%, wage base ${P.ssBase}`); }
+    else log.push("payroll kept");
+  } catch (e) { log.push("payroll kept: " + e.message); }
   D.yearly = now.toISOString().slice(0, 10);
 }
 
