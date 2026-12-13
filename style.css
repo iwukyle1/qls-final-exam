@@ -737,6 +737,8 @@ html.text-xl { font-size: 130%; }
 /* one question at a time */
 .step-nav { position: sticky; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; background: #fff; border: 1px solid #d8dee8; border-radius: 14px; box-shadow: 0 -4px 14px rgba(15, 23, 42, .08); }
 .step-nav .btn { min-width: 96px; }
+.step-warn { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #fff7ed; border: 2px solid #f97316; color: #7c2d12; }
+@media print { .step-warn { display: none !important; } }
 .step-mid { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 .step-mid select { font: inherit; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 8px; }
 #stepLeft { flex-basis: 100%; }
