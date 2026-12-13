@@ -20,7 +20,7 @@ window.EXAM_CONFIG = {
   removeQuestions: ["s2"],
 
   // Two separate grades: Day 1 is out of day1Points (1 point per life choice + 5 for the budget); Day 2 is a percent.
-  day1Points: 30,
+  day1Points: 33,
   // IEP/504 "Fewer questions" accommodation: Day 2 questions removed for those students (Day 1 is never shortened).
   //   t2 tax-bracket myth (t3 tests brackets)   c5 when compound interest helps (i4 tests it)
   //   c7 unsubsidized-loan interest (c6 tests interest)   s9 normalcdf (s4 tests the Normal curve)   i6 bond prices
