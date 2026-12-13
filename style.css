@@ -883,3 +883,7 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .privacy ul { margin: 6px 0 0 18px; padding: 0; }
 .privacy li { margin: 3px 0; }
 @media print { .privacy { display: none !important; } }
+
+.wed-congrats { background: #eef8ee; border: 1px solid #9ccf9c; color: #1d4d1d; border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+.wed-congrats p { margin: 4px 0; }
+.wed-congrats ul { margin: 4px 0 4px 18px; padding: 0; }
