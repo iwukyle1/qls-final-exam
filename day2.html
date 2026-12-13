@@ -2,12 +2,311 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>The Multimillionaire Journey · Day 2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0; url=./?day=2">
-<script>location.replace("./?day=2");</script>
+<title>The Multimillionaire Journey — QLS Final Exam · Day 2</title>
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
-<p><a href="./?day=2">Open Day 2 of the final exam</a></p>
+<header class="masthead">
+  <div class="wrap">
+    <p id="courseLine" class="course">Transitional Math QLS</p>
+    <h1 id="examTitle">The Multimillionaire Journey</h1>
+    <p class="made-by">Created by Kyle Stern</p>
+    <p id="studentLine" class="student-line"></p>
+    <button id="formulaBtn" class="vocab-btn no-print" type="button">📐 Formula sheet</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- start -->
+  <section id="startCard" class="card intro no-print">
+    <div class="hero" id="wizHero">
+      <button type="button" class="speak-btn no-print" data-speak="wizHero" aria-label="Read this out loud" title="Read this out loud">🔊</button>
+      <div class="hero-road" aria-hidden="true"><span>🎓</span><i></i><span>💼</span><i></i><span>🏠</span><i></i><span>🚗</span><i></i><span>📈</span><i></i><span>🌱</span><i></i><span>🏖️</span></div>
+      <p class="big">Your journey from <strong>graduation day</strong> to <strong>multimillionaire</strong> starts now.</p>
+      <p class="goal-line">💰 <strong>Mr. Stern and your teacher want you to become a multimillionaire when you retire.</strong> On this final, you'll live out the steps to get there — your first paycheck, a budget that pays off your student loans, taxes, your first car, a promotion, and your 401k — all the way to retirement day, at the age you choose.</p>
+    </div>
+    <p id="wizProgress" class="wiz-progress" aria-live="polite">Step 1 of 5</p>
+    <div class="wiz-step" id="wizStep1" data-step="1">
+    <h3>Step 1: Read the rules <button type="button" class="speak-btn no-print" data-speak="wizStep1" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
+    <p class="muted small">You must accept the rules to take the final.</p>
+    <div class="rules-box">
+    <ul class="rules">
+      <li id="twoDayRule"><strong>Two class periods, two pages:</strong> 📅 Day 1 (this page) is your life choices (1 point each for answering; they can't be wrong) and your budget, the one graded question on Day 1. 📅 Day 2 is the graded questions, on a separate page your teacher gives you next class. Use the same computer and browser both days. <strong>Everyone must take Day 2.</strong> If you miss Day 1, you still take Day 2. Day 1 is graded out of 30 points (25 for life choices, 5 for your budget); Day 2 is graded as a percent.</li>
+      <li><strong>Allowed:</strong> the 🧮 calculator and the 📐 formula sheet. <strong>Not allowed:</strong> other people, phones, notes, or other websites.</li>
+      <li class="check-note"><strong>Check button:</strong> <span id="checkWhich"></span> <span id="checkRule">Right on your first check = full points.</span> <span id="halfNote"></span> Checking is optional.</li>
+      <li class="leave-rule">⚠️ <strong>Close all other tabs first.</strong> The exam runs in full screen. <strong>Day 1:</strong> no points come off for leaving; it's only recorded. <strong>Day 2:</strong> leaving it (new tab, new window, another app, leaving full screen, or refreshing) costs <strong><span class="leavePts">2</span> points each time</strong> (up to <span class="leaveMax">20</span>). Your teacher sees every time. <strong>Don't press <kbd>Esc</kbd>:</strong> each press costs <strong><span class="escPts">1</span> point</strong> and shows on your printout.</li>
+      <li><strong>Saving:</strong> answers save automatically. Change any answer until you submit.</li>
+      <li><strong>Submitting:</strong> at retirement, click <strong>Submit &amp; print</strong>. Then your answers are final.</li>
+    </ul>
+    </div>
+    <label class="ack"><input type="checkbox" id="ackLeave"> I have read all of the rules above, and <strong>I understand and accept them</strong>. I know that leaving the exam (a new tab, new window, another app, or leaving full screen) costs <span class="leavePts">2</span> points each time<span class="check-ack">, and each wrong Check costs <span class="checkPts">1 point</span></span>.</label>
+    </div>
+    <div class="wiz-step" id="wizStep2" data-step="2" hidden>
+    <h3>Step 2: IEP / 504 accommodations <button type="button" class="speak-btn no-print" data-speak="wizStep2" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
+    <p class="muted small">Only for students with an IEP or 504 plan. Your teacher types a code to set them up. Everyone else can skip to Step 3.<span id="accWait"> Check the box in Step 1 first.</span></p>
+    <div class="acc-panel no-print" id="accPanel" hidden>
+      <p class="acc-title">♿ Accommodations (IEP / 504) — teacher only</p>
+      <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the 📐 formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
+      <div class="acc-pin"><label for="accPin"><strong>Teacher: type the IEP / 504 accommodations code</strong></label><div class="acc-pin-row"><input id="accPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Accommodations code" aria-label="IEP / 504 accommodations code"> <button id="accUnlock" class="btn primary small-btn" type="button">Unlock</button></div></div>
+      <fieldset id="accFields" disabled>
+        <legend class="sr-only">Accommodations</legend>
+        <label>Extended time <select id="accTime"><option value="1">None</option><option value="1.5">1.5× time</option><option value="2">2× time</option></select></label>
+        <label><input type="checkbox" id="acc_breaks"> Breaks: a ⏸ Break button pauses the exam. Leaving during a break doesn't count.</label>
+        <label><input type="checkbox" id="acc_noPenalty"> No points off for leaving the exam (for students who use other assistive apps). Every time is still recorded.</label>
+        <label><input type="checkbox" id="acc_reduced"> Fewer answer choices: multiple choice shows 3 choices instead of 4.</label>
+        <label><input type="checkbox" id="acc_fewer"> Fewer questions (Day 2 only): 5 questions are removed (3 multiple choice and 2 calculations), and the Day 2 grade is out of the points that are left. Day 1 life choices are not removed.</label>
+        <label><input type="checkbox" id="acc_noCheckPen"> No points off for wrong checks.</label>
+        <label><input type="checkbox" id="acc_extraChecks"> Extra checks: twice as many checks on each question that has a Check button.</label>
+        <label><input type="checkbox" id="acc_formulas"> Formula on each question: a 📐 Show formula button on each calculation question (and the normalcdf how-to on the normalcdf question). Without it, students use the 📐 Formula sheet and decide which formula fits.</label>
+        <button id="accSave" class="btn primary small-btn" type="button">Save accommodations</button>
+      </fieldset>
+      <p id="accMsg" class="msg" hidden></p>
+      <p id="accSummary" class="small"></p>
+    </div>
+    </div>
+    <div class="wiz-step" id="wizStep3" data-step="3" hidden>
+    <h3>Step 3: Choose where you live and your career <button type="button" class="speak-btn no-print" data-speak="wizStep3" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
+    <div class="city-pick"><label for="citySel"><strong>📍 Where will you live?</strong></label> <select id="citySel"></select>
+      <div id="cityNote" class="city-note small"></div></div>
+    <p class="muted small">Your career sets your starting pay and your student debt, which show up in your math. Pick one below, or choose <strong>My own career</strong>. Any career can make you a multimillionaire — it's what you do with your money that counts.</p>
+    <div id="careerGrid" class="career-grid"></div>
+    <div id="customCareer" class="custom-career" hidden>
+      <label>My career <input id="customTitle" type="text" maxlength="150" list="oohList" placeholder="Start typing, like Nurse, Welder, Chef…" autocomplete="off"></label>
+      <datalist id="oohList"></datalist>
+      <p class="muted small">Pick any career from the U.S. Bureau of Labor Statistics <strong>Occupational Outlook Handbook</strong> (start typing and choose it from the list). Your pay once trained is the Handbook's national median pay, and your student debt is based on the Handbook's typical entry-level education.</p>
+      <div id="customEstimate" class="estimate"></div>
+      <p class="muted small">While you're in school, you work a part-time job, up to 20 hours a week (or start a side hustle). Your career pay starts when you finish your training. Careers learned through a paid apprenticeship pay apprentice wages from the start.</p>
+    </div>
+    <div id="careerWarn"></div>
+    <div id="careerSummary" class="estimate career-summary" hidden></div>
+    </div>
+    <div class="wiz-step" id="wizStep4" data-step="4" hidden>
+    <h3>Step 4: Your retirement plan <button type="button" class="speak-btn no-print" data-speak="wizStep4" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
+    <p><strong>When do you want to retire?</strong></p>
+    <div id="retireGrid" class="retire-grid" role="group" aria-label="Retirement age"></div>
+    <p id="retireNote" class="muted small retire-note"></p>
+    <p><strong>Pick your investment style.</strong> Each money expert invests your 401(k) differently. Your pick sets how fast your retirement savings grow for the whole exam, and you can't change it after you start.</p>
+    <div id="styleGrid" class="lc-options style-grid" role="radiogroup" aria-label="Investment style"></div>
+    <p><label><strong>How many times a week do you want to eat out?</strong> (restaurants, fast food, takeout, delivery) <select id="eatOutIn"><option value="">Choose…</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>10</option><option>14</option></select></label></p>
+    <p id="eatOutNote" class="muted small"></p>
+    </div>
+    <div class="wiz-step" id="wizStep5" data-step="5" hidden>
+    <h3>Step 5: Get ready to start <button type="button" class="speak-btn no-print" data-speak="wizStep5" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
+    <div class="name-field">
+      <label>Student ID number <input id="idIn" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Your student ID"></label>
+      <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    </div>
+    <div class="ready-box">
+      <p><strong>🧹 Before you start, close everything else:</strong></p>
+      <ul>
+        <li>Close <strong>every other tab</strong> in this browser. This exam should be the only tab open.</li>
+        <li>Close every other <strong>browser window</strong> and <strong>app</strong> (games, messages, music, other websites).</li>
+        <li>Put your <strong>phone</strong> away.</li>
+      </ul>
+      <p class="muted small">Once you start, the exam goes full screen. Opening or switching to another tab, window, or app counts as leaving the exam and costs <span class="leavePts">2</span> points each time.</p>
+      <label class="ack"><input type="checkbox" id="ackTabs"> I have <strong>closed all other tabs, windows, and apps</strong>. This exam is the only thing open.</label>
+    </div>
+    </div>
+    <p id="startMsg" class="msg error" hidden></p>
+    <div class="actions wiz-nav">
+      <button id="wizBack" class="btn ghost" type="button" hidden>← Back</button>
+      <button id="wizNext" class="btn primary big-btn" type="button">Next →</button>
+      <button id="startBtn" class="btn primary big-btn" type="button" hidden>Start my journey →</button>
+      <button id="startLoad" class="btn ghost" type="button">I have a save code</button>
+    </div>
+  </section>
+
+  <!-- sticky bar -->
+  <section id="bar" class="card budget no-print" hidden>
+    <div class="budget-row">
+      <div><span class="label">Answered</span><span id="answeredCount" class="amt">0 / 35</span></div>
+      <div id="efBox" class="ef-box" hidden title="Your emergency fund, kept in a high-yield money market account (about 4% a year)"><span class="label">🛟 Emergency fund (money market)</span><span id="efAmt" class="amt">$0</span><span id="efNote" class="ef-note"></span></div>
+      <div class="bar-right">
+        <span id="leaveNote" class="leave-note" hidden></span>
+        <button id="textBtn" class="btn small-btn" type="button" aria-pressed="false">A+ Bigger text</button>
+        <button id="breakBtn" class="btn small-btn" type="button" hidden>⏸ Break</button>
+        <span id="savedNote" class="saved-note" title="Your work is saved in this browser automatically.">✓ Saved</span>
+        <button id="saveCodeBtn" class="btn small-btn" type="button">💾 Save code</button>
+        <button id="barSubmit" class="btn primary small-btn" type="button">Submit</button>
+      </div>
+    </div>
+    <nav id="road" class="road" aria-label="Your journey — jump to a chapter"></nav>
+    <div class="meter"><div id="meterFill"></div></div>
+  </section>
+
+  <!-- after submitting -->
+  <section id="doneCard" class="card finale no-print" hidden>
+    <p id="finaleKicker" class="finale-kicker">🏖️ Retirement Day</p>
+    <h2>Journey complete!</h2>
+    <div id="finaleLine" class="finale-line"></div>
+    <h3>Your badges</h3>
+    <div id="badges" class="badges"></div>
+    <h3>Your grade</h3>
+    <div id="doneGrade" class="grade-box"></div>
+    <p class="small">Your answers are graded and locked. If the print window didn't open, or you need another copy, click the button and choose <strong>Save as PDF</strong>.</p>
+    <div class="actions" style="margin-top:8px"><button id="printAgain" class="btn primary" type="button">🖨️ Print / save as PDF</button></div>
+    <p id="keyNote" class="muted">Scroll down to see the correct answer and the work for every question.</p>
+    <div id="futureWrap" class="future"></div>
+  </section>
+
+  <div id="exam" class="no-print" hidden></div>
+
+  <nav id="stepNav" class="step-nav no-print" aria-label="Move between questions" hidden>
+    <button id="stepBack" class="btn" type="button">← Back</button>
+    <div class="step-mid"><span id="stepLabel"></span><select id="stepJump" aria-label="Go to a question"></select><span id="stepLeft" class="muted small"></span></div>
+    <button id="stepNext" class="btn primary" type="button">Next →</button>
+  </nav>
+
+  <section id="submitCard" class="card highlight no-print" hidden>
+    <h2>🏁 Ready to retire?</h2>
+    <p>Look back over your journey. When you click <strong>Submit &amp; print</strong>, your exam is <strong>graded and locked</strong> — you can't change answers after that. Then you'll see your badges and your retirement-day results.</p>
+    <div class="actions"><button id="submitBtn" class="btn primary" type="button">Submit &amp; print my exam</button></div>
+  </section>
+
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+
+  <!-- printout -->
+  <div id="printSheet" class="print-only"></div>
+
+  <!-- modals -->
+  <div id="tabsConfirm" class="modal-backdrop no-print" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tabsTitle">
+      <h2 id="tabsTitle">⚠️ Close every other tab and window</h2>
+      <p id="tabsWarn" class="msg error" hidden></p>
+      <p>Before you start, close <strong>all other tabs, browser windows, and apps</strong>. If you go to one during the exam, it <strong>hurts your score</strong>: <span class="leavePts">2</span> points off each time.</p>
+      <p style="margin-top:8px">Every time you leave, and <strong>how long you spend on other tabs, windows, and apps</strong>, is recorded and printed on your exam for your teacher.</p>
+      <div class="actions" style="margin-top:12px">
+        <button id="tabsYes" class="btn primary" type="button">Everything else is closed. Start!</button>
+        <button id="tabsNo" class="btn" type="button">Wait, let me close them</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rulesConfirm" class="modal-backdrop no-print" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <h2 id="rulesTitle">⚠️ Did you really read the directions?</h2>
+      <p>Not following the directions <strong>can cost you points</strong>. Leaving the exam costs <strong><span class="leavePts">2</span> points each time</strong>, pressing <kbd>Esc</kbd> costs <strong><span class="escPts">1</span> point each time</strong><span class="check-ack">, and each wrong Check costs <strong><span class="checkPts">1 point</span></strong></span>.</p>
+      <p style="margin-top:8px">Are you sure you read and understand all of the directions?</p>
+      <div class="actions" style="margin-top:12px">
+        <button id="rulesYes" class="btn primary" type="button">Yes, I read them</button>
+        <button id="rulesNo" class="btn" type="button">No, let me read them again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="submitConfirm" class="modal-backdrop no-print" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
+      <h2 id="submitTitle">Ready to turn it in?</h2>
+      <div id="submitInfo"></div>
+      <p style="margin-top:8px">Your answers will be <strong>graded and locked</strong>, and the print window will open. Choose <strong>Save as PDF</strong> (or your printer) to turn it in.</p>
+      <div class="actions" style="margin-top:12px">
+        <button id="submitYes" class="btn primary" type="button">Yes, grade and print</button>
+        <button id="submitNo" class="btn" type="button">Not yet</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="formulaPanel" class="modal-backdrop no-print" hidden>
+    <div class="modal vocab-modal" role="dialog" aria-modal="true" aria-labelledby="formulaTitle">
+      <div class="vocab-head"><h2 id="formulaTitle">📐 Formula sheet</h2><button id="formulaClose" class="btn small-btn" type="button">✕ Close</button></div>
+      <div class="formula-list">
+        <h4>Statistics</h4>
+        <p><b>z-score:</b> z = (value − mean) ÷ standard deviation</p>
+        <p><b>Residual:</b> residual = actual value − predicted value (ŷ)</p>
+        <p><b>Percent of a Normal distribution:</b> normalcdf(lower, upper, μ, σ) × 100. Less than a number: lower = −1E99. More than a number: upper = 1E99.</p>
+        <details class="howto"><summary>❓ How to use normalcdf on the 🧮 calculator</summary><ol>
+          <li>On a calculation question, open the <strong>🧮 Calculator</strong> and press <strong>normalcdf(</strong>.</li>
+          <li><b>Less than</b> a number: lower = <code>−1E99</code>, upper = the number. <b>More than</b> a number: lower = the number, upper = <code>1E99</code>. <b>Between</b> two numbers: lower = the smaller, upper = the bigger.</li>
+          <li>Type the mean in <b>μ</b> and the standard deviation in <b>σ</b> (leave off the % sign).</li>
+          <li>Press <strong>Paste</strong>, then multiply the decimal by 100 for the percent.</li></ol></details>
+        <p><b>68–95–99.7 rule:</b> in a Normal distribution about 68% of values are within 1 SD of the mean, 95% within 2 SD, 99.7% within 3 SD</p>
+        <h4>Paychecks, budgets &amp; taxes</h4>
+        <p><b>Gross pay</b> = hours per week × pay per hour × number of weeks · <b>Net pay</b> = gross pay − taxes and deductions</p>
+        <p><b>50/30/20 budget:</b> 50% needs, 30% wants, 20% savings &amp; investing</p>
+        <p><b>Payroll (FICA) tax</b> = gross pay × tax rate. The employee rate is 6.2% Social Security + 1.45% Medicare = 7.65%.</p>
+        <p><b>Federal income tax:</b> taxable income = salary − standard deduction. Tax each slice of taxable income at its bracket's rate, then add the slices.</p>
+        <p><b>Percent → decimal:</b> divide by 100 (7.65% = 0.0765)</p>
+        <h4>Interest &amp; investing</h4>
+        <p><b>Total paid on a loan</b> = monthly payment × number of payments · <b>Interest</b> = total paid − amount borrowed</p>
+        <p><b>Simple interest:</b> I = P · r · t</p>
+        <p><b>Compound interest:</b> A = P(1 + r/n)<sup>nt</sup></p>
+        <p><b>Future value of a periodic deposit:</b> FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n)</p>
+        <p class="small muted">P = principal (or the amount deposited each period), r = yearly rate as a decimal, n = times compounded per year (monthly: n = 12), t = years</p>
+        <p><b>Return on investment:</b> ROI = (value today − cost) ÷ cost × 100</p>
+        <p><b>Growth factor:</b> 1 + rate (6% growth → 1.06)</p>
+        <p><b>Total money invested</b> = amount going in each month × 12 × years · <b>Growth from compounding</b> = net worth − total money invested</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="savePanel" class="modal-backdrop no-print" hidden>
+    <div class="modal save-modal" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+      <div class="vocab-head"><h2 id="saveTitle">💾 Your save code</h2><button id="saveClose" class="btn small-btn" type="button">✕ Close</button></div>
+      <p>Your work is saved automatically <strong>in this browser on this device</strong>. If you need to switch computers, copy this code and keep it somewhere safe (like a private comment in Google Classroom or an email to yourself).</p>
+      <textarea id="saveCode" readonly rows="4"></textarea>
+      <div class="actions" style="margin-top:8px"><button id="copyCode" class="btn primary" type="button">Copy my code</button><span id="copyMsg" class="muted small"></span></div>
+      <h3 style="margin-top:16px">Load work from another device</h3>
+      <p class="small">Paste a save code here. This replaces the work in this browser.</p>
+      <textarea id="loadCode" rows="3" placeholder="Paste your save code here"></textarea>
+      <div class="actions" style="margin-top:8px"><button id="loadBtn" class="btn" type="button">Load my work</button></div>
+      <p id="loadMsg" class="msg" hidden></p>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p class="credit">This site was created by <strong>Kyle Stern</strong>.</p>
+    <details class="teacher no-print">
+      <summary>Read-aloud voice (teacher)</summary>
+      <p class="small">Choose the voice that reads questions out loud. Voices come from each computer, so the list can be different on a Chromebook, a Windows laptop, or a Mac. The class default is a US English male voice at a calm speed.</p>
+      <input id="voicePin" type="password" placeholder="Teacher code" autocomplete="off"> <button id="voiceUnlock" class="btn small-btn" type="button">Unlock</button>
+      <div id="voiceFields" class="voice-fields" hidden>
+        <label>Voice <select id="voiceSel"></select></label>
+        <label>Speed <input id="voiceRate" type="range" min="0.6" max="1.4" step="0.05"> <span id="voiceRateOut"></span></label>
+        <label>Pitch <input id="voicePitch" type="range" min="0.5" max="1.5" step="0.05"> <span id="voicePitchOut"></span></label>
+        <p><button id="voiceTest" class="btn small-btn" type="button">▶ Test</button> <button id="voiceSave" class="btn primary small-btn" type="button">Save for this computer</button> <button id="voiceReset" class="btn small-btn" type="button">Use the class default</button></p>
+        <p id="voiceNow" class="small"></p>
+        <p class="small muted">To make a voice the default on every student computer, put its name, speed, and pitch in the <code>voice</code> setting in config.js.</p>
+      </div>
+      <p id="voiceMsg" class="small"></p>
+    </details>
+    <details class="teacher no-print">
+      <summary>Teacher reset</summary>
+      <p class="small">Erases the exam saved on this computer so a student can start over with new numbers.</p>
+      <input id="resetPin" type="password" placeholder="Reset code" autocomplete="off"> <button id="resetBtn" class="btn small-btn" type="button">Erase exam</button> <span id="resetMsg" class="small"></span>
+    </details>
+  </div>
+</footer>
+  <!-- shown when a student leaves the exam (new tab, new window, other app, or full screen exit) -->
+  <div id="breakOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="breakTitle">
+      <h2 id="breakTitle">⏸ You're on a break</h2>
+      <p>Your exam is paused and your answers are saved. Leaving full screen or this tab during a break does not count against you.</p>
+      <button id="breakBack" class="btn primary" type="button">I'm back. Keep going</button>
+    </div>
+  </div>
+  <div id="escOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="alertdialog" aria-modal="true" aria-labelledby="escTitle">
+      <h2 id="escTitle">⛔ Don't press Esc</h2>
+      <p id="escText"></p>
+      <button id="escBack" class="btn primary big-btn" type="button">I won't press Esc again. Back to my exam</button>
+    </div>
+  </div>
+  <div id="leaveOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="alertdialog" aria-modal="true" aria-labelledby="leaveTitle">
+      <h2 id="leaveTitle">⚠️ Stay on your exam</h2>
+      <p id="leaveText"></p>
+      <button id="leaveBack" class="btn primary big-btn" type="button">Return to full screen and keep going</button>
+    </div>
+  </div>
+<script>window.QLS_DAY = 2; // this page is Day 2</script>
+<script src="config.js?v=23"></script>
+<script src="data.js?v=1"></script>
+<script src="ooh.js?v=1"></script>
+<script src="calc.js?v=3"></script>
+<script src="questions.js?v=77"></script>
+<script src="app.js?v=114"></script>
 </body>
 </html>
