@@ -1766,6 +1766,9 @@
     if (Q.length) { if ($("qCount")) $("qCount").textContent = Q.length; if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
     renderCareers();
     renderRetire(); renderCity();
+    renderStyle(); // keep the investment-style choices in step with S (a teacher reset unlocks them)
+    if ($("eatOutIn") && document.activeElement !== $("eatOutIn")) $("eatOutIn").value = S.eatOut == null ? "" : String(S.eatOut);
+    renderEatOut();
     if (!started) return;
     renderExam();
     renderBar();
@@ -2500,7 +2503,13 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       const log = JSON.parse(localStorage.getItem(CHECKLOG) || "{}"); delete log[S.seed]; localStorage.setItem(CHECKLOG, JSON.stringify(log));
       localStorage.removeItem(KEY);
     } catch (e) { /* ignore */ }
-    S = fresh(); build(); save(); render();
+    S = fresh(); build(); save();
+    // clear the last student's setup so the next one starts clean at step 1
+    ["idIn", "customTitle"].forEach((id) => { if ($(id)) $(id).value = ""; });
+    if ($("periodIn")) $("periodIn").value = "";
+    ["ackLeave", "ackTabs"].forEach((id) => { if ($(id)) $(id).checked = false; });
+    tabsOK = false;
+    render(); showWiz(1);
     $("resetPin").value = ""; m.textContent = "Erased. A new version of the exam is ready.";
     window.scrollTo({ top: 0 });
   });
