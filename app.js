@@ -1564,7 +1564,7 @@
     if (acc.length || br.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Accommodations:</strong> ${acc.length ? acc.join(", ") : "none"}${br.length ? ` · <strong>Breaks:</strong> ${br.length}, ${fmtDur(br.reduce((t, b) => t + (b.back - b.at), 0))} in all` : ""}</p>`);
     const ex = S.escs || [];
     h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Pressed the Esc key: ${ex.length} time${ex.length === 1 ? "" : "s"}${ex.length ? ":" : ""}</strong> ${ex.length ? ex.map((t, k) => `${k + 1}) ${new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}`).join(", ") : "never"}</p>`);
-    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div>${deviceLine()}<p class="ps-leaves"><strong>Time on other tabs, windows, or apps: ${fmtDur(awayMs())} in all (left the exam ${lv.length} time${lv.length === 1 ? "" : "s"}${shortLeaves().length ? `; ${shortLeaves().length} short interruption${shortLeaves().length === 1 ? "" : "s"} with no points off` : ""}):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}${isShort(l) ? " (short interruption, no points off)" : ""}`).join(" · ")}</p>`);
+    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div>${deviceLine()}<p class="ps-leaves"><strong>Time on other tabs, windows, or apps: ${fmtDur(awayMs())} in all (left the exam ${lv.length} time${lv.length === 1 ? "" : "s"}${shortLeaves().length ? `; ${shortLeaves().length} short interruption${shortLeaves().length === 1 ? "" : "s"} with no points off` : ""}):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "online" ? "went online (airplane mode off or Wi-Fi on)" : l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}${isShort(l) ? " (short interruption, no points off)" : ""}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
     if (sub) {
@@ -2243,8 +2243,10 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const onMobile = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const SHORT_LEAVE = (CFG.shortLeaveSec || 15) * 1000;
   // a device check belongs to this phone or iPad only (a save code moved to a Chromebook doesn't carry it over)
-  const devChecked = () => !!(S && S.device && S.device.checked && onMobile() && S.device.kind === deviceKind());
-  const isShort = (l) => devChecked() && l.back && l.back - l.at < SHORT_LEAVE;
+  const devChecked = () => !!(S && S.device && S.device.checked && onMobile() && S.device.kind === deviceKind() && (S.device.day || 1) === PAGE_DAY);
+  const devGuided = () => devChecked() && !!S.device.guided; // Guided Access / app pinning: other apps are locked too
+  const isShort = (l) => devGuided() && l.why !== "online" && l.back && l.back - l.at < SHORT_LEAVE;
+  const lastAway = () => { const L = (S && S.leaves) || []; for (let i = L.length - 1; i >= 0; i--) if (L[i].why !== "online") return L[i]; return null; };
   const countedLeaves = () => ((S && S.leaves) || []).filter((l) => !isShort(l));
   const shortLeaves = () => ((S && S.leaves) || []).filter(isShort);
   const deviceKind = () => { const u = navigator.userAgent; return /iPhone|iPod/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android phone" : "Android tablet") : "computer"; };
@@ -2259,8 +2261,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} sec` : `${s} sec`; };
   const awayMs = () => ((S && S.leaves) || []).reduce((t, l) => t + ((l.back || (away ? Date.now() : l.at)) - l.at), 0);
   function markReturn() {
-    const l = S && S.leaves && S.leaves[S.leaves.length - 1];
-    if (l && !l.back && !document.hidden && document.hasFocus()) { l.back = Date.now(); save(); renderLeaveNote(); if (devChecked()) settleReturn(); else if (!$("leaveOverlay").hidden) showLeave(true); }
+    const l = lastAway();
+    if (l && !l.back && !document.hidden && document.hasFocus()) { l.back = Date.now(); save(); renderLeaveNote(); if (devGuided()) settleReturn(); else if (!$("leaveOverlay").hidden) showLeave(true); }
   }
   function goFS() {
     const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -2273,26 +2275,35 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     el.hidden = !(n || ne || sh) || !S.started;
     el.textContent = [n ? `⚠️ Left exam ${n}× · ${fmtDur(awayMs())} away (−${ptsTxt(leavePts())})` : "", sh ? `📱 Short interruptions ${sh}× (no points off)` : "", ne ? `⛔ Esc ${ne}× (−${ptsTxt(escPts())})` : ""].filter(Boolean).join(" · ");
   }
-  const deviceLine = () => (S.device || onMobile()) ? `<p class="ps-leaves"><strong>Device:</strong> ${esc((S.device && S.device.kind) || deviceKind())}${devChecked() ? ` · teacher-checked (Guided Access or app pinning) at ${new Date(S.device.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · full screen not required · interruptions under ${SHORT_LEAVE / 1000} seconds: no points off` : " · not teacher-checked (regular rules)"} · counted leaves: ${countedLeaves().length} · short interruptions: ${shortLeaves().length}</p>` : "";
+  const deviceLine = () => (S.device || onMobile()) ? `<p class="ps-leaves"><strong>Device:</strong> ${esc((S.device && S.device.kind) || deviceKind())}${devChecked() ? ` · teacher-checked in airplane mode${S.device.guided ? " with Guided Access / app pinning" : ""} at ${new Date(S.device.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · full screen not required${S.device.guided ? ` · interruptions under ${SHORT_LEAVE / 1000} seconds: no points off` : ""} · times it went back online: ${((S.leaves || []).filter((l) => l.why === "online")).length}` : " · not teacher-checked"} · counted leaves: ${countedLeaves().length} · short interruptions: ${shortLeaves().length}</p>` : "";
   // the phone/iPad box on the start page: the strict-rules warning, or the teacher's device check
   function renderDevNote() {
     const el = $("mobileNote"); if (!el) return;
-    const kind = deviceKind();
-    el.className = devChecked() ? "msg ok" : "msg error";
+    const kind = deviceKind(), an = /^[aeiou]/i.test(kind) ? "an" : "a";
+    el.className = devChecked() ? (navigator.onLine ? "msg error" : "msg ok") : "msg error";
     el.innerHTML = devChecked()
-      ? `<strong>✅ Teacher-checked ${esc(kind)}.</strong> Full screen isn't needed on this device. Coming back within ${SHORT_LEAVE / 1000} seconds (a notification, the screen dimming) is a short interruption: it's recorded, with no points off. Leaving for longer counts like on a Chromebook${PAGE_DAY === 2 ? " (2 points each on Day 2)" : ""}.`
-      : `<strong>📱 You're on ${/^[aeiou]/i.test(kind) ? "an" : "a"} ${esc(kind)}.</strong> A Chromebook or laptop is best. On a phone or iPad, a screen lock, call, or notification counts as leaving the exam${PAGE_DAY === 2 ? " (2 points each on Day 2)" : ""}, unless your teacher checks your device first.
+      ? (navigator.onLine ? `<strong>📶 This ${esc(kind)} is online.</strong> Turn <strong>airplane mode</strong> back on (and Wi-Fi off) before you go on.` : `<strong>✈️ Teacher-checked ${esc(kind)}, in airplane mode${S.device.guided ? " with Guided Access" : ""}.</strong> Full screen isn't needed on this device. Keep airplane mode on: turning it off or turning on Wi-Fi is recorded and counts like leaving the exam${PAGE_DAY === 2 ? " (2 points each on Day 2)" : ""}.${S.device.guided ? ` Coming back to the exam within ${SHORT_LEAVE / 1000} seconds (a notification, the screen dimming) is a short interruption, with no points off.` : " Switching to another app also counts as leaving the exam."}`)
+      : `<strong>📱 You're on ${an} ${esc(kind)}. Before you start, your teacher must put this device in airplane mode and check it.</strong> Raise your hand. You can't start the exam on a phone or iPad until your teacher does this${PAGE_DAY === 2 ? " (again today, for Day 2)" : ""}. A Chromebook or laptop is best.
         <details class="dev-check"><summary>👩‍🏫 Teacher: device check</summary>
-          <p class="small">First lock this device to the exam: on an iPhone or iPad, <strong>Guided Access</strong> (Settings → Accessibility → Guided Access, then triple-click the side or Home button). On Android, <strong>app pinning</strong>. Then enter your teacher code.</p>
+          <ol class="small">
+            <li>Make sure this page has finished loading, then turn on <strong>airplane mode</strong> and check that <strong>Wi-Fi is off</strong>.</li>
+            <li>Optional, stronger: turn on <strong>Guided Access</strong> (iPhone or iPad: Settings → Accessibility → Guided Access, then triple-click the side or Home button) or <strong>app pinning</strong> (Android). It locks the device to the exam.</li>
+            <li>Enter your teacher code.</li>
+          </ol>
+          <label class="small"><input type="checkbox" id="devGuided"> Guided Access or app pinning is on</label><br>
           <input id="devPin" type="password" placeholder="Teacher code" autocomplete="off"> <button id="devBtn" class="btn small-btn" type="button">Check this device</button> <span id="devMsg" class="small"></span>
         </details>`;
   }
+  // (only redraw once the device is checked, so the teacher's open device-check box doesn't close when airplane mode goes on)
+  window.addEventListener("online", () => { if (devChecked()) renderDevNote(); });
+  window.addEventListener("offline", () => { if (devChecked()) renderDevNote(); });
   document.addEventListener("click", async (e) => {
     if (!e.target.closest("#devBtn")) return;
     const code = $("devPin").value.trim(); $("devPin").value = "";
     const ok = (await codeOK(code, "qls-acc:", CFG.accPinHash)) || (await codeOK(code, "qls-reset:", CFG.resetPinHash));
     if (!ok) { $("devMsg").textContent = "That code isn't right."; return; }
-    S.device = { kind: deviceKind(), checked: true, at: Date.now() }; save(); renderDevNote(); renderLeaveNote();
+    if (navigator.onLine) { $("devMsg").textContent = "This device is still online. Turn on airplane mode and turn off Wi-Fi, then try again."; return; }
+    S.device = { kind: deviceKind(), checked: true, at: Date.now(), day: PAGE_DAY, airplane: true, guided: !!($("devGuided") && $("devGuided").checked) }; save(); renderDevNote(); renderLeaveNote();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target && e.target.id === "devPin") $("devBtn").click(); });
   function showLeave(counted) {
@@ -2311,15 +2322,37 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     S.leaves = S.leaves || [];
     S.leaves.push({ at: Date.now(), why });
     save(); renderLeaveNote();
-    if (!devChecked()) showLeave(true); // checked phone/iPad: decide when the student comes back (short or not)
+    if (!devGuided()) showLeave(true); // Guided Access phone/iPad: decide when the student comes back (short or not)
   }
   // a checked phone/iPad is back: a short interruption just shows a small note; a longer one shows the warning
   function settleReturn() {
-    const l = S && S.leaves && S.leaves[S.leaves.length - 1];
-    if (!devChecked() || !l || !l.back) return;
+    const l = lastAway();
+    if (!devGuided() || !l || !l.back) return;
     if (isShort(l)) { away = false; $("leaveOverlay").hidden = true; renderLeaveNote(); flashShort(); }
     else if ($("leaveOverlay").hidden) showLeave(true);
   }
+  // airplane mode: a checked phone/iPad going back online (airplane mode off, or Wi-Fi on) counts like leaving the exam
+  const onlineNow = () => devChecked() && navigator.onLine;
+  let onlineShown = false;
+  function wentOnline() {
+    if (!devChecked() || !watching()) return;
+    S.leaves = S.leaves || [];
+    if (!S.leaves.some((l) => l.why === "online" && !l.back)) { S.leaves.push({ at: Date.now(), why: "online" }); save(); renderLeaveNote(); }
+    showOnline();
+  }
+  function showOnline() {
+    const n = countedLeaves().length;
+    $("leaveText").innerHTML = `📶 <strong>This device went back online</strong> (airplane mode turned off, or Wi-Fi turned on). It was recorded for your teacher${penaltyEach() ? ` and <strong>${ptsTxt(penaltyEach())} points</strong> came off your score` : ""}. Turn <strong>airplane mode</strong> back on (and Wi-Fi off) to keep going.<br>You've left the exam or gone online <strong>${n} time${n === 1 ? "" : "s"}</strong>${penaltyEach() ? ` (−${ptsTxt(leavePts())} points so far)` : ""}. Your teacher will see this.`;
+    $("leaveBack").textContent = "I turned airplane mode back on";
+    if ($("leaveReset")) $("leaveReset").hidden = !onMobile();
+    $("leaveOverlay").hidden = false; onlineShown = true;
+  }
+  function backOffline() {
+    const l = ((S && S.leaves) || []).find((x) => x.why === "online" && !x.back);
+    if (l) { l.back = Date.now(); save(); renderLeaveNote(); }
+  }
+  window.addEventListener("online", wentOnline);
+  window.addEventListener("offline", backOffline);
   function flashShort() {
     let t = $("shortNote");
     if (!t) { t = document.createElement("div"); t.id = "shortNote"; t.className = "short-note no-print"; t.setAttribute("role", "status"); document.body.appendChild(t); }
@@ -2330,8 +2363,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   function backOnExam(fromButton) {
     if (!watching()) { $("leaveOverlay").hidden = true; away = false; return; }
     if (document.hidden || !document.hasFocus() || (needFS() && !inFS())) return;
-    const l = S.leaves && S.leaves[S.leaves.length - 1];
-    if (l && !l.back) { l.back = Date.now(); save(); if (devChecked()) settleReturn(); else if (!$("leaveOverlay").hidden) showLeave(true); }
+    if (onlineNow()) return showOnline(); // an airplane-mode device must go offline again first
+    const l = lastAway();
+    if (l && !l.back) { l.back = Date.now(); save(); if (devGuided()) settleReturn(); else if (!$("leaveOverlay").hidden) showLeave(true); }
     away = false; renderLeaveNote();
     if (fromButton) $("leaveOverlay").hidden = true;
   }
@@ -2363,7 +2397,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   document.addEventListener("fullscreenchange", onFS);
   document.addEventListener("webkitfullscreenchange", onFS);
   window.addEventListener("focus", () => setTimeout(() => { markReturn(); backOnExam(false); }, 50));
-  $("leaveBack").addEventListener("click", () => { if (needFS() && !inFS()) goFS(); setTimeout(() => backOnExam(true), 300); });
+  $("leaveBack").addEventListener("click", () => {
+    if (onlineNow()) { $("leaveText").innerHTML = `📶 <strong>This device is still online.</strong> Turn on <strong>airplane mode</strong> and make sure <strong>Wi-Fi is off</strong>, then tap the button again.`; return; }
+    if (onlineShown) { onlineShown = false; backOffline(); if (!lastAway() || lastAway().back) { away = false; $("leaveOverlay").hidden = true; return; } }
+    if (needFS() && !inFS()) goFS(); setTimeout(() => backOnExam(true), 300);
+  });
 
   // ---------- accommodations (IEP / 504), set by the teacher with the PIN ----------
   const ACC_NAMES = { time: "extended time", breaks: "breaks", noPenalty: "no points off for leaving the exam", reduced: "fewer answer choices", fewer: "fewer questions", noCheckPen: "no points off for wrong checks", extraChecks: "extra checks", formulas: "formula on each calculation question", readAloud: "read aloud" };
@@ -2490,6 +2528,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("tabsYes").addEventListener("click", () => { closeModal("tabsConfirm"); tabsOK = true; $("startBtn").click(); });
   $("tabsNo").addEventListener("click", () => closeModal("tabsConfirm"));
   $("startBtn").addEventListener("click", () => {
+    if (onMobile() && CFG.mobileAirplane !== false) {
+      const sm = (t) => { $("startMsg").hidden = false; $("startMsg").textContent = t; if ($("mobileNote")) $("mobileNote").scrollIntoView({ block: "center" }); };
+      if (!devChecked()) return sm("Your teacher must put this device in airplane mode and check it before you start. Raise your hand (see the box at the top of the page).");
+      if (navigator.onLine) return sm("This device is online. Turn airplane mode back on (and Wi-Fi off) before you start.");
+    }
     for (const n of wizList()) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
     if (!tabsOK && !window.QLS_ALL_QUESTIONS) return showTabsCheck();
     if (day2Gate()) { // back for Day 2: their Day 1 setup is already saved
@@ -2751,6 +2794,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     // phones and iPads can't lock the exam in full screen, and a screen lock or a notification counts as leaving
     const mobile = onMobile();
     if (mobile && $("wizProgress") && !S.locked) { $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg" id="mobileNote"></div>`); renderDevNote(); }
+    if (onlineNow() && watching()) wentOnline();
+    // keep a copy of the exam on this device so it reloads in airplane mode (the newest version is used whenever online)
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
     if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
     if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
     // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
