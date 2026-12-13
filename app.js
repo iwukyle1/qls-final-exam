@@ -623,7 +623,7 @@
     // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.bud = B; L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN();
+    L.bud = B; L.Lp = B.loan; L.loanRate = F.rate; L.budN = inDay1() ? `${budN()} (you'll build it on Day 2; until then, a budget that just meets every minimum)` : budN();
     // a bigger loan payment pays the loans off sooner (the standard plan takes 10 years)
     const nPay = payoffMonths(F.debt, F.rate, B.loan);
     L.paid = Math.min(f.free, f.start + (nPay == null ? 10 : nPay / 12));
@@ -1500,16 +1500,45 @@
   // ---------- one question at a time (for every student until they submit) ----------
   let STEPS = [];
   const stepMode = () => !!(S && S.started && !S.locked) && !window.QLS_ALL_QUESTIONS; // QLS_ALL_QUESTIONS: used only by automated tests
+  // two days (twoDays in config.js), two pages: index.html is Day 1 (every life choice, then a stop: "day1"),
+  // day2.html opens this page with ?day=2 for the graded questions and the submit button
+  const TWO_DAYS = CFG.twoDays !== false;
+  const PAGE_DAY = TWO_DAYS ? (window.QLS_DAY || (/[?&]day=2\b/.test(location.search) ? 2 : 1)) : 0;
+  const atDay1Stop = () => PAGE_DAY === 1 && stepMode() && S.stepAt === "day1";
+  const inDay1 = () => PAGE_DAY === 1;
   const isCalcQ = (q) => !!q && (q.type === "num" || q.type === "budget");
   function buildSteps() {
     STEPS = [];
-    SECTIONS.forEach((sec) => {
-      Q.filter((q) => q.section === sec.id).forEach((q) => {
-        STEPS.push({ kind: "q", id: q.id, sec: sec.id, q });
-        CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).forEach((c) => STEPS.push({ kind: "lc", id: c.id, sec: sec.id, c }));
+    if (PAGE_DAY === 1) {
+      SECTIONS.forEach((sec) => Q.filter((q) => q.section === sec.id).forEach((q) =>
+        CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).forEach((c) => STEPS.push({ kind: "lc", id: c.id, sec: sec.id, c, day: 1 }))));
+      STEPS.push({ kind: "day1", id: "day1", sec: SECTIONS[0].id, day: 1 });
+      return;
+    } else if (PAGE_DAY === 2) {
+      SECTIONS.forEach((sec) => Q.filter((q) => q.section === sec.id).forEach((q) => STEPS.push({ kind: "q", id: q.id, sec: sec.id, q, day: 2 })));
+    } else {
+      SECTIONS.forEach((sec) => {
+        Q.filter((q) => q.section === sec.id).forEach((q) => {
+          STEPS.push({ kind: "q", id: q.id, sec: sec.id, q });
+          CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).forEach((c) => STEPS.push({ kind: "lc", id: c.id, sec: sec.id, c }));
+        });
       });
-    });
-    STEPS.push({ kind: "end", id: "end", sec: SECTIONS[SECTIONS.length - 1].id });
+    }
+    STEPS.push({ kind: "end", id: "end", sec: SECTIONS[SECTIONS.length - 1].id, day: 2 });
+  }
+  // the stop at the end of Day 1
+  function renderDay1() {
+    let card = $("day1Card");
+    if (!card) { card = document.createElement("section"); card.id = "day1Card"; card.className = "card highlight no-print"; $("submitCard").parentNode.insertBefore(card, $("submitCard")); }
+    const show = stepMode() && PAGE_DAY === 1 && S.stepAt === "day1";
+    card.hidden = !show; if (!show) return;
+    if (!S.day1Date) { S.day1Date = new Date().toDateString(); save(); }
+    const open = lcCards().filter((c) => !lcDone(c));
+    card.innerHTML = S.day2 ? `<h2>✅ Day 1 is done</h2><p>You already started Day 2. Open the <strong>Day 2</strong> page your teacher gave you to keep going.</p>`
+      : `<h2>🏁 End of Day 1: Life choices</h2>
+      ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
+      <p>Your choices are saved on <strong>this computer</strong>. You're done for today: you can close the exam now, and leaving at this point doesn't cost any points.</p>
+      <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
   }
   const stepIdx = () => { const i = STEPS.findIndex((s) => s.id === S.stepAt); return i < 0 ? 0 : i; };
   function applyStep(scroll) {
@@ -1521,26 +1550,30 @@
       if (window.QLSCalc) window.QLSCalc.setAvailable(false);
       return;
     }
-    const i = stepIdx(), s = STEPS[i], first = STEPS.findIndex((x) => x.sec === s.sec) === i;
+    const i = stepIdx(), s = STEPS[i], first = STEPS.findIndex((x) => x.sec === s.sec && x.day === s.day) === i;
     // show only this step's chapter, and in it only this question or life choice (the chapter story shows with its first step)
-    st.textContent = s.kind === "end" ? "#exam .section{display:none!important}"
+    st.textContent = s.kind === "end" || s.kind === "day1" ? "#exam .section{display:none!important}"
       : `#exam .section:not(#sec-${s.sec}){display:none!important}#sec-${s.sec} .q:not(#q-${s.id}),#sec-${s.sec} .lc-card:not(#lc-${s.id}){display:none!important}${first ? "" : `#sec-${s.sec} .scene,#sec-${s.sec} .tips{display:none!important}`}`;
     $("submitCard").hidden = s.kind !== "end";
+    renderDay1();
     renderEF();
     nav.hidden = false;
     $("stepBack").disabled = i === 0;
-    $("stepNext").hidden = s.kind === "end";
-    $("stepNext").textContent = i === STEPS.length - 2 ? "Finish →" : "Next →";
+    $("stepNext").hidden = s.kind === "end" || s.kind === "day1";
+    $("stepNext").textContent = STEPS[i + 1] && STEPS[i + 1].kind === "day1" ? "Finish Day 1 →" : i === STEPS.length - 2 ? "Finish →" : "Next →";
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
-    $("stepLabel").innerHTML = s.kind === "q" ? `Question <strong>${s.q.n}</strong> of ${Q.length} <span class="muted">· Chapter ${si}</span>` : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering</span>` : `🏁 All done: review or submit`;
+    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? `Question <strong>${s.q.n}</strong> of ${Q.length} <span class="muted">· Chapter ${si}</span>` : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering</span>` : `🏁 All done: review or submit`;
     const blank = Q.filter((q) => !answered(q));
     // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
     const fin = (S.choices && S.choices.final) || {};
-    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} Question ${x.q.n}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (${LC_PTS} pt)` : "🏁 Review &amp; submit"}</option>`;
-    $("stepJump").innerHTML = `<option value="">Go to a step…</option>` + SECTIONS.map((sec, k) => {
-      const list = STEPS.filter((x) => x.sec === sec.id && x.kind !== "end");
-      return list.length ? `<optgroup label="Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
-    }).join("") + optOf(STEPS[STEPS.length - 1]);
+    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} Question ${x.q.n}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (${LC_PTS} pt)` : x.kind === "day1" ? "🏁 End of Day 1" : "🏁 Review &amp; submit"}</option>`;
+    const groups = (day) => SECTIONS.map((sec, k) => {
+      const list = STEPS.filter((x) => x.sec === sec.id && (x.kind === "q" || x.kind === "lc") && (day == null || x.day === day));
+      return list.length ? `<optgroup label="${day ? `Day ${day} · ` : ""}Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
+    }).join("");
+    $("stepJump").innerHTML = `<option value="">Go to a step…</option>` + (TWO_DAYS
+      ? (PAGE_DAY === 2 ? groups(2) + optOf(STEPS[STEPS.length - 1]) : groups(1) + optOf(STEPS.find((x) => x.kind === "day1")))
+      : groups(null) + optOf(STEPS[STEPS.length - 1]));
     $("stepLeft").textContent = s.kind === "end" ? (blank.length ? `${blank.length} question${blank.length === 1 ? "" : "s"} still blank: ${blank.map((q) => q.n).join(", ")}` : "Every question is answered.") : "";
     currentSec = s.sec; markCurrent();
     if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && isCalcQ(s.q));
@@ -1554,6 +1587,7 @@
   }
   function goStep(i) {
     i = Math.max(0, Math.min(STEPS.length - 1, i));
+    if (PAGE_DAY === 1 && S.day2) i = STEPS.length - 1; // Day 1 is over once Day 2 starts
     const b = STEPS.findIndex((s) => s.kind === "q" && s.q.type === "budget");
     if (b >= 0 && i > b && budMinMiss()) return budGateStop(b);
     S.stepAt = STEPS[i].id; save(); applyStep(true);
@@ -2021,7 +2055,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const needFS = () => CFG.requireFullscreen !== false && fsOK();
   const penaltyEach = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
   const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, ((S && S.leaves) || []).length * penaltyEach());
-  const watching = () => S && S.started && !S.locked && !S.onBreak;
+  const watching = () => S && S.started && !S.locked && !S.onBreak && !atDay1Stop();
   let away = false;
   // time away: each leave records when it started (at) and when the student came back (back)
   const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} sec` : `${s} sec`; };
@@ -2418,6 +2452,13 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     { const l = S.leaves && S.leaves[S.leaves.length - 1]; if (l && !l.back) { l.back = Date.now(); save(); } }
     renderLeaveNote();
     applyAcc();
+    if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
+    if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
+    if (PAGE_DAY === 2 && !S.started) { // Day 2 needs Day 1 first, on this computer
+      $("startCard").innerHTML = `<h2>📅 Day 2: Graded questions</h2><p class="msg error">This computer has no Day 1 for you yet. Day 2 picks up where Day 1 left off, so you must finish <strong>Day 1 (your life choices) on this same computer and browser</strong> first.</p><p><a class="btn primary" href="./">Go to Day 1</a></p>`;
+    }
+    if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
+    if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
     if (S.onBreak && !S.locked) $("breakOverlay").hidden = false;
     // came back to an exam in progress (reload): ask for full screen again before continuing
     if (watching() && needFS() && !inFS()) showLeave(false);
