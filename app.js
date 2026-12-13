@@ -236,8 +236,9 @@
   }
 
   // ---------- build this student's version of the exam ----------
-  // accommodation "fewer questions": drop the last multiple-choice question in each chapter that no other question builds on
-  const DROP_FEWER = (() => {
+  // accommodation "fewer questions" (Day 2 only): the questions in fewerQuestions (config.js); without that list,
+  // the last multiple-choice question in each chapter that no other question builds on. Day 1 life choices are never removed.
+  const DROP_FEWER = Array.isArray(CFG.fewerQuestions) ? new Set(CFG.fewerQuestions.filter((id) => !QDEFS.some((d) => d.uses === id))) : (() => {
     const used = new Set(QDEFS.map((d) => d.uses).filter(Boolean)), out = new Set();
     SECTIONS.forEach((sec) => { const mc = QDEFS.filter((d) => d.section === sec.id && d.type === "mc" && !used.has(d.id)); if (mc.length > 1) out.add(mc[mc.length - 1].id); });
     return out;
@@ -275,7 +276,8 @@
   const lcCards = () => { if (S && S.noDay1) return []; /* missed Day 1: life choices are excused */ const ix = (c) => Q.findIndex((q) => q.id === afterOf(c)); return CHOICES.filter((c) => showChoice(c) && ix(c) >= 0).sort((x, y) => ix(x) - ix(y)); };
   const lcDone = (c) => !!(S && S.choices && S.choices.final && S.choices.final[c.id]);
   const lcGot = () => lcCards().filter(lcDone).length * LC_PTS;
-  const TOTAL = () => Q.reduce((s, q) => s + q.points, 0) + lcCards().length * LC_PTS;
+  const TOTAL = () => Q.reduce((s, q) => s + q.points, 0) + (TWO_DAYS_CFG ? 0 : lcCards().length * LC_PTS);
+  const TWO_DAYS_CFG = CFG.twoDays !== false, DAY1_PTS = CFG.day1Points || 25; // two days = two grades: Day 1 out of 25, Day 2 a percent
 
   // ---------- answers ----------
   function parseNum(raw) {
@@ -1416,10 +1418,28 @@
       return { id: sec.id, title: sec.title, age: sec.age, emoji: sec.emoji, badge: sec.badge, pts: qs.reduce((s, q) => s + q.points, 0), got: qs.reduce((s, q) => s + earned(q), 0), right: qs.filter((q) => earned(q) === q.points).length, n: qs.length };
     });
     const lcN = lcCards().length, lcGotPts = lcGot();
-    const raw = secs.reduce((s, x) => s + x.got, 0) + lcGotPts;
     const leaves = (S.leaves || []).length, penalty = leavePts(), awayText = fmtDur(awayMs());
     const wrong = wrongChecks(), checkPen = wrong * cpen(), escs = escCount(), escPen = escPts();
-    return { secs, lcN, lcGot: lcGotPts, raw, leaves, penalty, awayText, wrong, checkPen, escs, escPen, got: Math.max(0, raw - penalty - checkPen - escPen), total: TOTAL(), blank: Q.filter((q) => !answered(q)).length };
+    const blank = Q.filter((q) => !answered(q)).length;
+    if (!TWO_DAYS_CFG) {
+      const raw = secs.reduce((s, x) => s + x.got, 0) + lcGotPts;
+      return { secs, lcN, lcGot: lcGotPts, raw, leaves, penalty, awayText, wrong, checkPen, escs, escPen, got: Math.max(0, raw - penalty - checkPen - escPen), total: TOTAL(), blank };
+    }
+    // two separate grades. Leaving the exam and Esc count on the day they happened (before or after Day 2 started).
+    const d2at = S.day2 || Infinity, r1 = (x) => Math.round(x * 10) / 10;
+    const capL = CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, capE = CFG.maxEscPenalty == null ? Infinity : CFG.maxEscPenalty;
+    const lv = S.leaves || [], ex = S.escs || [];
+    const day = (atDay1) => {
+      const L = lv.filter((l) => (l.at < d2at) === atDay1).length, E = ex.filter((t) => (t < d2at) === atDay1).length;
+      return { leaves: L, escs: E, penalty: atDay1 ? 0 : Math.min(capL, L * penaltyEachRaw()), escPen: atDay1 ? 0 : Math.min(capE, E * escEachRaw()) };
+    };
+    const p1 = day(true), p2 = day(false);
+    const d1raw = lcN ? r1(lcGotPts / (lcN * LC_PTS) * DAY1_PTS) : 0;
+    const d1 = S.noDay1 ? null : d1raw; // Day 1 is for trying every life choice: nothing is marked wrong and nothing is taken off
+    const raw = secs.reduce((s, x) => s + x.got, 0), total = TOTAL();
+    const got = Math.max(0, raw - p2.penalty - p2.escPen - checkPen);
+    return { two: true, secs, lcN, lcGot: lcGotPts, d1raw, d1, d1Pts: DAY1_PTS, p1, p2, raw, leaves, penalty: p1.penalty + p2.penalty, awayText, wrong, checkPen, escs, escPen: p1.escPen + p2.escPen,
+      got, total, pct: total ? r1(got / total * 100) : 0, blank };
   }
   // time on the exam, time away from it, and breaks
   function timeLine() {
@@ -1430,6 +1450,7 @@
   }
   function renderGradeBox(G, el, submitted) {
     const F = S.final;
+    if (G.two) return renderGradeBox2(G, el, submitted);
     const total = Math.round(G.got * 10) / 10;
     el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Points</span><b>${ptsTxt(total)} / ${G.total}</b></div>
       <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
@@ -1440,6 +1461,29 @@
       <tr class="leave-row"><td>⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${G.leaves} time${G.leaves === 1 ? "" : "s"}${penaltyEach() ? ` (${ptsTxt(penaltyEach())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}</td><td class="num">${G.awayText} away</td><td class="num"><b>${G.penalty ? "−" + ptsTxt(G.penalty) : "0"}</b></td></tr>
       <tr class="leave-row"><td>⛔ Pressed the Esc key: ${G.escs} time${G.escs === 1 ? "" : "s"}${escEach() ? ` (${ptsTxt(escEach())} off each${CFG.maxEscPenalty != null ? `, up to ${ptsTxt(CFG.maxEscPenalty)}` : ""})` : " (no penalty)"}</td><td class="num"></td><td class="num"><b>${G.escPen ? "−" + ptsTxt(G.escPen) : "0"}</b></td></tr>
       <tfoot><tr><td>Total</td><td class="num"><b>${((total / G.total) * 100).toFixed(1)}%</b></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>${timeLine()}`;
+  }
+
+  // two days: Day 1 out of 25 and Day 2 as a percent, each with its own penalties
+  function renderGradeBox2(G, el, submitted) {
+    const F = S.final, pen = (n) => (n ? "−" + ptsTxt(Math.round(n * 10) / 10) : "0");
+    const leaveTxt = (n) => `⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${n} time${n === 1 ? "" : "s"}${penaltyEachRaw() ? ` (${ptsTxt(penaltyEachRaw())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}`;
+    const escTxt = (n) => `⛔ Pressed the Esc key: ${n} time${n === 1 ? "" : "s"}${escEachRaw() ? ` (${ptsTxt(escEachRaw())} off each${CFG.maxEscPenalty != null ? `, up to ${ptsTxt(CFG.maxEscPenalty)}` : ""})` : " (no penalty)"}`;
+    const d1Show = G.d1 == null ? "Missed" : `${ptsTxt(G.d1)} / ${G.d1Pts}`;
+    el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Day 1 (life choices)</span><b>${d1Show}</b></div>
+      <div class="grade-pct"><span class="label">Day 2 grade</span><b>${G.pct.toFixed(1)}%</b></div>
+      <div class="grade-notes"><strong>${esc(CFG.title)}</strong><br>Two separate grades: Day 1 is out of ${G.d1Pts} points. Day 2 is a percent (out of 100).${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
+      <table class="grade-table"><tbody>
+      <tr class="sub-row"><td colspan="3"><b>📅 Day 1: Life choices</b> (out of ${G.d1Pts})</td></tr>
+      ${G.d1 == null ? `<tr><td>🔀 Missed Day 1</td><td class="num"></td><td class="num">—</td></tr>` : `<tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN}</td><td class="num"></td><td class="num"><b>${ptsTxt(G.d1raw)}</b> / ${G.d1Pts}</td></tr>
+      ${G.p1.leaves || G.p1.escs ? `<tr class="leave-row"><td>Day 1: left the exam ${G.p1.leaves} time${G.p1.leaves === 1 ? "" : "s"}, pressed Esc ${G.p1.escs} time${G.p1.escs === 1 ? "" : "s"} (recorded, no points off on Day 1)</td><td class="num"></td><td class="num">0</td></tr>` : ""}`}
+      <tr class="sub-row"><td><b>Day 1 total</b></td><td class="num"></td><td class="num"><b>${d1Show}</b></td></tr>
+      <tr class="sub-row"><td colspan="3"><b>📅 Day 2: Graded questions</b>${S.acc && S.acc.fewer ? " (fewer questions: accommodation)" : ""}</td></tr>
+      ${G.secs.filter((s) => s.n).map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}
+      <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
+      <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${pen(G.checkPen)}</b></td></tr>
+      <tr class="leave-row"><td>${leaveTxt(G.p2.leaves)}</td><td class="num">${G.awayText} away (both days)</td><td class="num"><b>${pen(G.p2.penalty)}</b></td></tr>
+      <tr class="leave-row"><td>${escTxt(G.p2.escs)}</td><td class="num"></td><td class="num"><b>${pen(G.p2.escPen)}</b></td></tr></tbody>
+      <tfoot><tr><td>Day 2 total (${ptsTxt(Math.round(G.got * 10) / 10)} of ${G.total} points)</td><td class="num"></td><td class="num"><b>${G.pct.toFixed(1)}%</b></td></tr></tfoot></table>${timeLine()}`;
   }
 
   function renderPrintSheet() {
@@ -1527,6 +1571,7 @@
     STEPS.push({ kind: "end", id: "end", sec: SECTIONS[SECTIONS.length - 1].id, day: 2 });
   }
   // the stop at the end of Day 1
+  const FUT_WRAP = document.getElementById("futureWrap"); // the calculator: on the Day 1 stop, then again after Day 2
   function renderDay1() {
     let card = $("day1Card");
     if (!card) { card = document.createElement("section"); card.id = "day1Card"; card.className = "card highlight no-print"; $("submitCard").parentNode.insertBefore(card, $("submitCard")); }
@@ -1537,8 +1582,14 @@
     card.innerHTML = S.day2 ? `<h2>✅ Day 1 is done</h2><p>You already started Day 2. Open the <strong>Day 2</strong> page your teacher gave you to keep going.</p>`
       : `<h2>🏁 End of Day 1: Life choices</h2>
       ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
+      <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (1 point for each life choice you locked in, scaled to ${DAY1_PTS} points. Nothing on Day 1 is marked wrong).</p>
       <p>Your choices are saved on <strong>this computer</strong>. You're done for today: you can close the exam now, and leaving at this point doesn't cost any points.</p>
       <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
+    if (S.day2) return;
+    // Day 1 payoff: a Retirement Day preview from the life choices, then the multimillionaire calculator to play with
+    const fq = Q.find((q) => q.finale);
+    if (fq) { try { card.insertAdjacentHTML("beforeend", `<div class="finale day1-finale"><p class="finale-kicker">🏖️ Age ${retireAge()} · Your Retirement Day preview</p><div class="finale-line">${finaleHTML(fq).replace(`Your budget from question ${budN()} became your plan for life`, "A budget that just meets every minimum became your plan for life").replace(`Your budget plan from question ${budN()} alone`, "That budget plan alone")}</div><p class="small muted">This preview uses a budget that just meets every minimum. On Day 2 you'll build your own budget, and your final Retirement Day uses it.</p></div>`); } catch (e) { /* preview is optional */ } }
+    if (FUT_WRAP) { card.appendChild(FUT_WRAP); FUT_WRAP.hidden = false; renderFuture(); }
   }
   const stepIdx = () => { const i = STEPS.findIndex((s) => s.id === S.stepAt); return i < 0 ? 0 : i; };
   function applyStep(scroll) {
@@ -2053,7 +2104,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const inFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   const needFS = () => CFG.requireFullscreen !== false && fsOK();
-  const penaltyEach = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
+  // Day 1 (life choices) never takes points off: leaving and Esc are only recorded there
+  const penaltyEachRaw = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
+  const penaltyEach = () => (PAGE_DAY === 1 ? 0 : penaltyEachRaw());
   const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, ((S && S.leaves) || []).length * penaltyEach());
   const watching = () => S && S.started && !S.locked && !S.onBreak && !atDay1Stop();
   let away = false;
@@ -2108,7 +2161,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   // instead of closing full screen (holding Esc down still leaves full screen, which counts as leaving the exam).
   // Each press during the exam is blocked, recorded with its time, shows a warning, and costs escPenalty points.
   // Other browsers (Safari, Firefox) can't lock it: Esc leaves full screen there, which counts as leaving the exam.
-  const escEach = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.escPenalty == null ? 1 : CFG.escPenalty);
+  const escEachRaw = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.escPenalty == null ? 1 : CFG.escPenalty);
+  const escEach = () => (PAGE_DAY === 1 ? 0 : escEachRaw());
   const escCount = () => ((S && S.escs) || []).length;
   const escPts = () => Math.min(CFG.maxEscPenalty == null ? Infinity : CFG.maxEscPenalty, escCount() * escEach());
   const lockEsc = () => { try { if (navigator.keyboard && navigator.keyboard.lock && inFS()) navigator.keyboard.lock(["Escape"]).catch(() => {}); } catch (e) { /* not supported */ } };
@@ -2298,7 +2352,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     return {
       v: 1, sid: S.sid || "", period: S.period || "", when: (S.final && S.final.when) || new Date().toISOString(), version: versionCode(),
       career: plain(jobOf(careerOf())), city: cityOf().name, retireAge: retireAge(), style: (styleOf() || {}).expert || "",
-      got: G.got, total: G.total, pct: G.total ? Math.round(G.got / G.total * 1000) / 10 : 0, minutes: (S.final && S.final.minutes) || null,
+      got: G.got, total: G.total, pct: G.pct != null ? G.pct : G.total ? Math.round(G.got / G.total * 1000) / 10 : 0, day1: G.two ? G.d1 : undefined, day1Of: G.two ? G.d1Pts : undefined, minutes: (S.final && S.final.minutes) || null,
       leaves: G.leaves, leavePts: G.penalty, escs: G.escs, wrongChecks: G.wrong, acc: accList(),
       sections: G.secs.map((x) => ({ title: x.title, got: x.got, pts: x.pts })),
       lcGot: G.lcGot, lcN: G.lcN, noDay1: !!S.noDay1, unlocked: lcCards().filter((c) => !lcDone(c)).map((c) => c.title),
@@ -2318,7 +2372,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("submitYes").addEventListener("click", () => {
     closeModal("submitConfirm");
     const G = computeGrade();
-    S.final = { got: G.got, total: G.total, when: new Date().toISOString(), minutes: S.started ? Math.round((Date.now() - S.started) / 60000) : null };
+    S.final = { got: G.got, total: G.total, pct: G.pct, day1: G.d1, when: new Date().toISOString(), minutes: S.started ? Math.round((Date.now() - S.started) / 60000) : null };
     S.locked = true; S.onBreak = null;
     S.final.leaves = (S.leaves || []).length; S.final.penalty = G.penalty; S.final.escs = G.escs; S.final.escPen = G.escPen;
     $("breakBtn").hidden = true;
@@ -2485,7 +2539,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     sendResults(); // results that didn't go through last time (offline)
     if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
     if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
-      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your life choices are skipped and don't count for or against you. <em>If you did Day 1 on a different computer or browser, tell your teacher before you start.</em></div>`);
+      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade will show as missed. <em>If you did Day 1 on a different computer or browser, tell your teacher before you start.</em></div>`);
     }
     if (PAGE_DAY === 2 && S.started && !S.locked && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
     if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
