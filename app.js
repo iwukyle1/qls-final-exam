@@ -278,7 +278,7 @@
   const lcDone = (c) => !!(S && S.choices && S.choices.final && S.choices.final[c.id]);
   const lcGot = () => lcCards().filter(lcDone).length * LC_PTS;
   const TOTAL = () => (TWO_DAYS_CFG ? d2Qs() : Q).reduce((s, q) => s + q.points, 0) + (TWO_DAYS_CFG ? 0 : lcCards().length * LC_PTS);
-  const TWO_DAYS_CFG = CFG.twoDays !== false, DAY1_PTS = CFG.day1Points || 25; // two days = two grades: Day 1 out of 25, Day 2 a percent
+  const TWO_DAYS_CFG = CFG.twoDays !== false, DAY1_PTS = CFG.day1Points || 30; // two days = two grades: Day 1 out of 30, Day 2 a percent
 
   // ---------- answers ----------
   function parseNum(raw) {
@@ -1281,7 +1281,7 @@
             : `Savings: about <strong>${L.m(W.mo)} a month</strong> for ${yrs} before the wedding (ages ${W.from} to ${W.to}). You put in about <strong>${L.m(W.total)}</strong>, and interest adds the other ${L.m(W.cost - W.total)}.`} That's ${fromWants > 0.5 ? `${L.m(fromWants)} a month less for wants` : ""}${fromWants > 0.5 && fromInv > 0.5 ? " and " : ""}${fromInv > 0.5 ? `${L.m(fromInv)} a month less invested` : ""}. ${fromInv > 0.5 ? "Only the money you don't invest changes your Retirement Day." : "Your investing keeps going, so the wedding doesn't change your Retirement Day. You just have less fun money for a while."}</p>`;
       }
     }
-    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>${TWO_DAYS_CFG ? "credit for answering, can't be wrong" : `${LC_PTS} point for answering`}</strong></p>
+    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>${LC_PTS} point for answering${TWO_DAYS_CFG ? ", can't be wrong" : ""}</strong></p>
       <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${expertsHTML(c)}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
       <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
@@ -1441,7 +1441,8 @@
     const p1 = day(true), p2 = day(false);
     // Day 1 = life choices (credit for answering, can't be wrong) + the budget question (the one graded question on Day 1)
     const bq = Q.find(isD1Q), budPts = bq ? bq.points : 0, budGot = bq ? earned(bq) : 0, lcOf = DAY1_PTS - budPts;
-    const lcPts = lcN ? r1(lcGotPts / (lcN * LC_PTS) * lcOf) : 0;
+    // 1 point per life choice; a card that doesn't apply to this student's career (like the union card) counts as answered
+    const lcPts = lcN ? r1(lcGotPts + Math.max(0, lcOf - lcN * LC_PTS)) : 0;
     const d1raw = r1(lcPts + budGot);
     const d1 = S.noDay1 ? null : d1raw; // no points come off on Day 1 for leaving the exam or pressing Esc
     const raw = secs.reduce((s, x) => s + x.got, 0), total = TOTAL();
@@ -1471,7 +1472,7 @@
       <tfoot><tr><td>Total</td><td class="num"><b>${((total / G.total) * 100).toFixed(1)}%</b></td><td class="num"><b>${ptsTxt(total)}</b> / ${G.total}</td></tr></tfoot></table>${timeLine()}`;
   }
 
-  // two days: Day 1 out of 25 and Day 2 as a percent, each with its own penalties
+  // two days: Day 1 out of 30 and Day 2 as a percent, each with its own penalties
   function renderGradeBox2(G, el, submitted) {
     const F = S.final, pen = (n) => (n ? "−" + ptsTxt(Math.round(n * 10) / 10) : "0");
     const leaveTxt = (n) => `⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${n} time${n === 1 ? "" : "s"}${penaltyEachRaw() ? ` (${ptsTxt(penaltyEachRaw())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}`;
@@ -1482,7 +1483,7 @@
       <div class="grade-notes"><strong>${esc(CFG.title)}</strong><br>Two separate grades: Day 1 is out of ${G.d1Pts} points. Day 2 is a percent (out of 100).${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
       <table class="grade-table"><tbody>
       <tr class="sub-row"><td colspan="3"><b>📅 Day 1: Life choices &amp; your budget</b> (out of ${G.d1Pts})</td></tr>
-      ${G.d1 == null ? `<tr><td>🔀 Missed Day 1</td><td class="num"></td><td class="num">—</td></tr>` : `<tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (credit for answering)</td><td class="num"></td><td class="num"><b>${ptsTxt(G.lcPts)}</b> / ${G.lcOf}</td></tr>
+      ${G.d1 == null ? `<tr><td>🔀 Missed Day 1</td><td class="num"></td><td class="num">—</td></tr>` : `<tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (${LC_PTS} point each for answering)</td><td class="num"></td><td class="num"><b>${ptsTxt(G.lcPts)}</b> / ${G.lcOf}</td></tr>
       ${G.bq ? `<tr><td>💰 Your budget (graded)</td><td class="num">${G.budGot === G.budPts ? "fully correct" : answered(G.bq) ? "" : "blank"}</td><td class="num"><b>${ptsTxt(Math.round(G.budGot * 10) / 10)}</b> / ${G.budPts}</td></tr>` : ""}
       ${G.p1.leaves || G.p1.escs ? `<tr class="leave-row"><td>Day 1: left the exam ${G.p1.leaves} time${G.p1.leaves === 1 ? "" : "s"}, pressed Esc ${G.p1.escs} time${G.p1.escs === 1 ? "" : "s"} (recorded, no points off on Day 1)</td><td class="num"></td><td class="num">0</td></tr>` : ""}`}
       <tr class="sub-row"><td><b>Day 1 total</b></td><td class="num"></td><td class="num"><b>${d1Show}</b></td></tr>
@@ -1590,8 +1591,8 @@
     const open = lcCards().filter((c) => !lcDone(c));
     card.innerHTML = S.day2 ? `<h2>✅ Day 1 is done</h2><p>You already started Day 2. Open the <strong>Day 2</strong> page your teacher gave you to keep going.</p>`
       : `<h2>🏁 End of Day 1: Life choices &amp; your budget</h2>
-      ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one gets credit just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
-      <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: credit for each one you locked in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
+      ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
+      <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: ${LC_PTS} point for each one you lock in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
       <p>Your choices are saved on <strong>this computer</strong>. You're done for today: you can close the exam now, and leaving at this point doesn't cost any points.</p>
       <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
     if (S.day2) return;
@@ -1622,11 +1623,11 @@
     $("stepNext").hidden = s.kind === "end" || s.kind === "day1";
     $("stepNext").textContent = STEPS[i + 1] && STEPS[i + 1].kind === "day1" ? "Finish Day 1 →" : i === STEPS.length - 2 ? "Finish →" : "Next →";
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
-    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${TWO_DAYS ? d2Qs().length : Q.length} <span class="muted">· Chapter ${si}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${TWO_DAYS ? "credit for answering, can't be wrong" : `${LC_PTS} point for answering`}</span>` : `🏁 All done: review or submit`;
+    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${TWO_DAYS ? d2Qs().length : Q.length} <span class="muted">· Chapter ${si}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering${TWO_DAYS ? ", can't be wrong" : ""}</span>` : `🏁 All done: review or submit`;
     const blank = (TWO_DAYS ? d2Qs() : Q).filter((q) => !answered(q));
     // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
     const fin = (S.choices && S.choices.final) || {};
-    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} ${isD1Q(x.q) ? "💰 Your budget" : `Question ${x.q.n}`}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)}${TWO_DAYS ? "" : ` (${LC_PTS} pt)`}` : x.kind === "day1" ? "🏁 End of Day 1" : "🏁 Review &amp; submit"}</option>`;
+    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} ${isD1Q(x.q) ? "💰 Your budget" : `Question ${x.q.n}`}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (${LC_PTS} pt)` : x.kind === "day1" ? "🏁 End of Day 1" : "🏁 Review &amp; submit"}</option>`;
     const groups = (day) => SECTIONS.map((sec, k) => {
       const list = STEPS.filter((x) => x.sec === sec.id && (x.kind === "q" || x.kind === "lc") && (day == null || x.day === day));
       return list.length ? `<optgroup label="${day ? `Day ${day} · ` : ""}Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
