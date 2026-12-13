@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam</title>
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
 <header class="masthead">
@@ -32,7 +32,7 @@
     <p class="muted small">You must accept the rules to take the final.</p>
     <div class="rules-box">
     <ul class="rules">
-      <li><strong>Allowed:</strong> the 🧮 calculator and the 📐 formula buttons. <strong>Not allowed:</strong> other people, phones, notes, or other websites.</li>
+      <li><strong>Allowed:</strong> the 🧮 calculator and the 📐 formula sheet. <strong>Not allowed:</strong> other people, phones, notes, or other websites.</li>
       <li class="check-note"><strong>Check button:</strong> <span id="checkWhich"></span> <span id="checkRule">Right on your first check = full points.</span> <span id="halfNote"></span> Checking is optional.</li>
       <li class="leave-rule">⚠️ <strong>Close all other tabs first.</strong> The exam runs in full screen. Leaving it (new tab, new window, another app, leaving full screen, or refreshing) costs <strong><span class="leavePts">2</span> points each time</strong> (up to <span class="leaveMax">20</span>). Your teacher sees every time. <strong>Don't press <kbd>Esc</kbd>:</strong> each press costs <strong><span class="escPts">1</span> point</strong> and shows on your printout.</li>
       <li><strong>Saving:</strong> answers save automatically. Change any answer until you submit.</li>
@@ -46,7 +46,7 @@
     <p class="muted small">Only for students with an IEP or 504 plan. Your teacher types a code to set them up. Everyone else can skip to Step 3.<span id="accWait"> Check the box in Step 1 first.</span></p>
     <div class="acc-panel no-print" id="accPanel" hidden>
       <p class="acc-title">♿ Accommodations (IEP / 504) — teacher only</p>
-      <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
+      <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the 📐 formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
       <div class="acc-pin"><label for="accPin"><strong>Teacher: type the IEP / 504 accommodations code</strong></label><div class="acc-pin-row"><input id="accPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Accommodations code" aria-label="IEP / 504 accommodations code"> <button id="accUnlock" class="btn primary small-btn" type="button">Unlock</button></div></div>
       <fieldset id="accFields" disabled>
         <legend class="sr-only">Accommodations</legend>
@@ -57,6 +57,7 @@
         <label><input type="checkbox" id="acc_fewer"> Fewer questions: one multiple-choice question is removed from each chapter, and the grade is out of the points that are left.</label>
         <label><input type="checkbox" id="acc_noCheckPen"> No points off for wrong checks.</label>
         <label><input type="checkbox" id="acc_extraChecks"> Extra checks: twice as many checks on each question that has a Check button.</label>
+        <label><input type="checkbox" id="acc_formulas"> Formula on each question: a 📐 Show formula button on each calculation question (and the normalcdf how-to on the normalcdf question). Without it, students use the 📐 Formula sheet and decide which formula fits.</label>
         <button id="accSave" class="btn primary small-btn" type="button">Save accommodations</button>
       </fieldset>
       <p id="accMsg" class="msg" hidden></p>
@@ -211,12 +212,19 @@
       <div class="formula-list">
         <h4>Statistics</h4>
         <p><b>z-score:</b> z = (value − mean) ÷ standard deviation</p>
-        <p><b>Residual:</b> residual = actual − predicted</p>
+        <p><b>Residual:</b> residual = actual value − predicted value (ŷ)</p>
+        <p><b>Percent of a Normal distribution:</b> normalcdf(lower, upper, μ, σ) × 100. Less than a number: lower = −1E99. More than a number: upper = 1E99.</p>
+        <details class="howto"><summary>❓ How to use normalcdf on the 🧮 calculator</summary><ol>
+          <li>On a calculation question, open the <strong>🧮 Calculator</strong> and press <strong>normalcdf(</strong>.</li>
+          <li><b>Less than</b> a number: lower = <code>−1E99</code>, upper = the number. <b>More than</b> a number: lower = the number, upper = <code>1E99</code>. <b>Between</b> two numbers: lower = the smaller, upper = the bigger.</li>
+          <li>Type the mean in <b>μ</b> and the standard deviation in <b>σ</b> (leave off the % sign).</li>
+          <li>Press <strong>Paste</strong>, then multiply the decimal by 100 for the percent.</li></ol></details>
         <p><b>68–95–99.7 rule:</b> in a Normal distribution about 68% of values are within 1 SD of the mean, 95% within 2 SD, 99.7% within 3 SD</p>
         <h4>Paychecks, budgets &amp; taxes</h4>
-        <p><b>Gross pay</b> = hours × hourly rate · <b>Net pay</b> = gross pay − taxes and deductions</p>
+        <p><b>Gross pay</b> = hours per week × pay per hour × number of weeks · <b>Net pay</b> = gross pay − taxes and deductions</p>
         <p><b>50/30/20 budget:</b> 50% needs, 30% wants, 20% savings &amp; investing</p>
-        <p><b>Payroll (FICA) tax, employee:</b> 6.2% Social Security + 1.45% Medicare = 7.65%</p>
+        <p><b>Payroll (FICA) tax</b> = gross pay × tax rate. The employee rate is 6.2% Social Security + 1.45% Medicare = 7.65%.</p>
+        <p><b>Federal income tax:</b> taxable income = salary − standard deduction. Tax each slice of taxable income at its bracket's rate, then add the slices.</p>
         <p><b>Percent → decimal:</b> divide by 100 (7.65% = 0.0765)</p>
         <h4>Interest &amp; investing</h4>
         <p><b>Total paid on a loan</b> = monthly payment × number of payments · <b>Interest</b> = total paid − amount borrowed</p>
@@ -226,6 +234,7 @@
         <p class="small muted">P = principal (or the amount deposited each period), r = yearly rate as a decimal, n = times compounded per year (monthly: n = 12), t = years</p>
         <p><b>Return on investment:</b> ROI = (value today − cost) ÷ cost × 100</p>
         <p><b>Growth factor:</b> 1 + rate (6% growth → 1.06)</p>
+        <p><b>Total money invested</b> = amount going in each month × 12 × years · <b>Growth from compounding</b> = net worth − total money invested</p>
       </div>
     </div>
   </div>
@@ -295,7 +304,7 @@
 <script src="data.js?v=1"></script>
 <script src="ooh.js?v=1"></script>
 <script src="calc.js?v=3"></script>
-<script src="questions.js?v=70"></script>
-<script src="app.js?v=98"></script>
+<script src="questions.js?v=72"></script>
+<script src="app.js?v=100"></script>
 </body>
 </html>
