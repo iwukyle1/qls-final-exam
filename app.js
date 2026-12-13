@@ -828,7 +828,7 @@
     const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
     // what you invested on your own before the wedding, grown to Retirement Day (that part of your half is yours alone)
     const preWed = married ? gsum(hInt(true, true), Math.min(L.start, mAge), mAge) : 0;
-    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, preWed, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
+    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, preWed, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt, spIncome: married ? F.salary * payUp(mAge) : 0 };
     L.careMo = careCost(); L.kidMo = kidCost();
     // vacations: what wants can't cover comes out of investing (married: your half of the household's trips)
     L.vacEff = (yrs) => -gsum((age) => { if (age < L.start) return 0; const wed = married && age >= mAge; return Math.max(0, L.vacHH(age, yrs) - L.vacFromWants(age, yrs)) * (wed ? 0.5 : 1); }, L.start, R);
@@ -1306,6 +1306,14 @@
       // a second question on the same card (like where you'll go on vacation)
       if (c.sub && L) { const sv = ch[c.sub.key] || c.sub.def; body += `<p class="lc-q"><strong>${c.sub.q}</strong></p><div class="lc-options">${c.sub.opts.map(([k, t]) => `<label class="lc-opt${sv === k ? " picked" : ""}"><input type="radio" name="lcs-${c.sub.key}" value="${k}"${sv === k ? " checked" : ""}${dis}> <span>${typeof t === "function" ? t(L) : t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
+      if (c.id === "lc_marry" && L && L.fam.married) {
+        const Fm = L.fam, pct = (r) => `${(r * 100).toFixed(2).replace(/0$/, "")}%`;
+        body += `<div class="wed-congrats"><p><strong>🎉 Congratulations! You married a wonderful spouse.</strong> Here's who you're building a life with at age ${Fm.mAge}:</p>
+          <ul><li>💼 <strong>Income:</strong> about ${L.m(Fm.spIncome)} a year, about what you earn.</li>
+          <li>🎓 <strong>College debt:</strong> ${L.m(Fm.spDebt.loan)} in student loans at ${pct(SPOUSE_DEBT.loanRate)} interest, about ${L.m(Fm.spPmt)} a month for 10 years.</li>
+          <li>💳 <strong>Credit card debt:</strong> ${L.m(Fm.spDebt.card)} at ${pct(SPOUSE_DEBT.cardRate)} interest.</li></ul>
+          <p>Each month, your spouse's savings make the student loan payment, and the rest goes to the credit card until it's paid off (it costs the most). After that, they invest what's left, plus their employer's match.${Fm.spPaid > Fm.mAge + 0.05 ? ` Both debts are paid off by about age ${Math.ceil(Fm.spPaid)}, and then your spouse invests their full savings.` : ""}</p></div>`;
+      }
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
         body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise about 3% a year). How will you pay for it?</strong></p>
