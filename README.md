@@ -37,7 +37,7 @@ Students live out the steps to becoming a multimillionaire, from graduation to r
 - `showKeyAfterSubmit` — show correct answers + work on screen after submitting. Set to `false` if later periods might see a classmate's screen.
 - `printKey` — also print the correct answers on the PDF (default `false`).
 - `resetPinHash` / `accPinHash` — scrambled (SHA-256) versions of the Teacher reset code and the IEP/504 accommodations code. The codes themselves aren't stored in these public files.
-- **IEP/504 accommodations** (behind the accommodations code): extended time, breaks, no points off for leaving, fewer answer choices, fewer questions (one multiple-choice question removed per chapter; the grade is out of the points left), no points off for wrong checks, and extra checks (twice as many).
+- **IEP/504 accommodations** (behind the accommodations code): extended time, breaks, no points off for leaving, the formula on each calculation question (everyone else gets only the 📐 formula sheet and decides which formula fits), fewer answer choices, fewer questions (one multiple-choice question removed per chapter; the grade is out of the points left), no points off for wrong checks, and extra checks (twice as many).
 
 ## Editing questions (`questions.js`)
 Chapters, stories, badges, and careers are at the top of the file. Multiple choice: the **first** choice in the list is the correct one (the site shuffles them).
