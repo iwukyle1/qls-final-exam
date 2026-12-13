@@ -860,3 +860,6 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 
 .lang-row { margin: 6px 0; }
 @media print { .lang-row, #mobileNote { display: none !important; } }
+.leave-reset { margin-top: 16px; text-align: left; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+.leave-reset summary { cursor: pointer; color: #475569; font-size: .95rem; }
+.leave-reset input { padding: 8px; font-size: 1rem; margin: 6px 6px 0 0; }
