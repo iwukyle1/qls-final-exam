@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam · Day 1</title>
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 <script src="lang.js?v=1"></script>
 </head>
 <body>
@@ -302,6 +302,10 @@
       <h2 id="leaveTitle">⚠️ Stay on your exam</h2>
       <p id="leaveText"></p>
       <button id="leaveBack" class="btn primary big-btn" type="button">Return to full screen and keep going</button>
+      <details id="leaveReset" class="leave-reset" hidden><summary>👩‍🏫 Teacher: reset this exam</summary>
+        <p class="small">On a phone or iPad, the teacher can erase this exam here so the student can start over on a Chromebook or laptop.</p>
+        <input id="leaveResetPin" type="password" placeholder="Reset code" autocomplete="off"> <button id="leaveResetBtn" class="btn small-btn" type="button">Erase exam</button> <span id="leaveResetMsg" class="small"></span>
+      </details>
     </div>
   </div>
 <script>window.QLS_DAY = 1; // this page is Day 1</script>
@@ -310,6 +314,6 @@
 <script src="ooh.js?v=1"></script>
 <script src="calc.js?v=3"></script>
 <script src="questions.js?v=80"></script>
-<script src="app.js?v=122"></script>
+<script src="app.js?v=123"></script>
 </body>
 </html>
