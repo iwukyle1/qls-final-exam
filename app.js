@@ -348,12 +348,16 @@
     return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
       <tr><td>🏠 Needs (rent, food, transportation, insurance, phone, health care)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
       <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
-      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table><p class="muted small">The 50/30/20 split is only a guide. To go on, you only need the minimums in the 4 rules.</p>`;
+      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table><p class="muted small">The 50/30/20 split is only a guide. To go on, you only need the minimums in the 4 rules and enough wants to cover eating out.</p>`;
   }
   // Question 7 gate: students can't move past the budget question until every minimum is met
-  // (each need, the loan payment, savings & investing, and the emergency fund)
+  // (each need, the loan payment, savings & investing, the emergency fund, and enough wants to cover eating out)
   let budGateTried = false;
-  const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok); return m.length ? m.map((r) => r.miss()) : null; };
+  // eating out: the Wants & fun line must cover the meals out the student chose before the exam
+  const eatMin = () => (S.eatOut ? Math.round(eatMonthly()) : 0);
+  const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
+    if (eatMin() && budVals(S.answers[q.id]).fun < eatMin()) m.push(`Eating out ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week costs about ${money0(eatMin())} a month, so your Wants & fun line must be at least ${money0(eatMin())}.`);
+    return m.length ? m : null; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
     return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met first. ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
   function budgetLive(q) {
@@ -1199,7 +1203,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Make sure your Wants line is at least that much.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}`;
+      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Your Wants line must be at least that much before you can go on.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
