@@ -497,8 +497,9 @@
   }
   function voiceUtter(text, st) {
     st = st || voiceSettings();
-    const u = new SpeechSynthesisUtterance(text), v = pickVoice(st);
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+    const u = new SpeechSynthesisUtterance(text);
+    if (window.QLSLang && window.QLSLang.es) { const es = (canSpeak() ? speechSynthesis.getVoices() : []).filter((x) => /^es/i.test(x.lang)); const v2 = es.find((x) => /es[-_](US|MX)/i.test(x.lang)) || es[0]; if (v2) u.voice = v2; u.lang = v2 ? v2.lang : "es-US"; }
+    else { const v = pickVoice(st); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US"; }
     u.rate = Number(st.rate) || 0.95; u.pitch = Number(st.pitch) || 1;
     return u;
   }
@@ -1496,6 +1497,22 @@
       <tfoot><tr><td>Day 2 total (${ptsTxt(Math.round(G.got * 10) / 10)} of ${G.total} points)</td><td class="num"></td><td class="num"><b>${G.pct.toFixed(1)}%</b></td></tr></tfoot></table>${timeLine()}`;
   }
 
+  // Day 1 printout: the Day 1 score, the budget, and every life choice
+  function printDay1() {
+    const G = computeGrade(), LR = lifeResult(), bq = Q.find(isD1Q);
+    const dt = new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>
+      <h2 style="margin:8px 0">📅 Day 1: Life choices &amp; your budget</h2>
+      <table class="ps-table"><tbody>
+        <tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (${LC_PTS} point each)</td><td class="ps-pts">${ptsTxt(G.lcPts)}/${G.lcOf}</td></tr>
+        ${bq ? `<tr><td>💰 Budget: ${shownAnswer(bq, S.answers[bq.id])}</td><td class="ps-pts">${ptsTxt(Math.round(G.budGot * 10) / 10)}/${G.budPts}</td></tr>` : ""}
+        <tr><td><strong>Day 1 total</strong></td><td class="ps-pts"><strong>${G.d1 == null ? "—" : ptsTxt(G.d1)}/${G.d1Pts}</strong></td></tr></tbody></table>`;
+    if (LR) h += `<h3>Your life choices</h3><table class="ps-table"><tbody>${LR.items.filter((x) => !x.auto).map((x) => `<tr><td>${x.c.emoji || ""} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>not chosen</em>"}</td></tr>`).join("")}</tbody></table>
+      <p><strong>Retirement Day preview (net worth):</strong> ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</p>`;
+    const ps = $("printSheet"); ps.innerHTML = h;
+    const back = () => { window.removeEventListener("afterprint", back); renderPrintSheet(); };
+    window.addEventListener("afterprint", back); window.print(); setTimeout(back, 2000);
+  }
   function renderPrintSheet() {
     const G = computeGrade();
     const sub = S.locked;
@@ -1593,6 +1610,7 @@
         const b = e.target.closest("button"); if (!b) return;
         const code = $("d1Code") ? $("d1Code").value : "", msg = $("d1Msg");
         if (b.id === "d1Copy") { try { await navigator.clipboard.writeText(code); } catch (x) { $("d1Code").select(); document.execCommand("copy"); } if (msg) msg.textContent = "Copied! Now paste it into an email to yourself or a private Google Classroom comment."; }
+        if (b.id === "d1Print") { printDay1(); return; }
         if (b.id === "d1Dl") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([code + "\n"], { type: "text/plain" })); a.download = `Final-exam-Day-1-backup${S.sid ? "-" + S.sid : ""}.txt`; document.body.appendChild(a); a.click(); a.remove(); if (msg) msg.textContent = "Downloaded. Keep the file (Google Drive is a good place)."; }
       });
       card.addEventListener("change", (e) => { if (e.target.id === "d1Saved") { S.backupSaved = e.target.checked ? Date.now() : null; save(); renderDay1(); } });
@@ -1608,6 +1626,8 @@
       <p>Your choices are saved on <strong>this computer</strong>. You're done for today: <strong>back up your work below</strong>, then you can close the exam. Leaving at this point doesn't cost any points.</p>
       <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
     if (S.day2) return;
+    // a Day 1 printout, in case the student misses Day 2
+    card.insertAdjacentHTML("beforeend", `<div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button> <span class="muted small">Turn it in before you leave.</span></div>`);
     // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
     card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (do this now)"}</h3>
       <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one on Day 2, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Google Classroom comment), or download it.</p>
@@ -2583,6 +2603,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     renderLeaveNote();
     applyAcc();
     if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
+    // phones and iPads can't lock the exam in full screen, and a screen lock or a notification counts as leaving
+    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (mobile && $("wizProgress") && !S.locked) $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg error" id="mobileNote"><strong>📱 Please use a Chromebook or laptop for the final.</strong> Phones and iPads can't keep the exam in full screen, and a screen lock, call, or notification counts as leaving the exam${PAGE_DAY === 2 ? " (2 points each on Day 2)" : ""}. Ask your teacher for a Chromebook.</div>`);
     if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
     if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
     // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
