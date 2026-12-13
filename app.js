@@ -350,11 +350,17 @@
       <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
       <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
   }
+  // Question 7 gate: students can't move past the budget question until every minimum is met
+  // (each need, the loan payment, savings & investing, and the emergency fund)
+  let budGateTried = false;
+  const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok); return m.length ? m.map((r) => r.miss()) : null; };
+  const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
+    return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met first. ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
   function budgetLive(q) {
     const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
-    return `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
+    return budGateHTML() + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -1120,7 +1126,7 @@
       }
     }
     return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>${LC_PTS} point for answering</strong></p>
-      <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${c.buffett || c.edelman || c.ramsey || c.orman ? `<details class="lc-experts"><summary>💬 What would money experts say?</summary>${c.buffett ? `<p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>` : ""}${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>` : ""}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
+      <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${expertsHTML(c)}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
       <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
   }
@@ -1182,13 +1188,18 @@
       : d === 0 ? (q.unit === "$" ? "Round to the nearest dollar." : "Round to the nearest whole number.") : `Round to ${d} decimal place${d === 1 ? "" : "s"}.`;
     return `<p class="calc-note">🧮 ${round}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}${q.calcHelp === "ncdf" && accFormulas() ? ` <button class="btn small-btn no-print" type="button" data-ncdf-help>❓ How to use normalcdf on the calculator</button>` : ""}</p>`;
   }
+  // "What would money experts say?" box (life choices and the budget question)
+  function expertsHTML(c) {
+    if (!(c.buffett || c.edelman || c.ramsey || c.orman)) return "";
+    return `<details class="lc-experts"><summary>💬 What would money experts say?</summary>${c.buffett ? `<p class="lc-buffett"><strong>Warren Buffett:</strong> ${esc(c.buffett)}</p>` : ""}${c.edelman ? `<p class="lc-buffett lc-edelman"><strong>Ric Edelman:</strong> ${esc(c.edelman)}</p>` : ""}${c.ramsey ? `<p class="lc-buffett lc-ramsey"><strong>Dave Ramsey:</strong> ${esc(c.ramsey)}</p>` : ""}${c.orman ? `<p class="lc-buffett lc-orman"><strong>Suze Orman:</strong> ${esc(c.orman)}</p>` : ""}<p class="muted small">Tips are short summaries of each expert's well-known advice. Experts disagree sometimes, and you decide.</p></details>`;
+  }
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
     const lock = S.locked;
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Make sure your Wants line is at least that much.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}`;
+      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Make sure your Wants line is at least that much.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
@@ -1394,7 +1405,17 @@
   }
   function goStep(i) {
     i = Math.max(0, Math.min(STEPS.length - 1, i));
+    const b = STEPS.findIndex((s) => s.kind === "q" && s.q.type === "budget");
+    if (b >= 0 && i > b && budMinMiss()) return budGateStop(b);
     S.stepAt = STEPS[i].id; save(); applyStep(true);
+  }
+  // send the student back to question 7 and show what's still below its minimum
+  function budGateStop(b) {
+    budGateTried = true;
+    if (b == null) b = STEPS.findIndex((s) => s.kind === "q" && s.q.type === "budget");
+    if (b >= 0 && S.stepAt !== STEPS[b].id) { S.stepAt = STEPS[b].id; save(); applyStep(true); }
+    const q = Q.find((x) => x.type === "budget"), live = q && $("budlive-" + q.id);
+    if (live) { live.innerHTML = budgetLive(q); const g = live.querySelector(".bud-gate"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   }
   document.addEventListener("click", (e) => {
     if (!stepMode()) return;
@@ -2072,6 +2093,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const openModal = (id) => { $(id).hidden = false; };
   const closeModal = (id) => { $(id).hidden = true; };
   function askSubmit() {
+    if (stepMode() && budMinMiss()) return budGateStop();
     const blank = Q.filter((q) => !answered(q)), openLc = lcCards().filter((c) => !lcDone(c));
     $("submitInfo").innerHTML = (blank.length
       ? `<p class="msg error">You left <strong>${blank.length} question${blank.length === 1 ? "" : "s"} blank</strong>: #${blank.map((q) => q.n).join(", #")}. Blank answers get 0 points.</p>`
