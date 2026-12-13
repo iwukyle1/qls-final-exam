@@ -19,6 +19,13 @@ window.EXAM_CONFIG = {
   //   s2 p-value ("stock guru")
   removeQuestions: ["s2"],
 
+  // Two separate grades: Day 1 (life choices) is out of day1Points; Day 2 is a percent.
+  day1Points: 25,
+  // IEP/504 "Fewer questions" accommodation: Day 2 questions removed for those students (Day 1 is never shortened).
+  //   t2 tax-bracket myth (t3 tests brackets)   c5 when compound interest helps (i4 tests it)
+  //   c7 unsubsidized-loan interest (c6 tests interest)   s9 normalcdf (s4 tests the Normal curve)   i6 bond prices
+  fewerQuestions: ["t2", "c5", "c7", "s9", "i6"],
+
   // "Check" button on each question:
   //   maxChecks: 2  → right on the 1st check = full points,
   //                   right on the 2nd check = secondTryCredit × points.
