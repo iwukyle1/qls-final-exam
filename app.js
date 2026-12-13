@@ -762,22 +762,28 @@
     // invests the full 20% plus the employer match. After you marry, everything is shared: your Retirement Day counts
     // your half of what the two of you invest, minus your half of shared costs (the wedding, kids, family health care).
     const spDebt = { loan: SPOUSE_DEBT.loan * K * up(mAge, 18), card: SPOUSE_DEBT.card * K * up(mAge, 18) };
-    const spInv = (() => {
+    const mkSpInv = (withLeave) => {
       const out = [], k0 = Math.round(mAge * 12), kN = Math.round(R * 12), rl = SPOUSE_DEBT.loanRate / 12, rc = SPOUSE_DEBT.cardRate / 12;
       const pmt = spDebt.loan * rl / (1 - Math.pow(1 + rl, -120));
       let lb = spDebt.loan, cb = spDebt.card, paid = null;
+      // a spouse who stays home with the kids until the youngest starts kindergarten is rehired at the same pay they
+      // had when they left (no raises while away); raises start again from there. Costs keep going up 3% a year.
+      const leaveYrs = withLeave && spouse === "k5" ? Math.max(0, youngest5 - first) : 0;
+      const payAge = (age) => (leaveYrs && age >= first ? (age >= youngest5 ? age - leaveYrs : first) : age);
+      const sS = (age) => Math.max(0, L.th(payAge(age), null, true) - Exp0 * colUp(age) * MARRIED_COST);
       for (let k = k0; k < kN; k++) {
-        const age = k / 12, s = L.SatS(age);
+        const age = k / 12, s = sS(age);
         if (lb > 0.005 || cb > 0.005) {
           lb *= 1 + rl; cb *= 1 + rc;
           const lp = Math.min(lb, pmt, s); lb -= lp; let left = s - lp; // the loan's monthly payment first
           const cp = Math.min(cb, left); cb -= cp; left -= cp; // then everything else to the card until it's gone
           if (lb <= 0.005 && cb <= 0.005 && paid == null) paid = age + 1 / 12;
-          out.push(left + Math.min(left, E * payUp(age))); // whatever is left of the 20% gets invested, with the match
-        } else out.push(L.MatS(age));
+          out.push(left + Math.min(left, E * payUp(payAge(age)))); // whatever is left of the 20% gets invested, with the match
+        } else out.push(s + Math.min(s, E * payUp(payAge(age))));
       }
       return { at: (age) => out[Math.round(age * 12) - k0] || 0, paid: paid == null ? mAge : paid, pmt };
-    })();
+    };
+    const spInv = mkSpInv(false), spInvK = mkSpInv(true); // spInvK: with the stay-home years (kids)
     // household monthly wants (both spouses after the wedding) and household vacation cost at an age
     { const VC = (window.EXAM_RETIRE || {}).vacation || { stay: 500, us: 1991, intl: 2918 };
       const ppl = (age) => 1 + (married && age >= mAge ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
@@ -797,7 +803,7 @@
     const hInt = (useMarry, useKids) => (age) => {
       const wed = useMarry && married && age >= mAge;
       let inv = wed ? (age >= L.start ? L.MatM(age) : 0) : L.Mat(age);
-      if (wed && !(useKids && spouseHome(age))) inv += spInv.at(age);
+      if (wed && !(useKids && spouseHome(age))) inv += (useKids ? spInvK : spInv).at(age);
       if (useMarry && married && age >= wedFrom && age < wedTo) inv -= wedMo * wedInv * (wed ? 1 : 0.5); // saving up for the wedding (split with your partner), or paying off the wedding loan
       if (useKids) {
         let kc = 0;
@@ -1280,7 +1286,7 @@
       body += `</div>`;
       if (F && F.kids && F.married) {
         const sp = ch.spouse || "work";
-        body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+        body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work at the same pay they had when they left (no raises while away)."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
       if (F && F.kids) {
         const kp = ch.kidPay || "invest";
