@@ -278,7 +278,7 @@
   const lcDone = (c) => !!(S && S.choices && S.choices.final && S.choices.final[c.id]);
   const lcGot = () => lcCards().filter(lcDone).length * LC_PTS;
   const TOTAL = () => (TWO_DAYS_CFG ? d2Qs() : Q).reduce((s, q) => s + q.points, 0) + (TWO_DAYS_CFG ? 0 : lcCards().length * LC_PTS);
-  const TWO_DAYS_CFG = CFG.twoDays !== false, DAY1_PTS = CFG.day1Points || 30; // two days = two grades: Day 1 out of 30, Day 2 a percent
+  const TWO_DAYS_CFG = CFG.twoDays !== false, DAY1_PTS = CFG.day1Points || 33; // two days = two grades: Day 1 out of 33, Day 2 a percent
 
   // ---------- answers ----------
   function parseNum(raw) {
@@ -528,7 +528,8 @@
   // ---------- life choices (choose your own adventure; never graded) ----------
   const CHOICES = window.EXAM_CHOICES || [];
   // the union choice only shows for careers where both union and non-union employers hire
-  const showChoice = (c) => !c.union || !!unionGroup(careerOf());
+  const ilTeacher = () => careerOf().id === "teach" && stateCode(cityOf()) === "IL";
+  const showChoice = (c) => (!c.union || !!unionGroup(careerOf())) && (!c.teacher || ilTeacher());
   // some cards change their options with the student's life (divorce only if married, and so on)
   const optsOf = (c, L) => (c.optionsFor && L ? c.optionsFor(L) || c.options : c.options);
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
@@ -632,6 +633,13 @@
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
     L.bud = B; L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
+    // living at home after school: your budget's rent (or its minimum), minus $300 a month to your parents, until 24
+    // (at least 2 years), invested; rent and the $300 rise with prices
+    { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
+      L.rent0 = (bv.rent > 0 ? bv.rent : bq && bq.mins ? bq.mins.rent : 1000) || 1000;
+      L.homeTo = Math.max(24, f.start + 2);
+      L.homeSave = gsum((age) => Math.max(0, L.rent0 - 300 * K * up(f.start, 18)) * up(age, f.start), f.start, L.homeTo);
+      L.cosignBad = luck("cosign") < 0.5; }
     // a bigger loan payment pays the loans off sooner (the standard plan takes 10 years)
     const nPay = payoffMonths(F.debt, F.rate, B.loan);
     L.paid = Math.min(f.free, f.start + (nPay == null ? 10 : nPay / 12));
@@ -1035,8 +1043,14 @@
       // 401(k) yearly limit, rising with prices; anything over it goes to a regular investing account (15% tax on its gains)
       L.limitYr = (age) => (lim.base + (age >= 60 && age <= 63 ? lim.c6063 : age >= 50 ? lim.c50 : 0)) * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - 18)));
       const over = (age) => Math.max(0, own(age) - L.limitYr(age) / 12);
-      L.overFV = gsum(over, L.start, R); L.overIn = L.gsumAt(over, L.start, R, 0);
+      // above the 401(k) limit: a Roth IRA first (2026: $7,500 a year, $1,100 more from age 50, rising with prices; grows
+      // tax-free), then a regular investing account (15% tax on its gains)
+      const ira = RT.ira || { base: 7500, c50: 1100 };
+      L.iraYr = (age) => (ira.base + (age >= 50 ? ira.c50 : 0)) * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - 18)));
+      const overT = (age) => Math.max(0, over(age) - L.iraYr(age) / 12);
+      L.overFV = gsum(overT, L.start, R); L.overIn = L.gsumAt(overT, L.start, R, 0);
       L.overAge = null; for (let a = L.start; a < R; a++) if (over(a) > 0) { L.overAge = a; break; }
+      L.overTAge = null; for (let a = L.start; a < R; a++) if (overT(a) > 0) { L.overTAge = a; break; }
       L.overCost = 0.15 * Math.max(0, L.overFV - L.overIn);
       L.ownMax = 0; for (let a = L.start; a < R; a++) L.ownMax = Math.max(L.ownMax, own(a) * 12 / Math.pow(1 + RAISE, Math.max(0, Math.floor(a - 18))));
       // Social Security (2026 formula) on your top 35 years of pay, in today's dollars
@@ -1047,6 +1061,17 @@
       const pia = 0.9 * Math.min(aime, bp[0]) + 0.32 * Math.max(0, Math.min(aime, bp[1]) - bp[0]) + 0.15 * Math.max(0, aime - bp[1]);
       const claim = Math.min(70, Math.max(62, R)), adj = { 62: 0.7, 63: 0.75, 64: 0.8, 65: 0.8667, 66: 0.9333, 67: 1, 68: 1.08, 69: 1.16, 70: 1.24 }[claim];
       L.ss = { aime, pia, claim, mo: pia * adj };
+      // Illinois teachers: a TRS Tier 2 pension instead of Social Security for teaching. 2.2% of final average salary
+      // (the last 8 years, capped at $129,192 in 2026; the cap rises about half as fast as prices) for each year taught,
+      // up to 75%. Full at 67 with 10 years; from 62, 6% less for each year before 67. Today's dollars.
+      L.pension = null;
+      if (ilTeacher()) {
+        const ty = Math.max(0, Math.floor(R - f.start)), last = [];
+        for (let y = Math.max(0, ty - 8); y < ty; y++) last.push(payReal(c, y));
+        const capR = 129192 * Math.pow(1.015 / (1 + RAISE), Math.max(0, R - 18)), fas = Math.min(last.reduce((t, x) => t + x, 0) / Math.max(1, last.length), capR);
+        const start = Math.max(R, 62), pct = Math.min(0.75, 0.022 * ty), red = start >= 67 ? 1 : 1 - 0.06 * (67 - start);
+        L.pension = ty >= 10 ? { yrs: ty, pct, fas, start, mo: fas * pct * red / 12 } : null;
+      }
       // tax rates: now, on a dollar put into a traditional 401(k) (federal + state, mid-career pay in today's dollars),
       // and in retirement, on the 4% you take out each year on top of Social Security (today's brackets)
       const T = window.EXAM_TAX, mar = L.fam && L.fam.married, real = Math.pow(1 + RAISE, R - 18);
@@ -1139,7 +1164,8 @@
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
     const RT0 = window.EXAM_RETIRE || {}, lim0 = (RT0.limit || {}).base || 24500;
-    const k401Item = { c: { id: "k401", emoji: "🏦", title: "401(k) limit and taxes" }, opt: { label: `You can put up to ${money0(lim0)} a year into a 401(k) in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a regular investing account, where you pay 15% tax on its gains.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
+    const plan = isPublic(careerOf()) ? "403(b)" : "401(k)";
+    const k401Item = { c: { id: "k401", emoji: "🏦", title: `${plan} limit and taxes` }, opt: { label: `Your own money goes into a Roth ${plan}: you put it in after taxes (it comes out of your take-home pay), so it comes out tax-free in retirement. You can put up to ${money0(lim0)} a year into it in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a Roth IRA first (up to $7,500 a year in 2026, $8,600 after 50; it also grows tax-free)${L8.overTAge != null ? `, and from age ${L8.overTAge} anything above that goes into a regular investing account, where you pay 15% tax on its gains` : ""}.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
     const CD = L8.card || {};
     const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget ${budAt()} spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
     const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + (cardItem ? cardItem.delta : 0) + items.reduce((t, x) => t + x.delta, 0);
@@ -1894,11 +1920,12 @@
       const both = hh ? FV + spouseHalf(LR, FV) : FV;
       h += `<p class="finale-today">💲 <strong>In today's dollars:</strong> ${hh ? "together, " : ""}${d0(both)} in ${R - 18} years will buy about what <strong>${d0(today(both))}</strong> buys today, because prices rise about 3% a year.${div ? " (After your divorce, this is all yours: you each kept half of what you built together.)" : ""}</p>`;
       // income: the 4% rule plus Social Security, in today's dollars, compared with the budget's needs and wants
-      const wMo = today(0.04 * both) / 12, ssMo = L8.ss.mo * (hh ? 2 : 1), need = L8.bud.exp * (hh ? 2 * MARRIED_COST : 1), tot = wMo + ssMo, pct = Math.round(tot / need * 100);
+      const PN = L8.pension, ssMo = PN ? (hh ? L8.ss.mo : 0) + PN.mo : L8.ss.mo * (hh ? 2 : 1);
+      const wMo = today(0.04 * both) / 12, need = L8.bud.exp * (hh ? 2 * MARRIED_COST : 1), tot = wMo + ssMo, pct = Math.round(tot / need * 100);
       h += `<div class="finale-income"><p class="finale-pkg-h">💵 What it pays ${hh ? "the two of you" : "you"} each month (today's dollars)</p>
         <table class="lc-table"><tbody>
         <tr><td>From your savings, using the <strong>4% rule</strong>: take out 4% the first year, then raise it with prices, and your money should last at least 30 years</td><td class="num">${d0(wMo)}</td></tr>
-        <tr><td>Social Security${hh ? " for both of you" : ""}, estimated from your pay (2026 formula), starting at age ${L8.ss.claim}${L8.ss.claim < 67 ? ` (smaller because you start before 67, the full age)` : L8.ss.claim > 67 ? " (bigger because you waited past 67)" : ""}</td><td class="num">${d0(ssMo)}</td></tr></tbody>
+        <tr><td>${PN ? `Your TRS teacher pension (about ${d0(PN.mo)} a month from age ${PN.start}; Illinois teachers don't get Social Security for teaching)${hh ? `, plus your spouse's Social Security (estimated like yours would be)` : ""}` : `Social Security${hh ? " for both of you" : ""}, estimated from your pay (2026 formula)`}${PN ? "" : `, starting at age ${L8.ss.claim}${L8.ss.claim < 67 ? ` (smaller because you start before 67, the full age)` : L8.ss.claim > 67 ? " (bigger because you waited past 67)" : ""}`}</td><td class="num">${d0(ssMo)}</td></tr></tbody>
         <tfoot><tr><td><strong>Each month in retirement</strong></td><td class="num"><strong>${d0(tot)}</strong></td></tr></tfoot></table>
         <p>Your needs and wants in your budget: about <strong>${d0(need)}</strong> a month${hh ? " for two" : ""}. Your retirement income covers about <strong>${pct}%</strong> of that.${pct >= 100 ? " You can keep living the way you do now. 🎉" : " You'd need to cut back, save more, or work longer."}${R < 62 ? ` Social Security can't start until 62, so from ${R} to 62 you live on your savings alone.` : ""}</p></div>`;
       // markets go up and down
@@ -2166,7 +2193,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
-      ${F.taxes ? `<tr><td>🧾 Taxes each month</td><td>Federal income tax ${money0(F.taxes.federal)} · Social Security &amp; Medicare ${money0(F.taxes.fica)} · State &amp; city income tax ${F.taxes.state ? money0(F.taxes.state) : "$0 (none here)"}</td></tr>` : ""}
+      ${F.taxes ? `<tr><td>🧾 Taxes each month</td><td>Federal income tax ${money0(F.taxes.federal)} · ${F.taxes.trs ? "TRS pension (9%, instead of Social Security) &amp; Medicare" : "Social Security &amp; Medicare"} ${money0(F.taxes.fica)} · ${/, IL$/.test(cityOf().name) ? "Illinois income tax (4.95% after a $2,925 exemption)" : "State &amp; city income tax"} ${F.taxes.state ? money0(F.taxes.state) : "$0 (none here)"}</td></tr>` : ""}
     </tbody></table>`;
   }
   if ($("oohList") && OOH.length) $("oohList").innerHTML = OOH.map((r) => `<option value="${esc(r[0])}"></option>`).join("");
