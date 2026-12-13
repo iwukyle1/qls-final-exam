@@ -1052,7 +1052,7 @@
       L.retState = stateCode(cityOf()) === "IL" ? 0 : (cityOf().inc || 0); // Illinois doesn't tax retirement income
       L.retTax = W > 0 ? Math.max(0, (fed(W + ssTaxed) - fed(ssTaxed)) / W) + L.retState : 0;
       const mid = payReal(c, Math.floor((R - f.start) / 2)), th = F.takeHomeOf;
-      L.nowTax = th ? Math.max(0, Math.min(0.6, 1 - 12 * (th(mid + 1000) - th(mid)) / 1000 - (mid < T.ssBase ? 0.0765 : 0.0145))) : 0.22;
+      L.nowTax = th ? Math.max(0, Math.min(0.6, 1 - 12 * (th(mid + 1000) - th(mid)) / 1000 - (mid < T.ssBase ? window.EXAM_PAYROLL.dec : window.EXAM_PAYROLL.medicare / 100))) : 0.22;
       L.ownFV = gsum(own, L.start, R); L.matchFV = gsum(matchOf, L.start, R);
       L.tradEff = L.ownFV * ((1 - L.retTax) / (1 - L.nowTax) - 1);
       L.matchTax = L.matchFV * L.retTax;
@@ -2546,6 +2546,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     renderLeaveNote();
     applyAcc();
     if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
+    // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
+    { const PR = window.EXAM_PAYROLL || {}, T = window.EXAM_TAX || {}, V = { ss: PR.ss, medicare: PR.medicare, fica: PR.total, ficaDec: PR.dec, std: T.STD ? "$" + T.STD.toLocaleString("en-US") : null, taxYear: T.year };
+      document.querySelectorAll("[data-rate]").forEach((el) => { const v = V[el.dataset.rate]; if (v != null) el.textContent = v; }); }
     sendResults(); // results that didn't go through last time (offline)
     if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
     if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
