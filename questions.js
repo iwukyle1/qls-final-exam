@@ -216,13 +216,13 @@ window.EXAM_FINANCE = function (c) {
   const HL = window.EXAM_HEALTH, plan = HL.plans[c.healthPlan] || (c.public ? HL.plans.public : HL.plans.private);
   const health = { medical: plan.single, dental: HL.dental.single, total: plan.single + HL.dental.single, plan: c.healthPlan || (c.public ? "public" : "private") };
   const T = window.EXAM_TAX, s = c.salary, taxable = s - 12 * health.total;
-  const federal = T.federal(taxable), fica = Math.min(taxable, T.ssBase) * 0.062 + taxable * 0.0145, state = taxable * (c.inc == null ? 0.0495 : c.inc);
+  const PR = window.EXAM_PAYROLL, federal = T.federal(taxable), fica = Math.min(taxable, T.ssBase) * PR.ss / 100 + taxable * PR.medicare / 100, state = taxable * (c.inc == null ? 0.0495 : c.inc);
   const takeHome = Math.round((taxable - federal - fica - state) / 12 / 10) * 10;
   // take-home pay each month for any yearly salary, run through the same tax brackets (used when raises push pay up:
   // each extra dollar is taxed at your top bracket, so take-home pay grows a little slower than pay)
   // joint: married filing jointly with a spouse who earns about the same; this returns your half of the household's take-home
   // (federal tax on the combined income with the joint brackets, split in half; Social Security, Medicare, and state tax are per person)
-  const takeHomeOf = (sal, joint) => { const tx = sal - 12 * health.total, fed = joint ? T.federalMFJ(2 * tx) / 2 : T.federal(tx); return (tx - fed - (Math.min(tx, T.ssBase) * 0.062 + tx * 0.0145) - tx * (c.inc == null ? 0.0495 : c.inc)) / 12; };
+  const takeHomeOf = (sal, joint) => { const tx = sal - 12 * health.total, fed = joint ? T.federalMFJ(2 * tx) / 2 : T.federal(tx); return (tx - fed - (Math.min(tx, T.ssBase) * PR.ss / 100 + tx * PR.medicare / 100) - tx * (c.inc == null ? 0.0495 : c.inc)) / 12; };
   const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12) };
   return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, startAge: p.startAge || 22 };
 };
@@ -306,23 +306,23 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "t5", section: "job", type: "num", points: 5, goal: "Payroll taxes come out before you see your pay. Planning with your real pay tells you how much you can invest.", checks: 2, uses: "b5", formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: 7.65% = 0.0765)",
+    { id: "t5", section: "job", type: "num", points: 5, goal: "Payroll taxes come out before you see your pay. Planning with your real pay tells you how much you can invest.", checks: 2, uses: "b5", formulaHelp: "Payroll tax = gross pay × tax rate (change the percent to a decimal: divide by 100)",
       gen(R) {
         const pq = R.prev.b5, gross = pq.gross;
-        const tax = gross * 0.0765;
+        const PR = window.EXAM_PAYROLL, rate = PR.total, dec = PR.dec, tax = gross * dec;
         return {
-          prompt: `Payroll (FICA) tax is <strong>7.65%</strong>. Find the payroll tax on your <strong>gross pay from question ${pq.n}</strong>.`,
+          prompt: `Payroll (FICA) tax is <strong>${rate}%</strong>. Find the payroll tax on your <strong>gross pay from question ${pq.n}</strong>.`,
           answer: tax, unit: "$", decimals: 2, tol: 0.011,
-          work: [`Gross pay from question ${pq.n}: ${R.money(gross)}`, `Payroll tax: 7.65% = 0.0765`, `${R.money(gross)} × 0.0765 = <strong>${R.money(tax)}</strong>`],
+          work: [`Gross pay from question ${pq.n}: ${R.money(gross)}`, `Payroll tax: ${rate}% = ${dec}`, `${R.money(gross)} × ${dec} = <strong>${R.money(tax)}</strong>`],
           diag(v) {
-            if (near(v, gross * 7.65, 0.5)) return "Change the percent to a decimal first: 7.65% = 0.0765.";
-            if (near(v, gross * 0.765)) return "7.65% as a decimal is 0.0765 (move the decimal 2 places left).";
-            if (near(v, gross * 0.062)) return "That's only Social Security. Payroll tax is Social Security + Medicare = 7.65%.";
-            if (near(v, gross * 0.0145)) return "That's only Medicare. Payroll tax is Social Security + Medicare = 7.65%.";
-            if (near(v, gross * 0.153)) return "15.3% includes your employer's share. The question asks what comes out of YOUR paycheck: 7.65%.";
+            if (near(v, gross * rate, 0.5)) return `Change the percent to a decimal first: ${rate}% = ${dec}.`;
+            if (near(v, gross * dec * 10)) return `${rate}% as a decimal is ${dec} (move the decimal 2 places left).`;
+            if (near(v, gross * PR.ss / 100)) return `That's only Social Security. Payroll tax is Social Security + Medicare = ${rate}%.`;
+            if (near(v, gross * PR.medicare / 100)) return `That's only Medicare. Payroll tax is Social Security + Medicare = ${rate}%.`;
+            if (near(v, gross * dec * 2)) return `${Math.round(rate * 200) / 100}% includes your employer's share. The question asks what comes out of YOUR paycheck: ${rate}%.`;
             if (near(v, gross - tax)) return "That's your pay after the tax. The question asks for the tax amount.";
-            if (near(v, gross)) return "That's your gross pay. Now find 7.65% of it.";
-            return `Multiply your gross pay from question ${pq.n} by 0.0765. If question ${pq.n} isn't marked correct yet, fix it first.`;
+            if (near(v, gross)) return `That's your gross pay. Now find ${rate}% of it.`;
+            return `Multiply your gross pay from question ${pq.n} by ${dec}. If question ${pq.n} isn't marked correct yet, fix it first.`;
           },
         };
       } },
@@ -1201,4 +1201,12 @@ window.EXAM_CITIES = [
     if (Array.isArray(D.tax.BR_MFJ) && Number(D.tax.STD_MFJ) > 0) { MJ.STD = Number(D.tax.STD_MFJ); MJ.BR = D.tax.BR_MFJ.map(([hi, r]) => [hi == null ? Infinity : Number(hi), Number(r)]); }
     else if (f > 0 && f !== 1) { MJ.STD = Math.round(MJ.STD * f / 50) * 50; MJ.BR = MJ.BR.map(([hi, r]) => [hi === Infinity ? hi : Math.round(hi * f / 50) * 50, r]); }
   }
+  // payroll (FICA) tax: Social Security + Medicare, employee share (from data.js; 2026: 6.2% + 1.45% = 7.65%)
+  const P = D.payroll || {}, num = (x, lo, hi, d) => (Number(x) >= lo && Number(x) <= hi ? Number(x) : d);
+  const ss = num(P.ss, 3, 10, 6.2), medicare = num(P.medicare, 0.5, 4, 1.45), total = Math.round((ss + medicare) * 100) / 100;
+  window.EXAM_PAYROLL = { year: P.year || 2026, ss, medicare, total, dec: Math.round(total * 100) / 10000 };
+  if (Number(P.ssBase) > 100000) window.EXAM_TAX.ssBase = Number(P.ssBase);
+  // questions that name this year's standard deduction
+  const std = "$" + window.EXAM_TAX.STD.toLocaleString("en-US");
+  (window.EXAM_QUESTIONS || []).forEach((q) => ["prompt", "explain", "hint"].forEach((k) => { if (typeof q[k] === "string") q[k] = q[k].split("$16,100").join(std); }));
 })();
