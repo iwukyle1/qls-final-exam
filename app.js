@@ -1664,7 +1664,9 @@
     nav.hidden = false;
     $("stepBack").disabled = i === 0;
     $("stepNext").hidden = s.kind === "end" || s.kind === "day1";
-    $("stepNext").textContent = STEPS[i + 1] && STEPS[i + 1].kind === "day1" ? "Finish Day 1 →" : i === STEPS.length - 2 ? "Finish →" : "Next →";
+    if (missMode && (s.kind === "end" || s.kind === "day1" || !missingSteps().length)) missMode = false;
+    $("stepNext").textContent = missMode ? (nextMissingIdx(i) === STEPS.length - 1 ? (PAGE_DAY === 1 ? "Back to the end of Day 1 →" : "Back to review & submit →") : "Next missing →") : STEPS[i + 1] && STEPS[i + 1].kind === "day1" ? "Finish Day 1 →" : i === STEPS.length - 2 ? "Finish →" : "Next →";
+    renderMissBox(s);
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
     $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${TWO_DAYS ? d2Qs().length : Q.length} <span class="muted">· Chapter ${si}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering${TWO_DAYS ? ", can't be wrong" : ""}</span>` : `🏁 All done: review or submit`;
     const blank = (TWO_DAYS ? d2Qs() : Q).filter((q) => !answered(q));
@@ -1689,6 +1691,31 @@
       if (h && s.kind === "q" && h.focus) try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
   }
+  // missing questions: from the end of Day 1 or the review page, a button jumps through only the steps still blank
+  // (questions not answered, life choices not locked in). Next then goes to the next missing one.
+  let missMode = false;
+  const isMissing = (x) => (x.kind === "q" && !answered(x.q)) || (x.kind === "lc" && !lcDone(x.c));
+  const missingSteps = () => (S.locked || (PAGE_DAY === 1 && S.day2) ? [] : STEPS.filter(isMissing));
+  const nextMissingIdx = (from) => { const i = STEPS.findIndex((x, k) => k > from && isMissing(x)); return i >= 0 ? i : STEPS.length - 1; };
+  const stepName = (x) => (x.kind === "lc" ? `🔀 ${esc(x.c.title)}` : isD1Q(x.q) ? "💰 Your budget" : `Question ${x.q.n}`);
+  function renderMissBox(s) {
+    let box = $("missBox");
+    if (!box) { box = document.createElement("div"); box.id = "missBox"; box.className = "miss-box no-print"; $("stepNav").insertAdjacentElement("beforebegin", box); }
+    const M = s && (s.kind === "end" || s.kind === "day1") ? missingSteps() : [];
+    box.hidden = !M.length && !missMode;
+    if (missMode && s && s.kind !== "end" && s.kind !== "day1") {
+      const left = missingSteps().length;
+      box.innerHTML = `🔎 <strong>Showing your missing ${PAGE_DAY === 1 ? "steps" : "questions"}</strong> (${left} left). Answer this one, then press <strong>Next missing →</strong>. <button class="btn small-btn" type="button" data-missoff>Show all steps</button>`;
+      return;
+    }
+    if (!M.length) { box.innerHTML = ""; return; }
+    box.innerHTML = `⚠️ <strong>${M.length} ${PAGE_DAY === 1 ? `step${M.length === 1 ? " is" : "s are"} not finished` : `question${M.length === 1 ? " is" : "s are"} still blank`}:</strong> ${M.map(stepName).join(", ")}.
+      <button class="btn primary small-btn" type="button" data-misson>➡️ Go to the missing ${PAGE_DAY === 1 ? "steps" : "questions"}</button>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-misson]")) { missMode = true; const i = STEPS.findIndex(isMissing); if (i >= 0) { S.stepAt = STEPS[i].id; save(); applyStep(true); } return; }
+    if (e.target.closest("[data-missoff]")) { missMode = false; applyStep(false); }
+  });
   // Next on a blank question or an unlocked life choice: remind the student first (pressing Next again skips it for now)
   let remindedAt = null;
   function stepWarn(msg) {
@@ -1701,6 +1728,7 @@
     let msg = "";
     if (s.kind === "q" && !answered(s.q)) msg = isD1Q(s.q) ? "⚠️ <strong>Fill in your budget before you move on.</strong> It's the one graded question on Day 1." : "⚠️ <strong>You haven't answered this question yet.</strong> Answer it, then press Next. To skip it for now, press Next again: you can come back to it from the menu.";
     else if (s.kind === "lc" && !lcDone(s.c)) msg = document.querySelector(`#lc-${s.id} [data-final]`) ? "⚠️ <strong>Lock in your choice before you move on:</strong> press <strong>🔒 Make this my final choice</strong>. Each life choice you lock in is worth 1 point." : "⚠️ <strong>Make your choice and lock it in before you move on.</strong> Each life choice you lock in is worth 1 point.";
+    if (PAGE_DAY === 1) { stepWarn(msg); return !!msg; } // Day 1: no skipping ahead until this step is done (Back still works)
     const key = s.id + "|" + msg; // a new reminder (like "now lock it in") shows even after an earlier one
     if (!msg || remindedAt === key) { stepWarn(""); remindedAt = null; return false; }
     remindedAt = key; stepWarn(msg + (s.kind === "lc" ? " To skip it for now, press Next again." : "")); return true;
@@ -1708,6 +1736,8 @@
   function goStep(i) {
     stepWarn(""); remindedAt = null;
     i = Math.max(0, Math.min(STEPS.length - 1, i));
+    // Day 1: going forward (Next or the menu) stops at the first step that isn't locked in yet; going back is always fine
+    if (PAGE_DAY === 1 && !S.day2) { const cur = stepIdx(), stop = STEPS.findIndex((x, k) => k >= cur && k < i && isMissing(x)); if (stop >= 0) { if (stop !== cur) { S.stepAt = STEPS[stop].id; save(); applyStep(true); } stepRemind(); return; } }
     if (PAGE_DAY === 1 && S.day2) i = STEPS.length - 1; // Day 1 is over once Day 2 starts
     const b = STEPS.findIndex((s) => s.kind === "q" && s.q.type === "budget");
     if (b >= 0 && i > b && budMinMiss()) return budGateStop(b);
@@ -1723,7 +1753,7 @@
   }
   document.addEventListener("click", (e) => {
     if (!stepMode()) return;
-    if (e.target.closest("#stepNext")) { if (stepRemind()) return; return goStep(stepIdx() + 1); }
+    if (e.target.closest("#stepNext")) { if (stepRemind()) return; if (missMode) { const j = nextMissingIdx(stepIdx()); if (j === STEPS.length - 1) missMode = false; return goStep(j); } return goStep(stepIdx() + 1); }
     if (e.target.closest("#stepBack")) return goStep(stepIdx() - 1);
     const stop = e.target.closest("#road .stop");
     if (stop) { e.preventDefault(); const i = STEPS.findIndex((s) => s.sec === stop.dataset.sec); if (i >= 0) goStep(i); }
