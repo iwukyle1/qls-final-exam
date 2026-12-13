@@ -845,3 +845,11 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .formula-list .howto ol { margin: 6px 0 0 1.2em; padding: 0; }
 .bud-gate { margin: 0 0 10px; font-size: .95rem; }
 .lc-note { background: #fff7e0; border: 1px solid #f0d58c; border-radius: 8px; padding: 6px 10px; margin: 4px 0 8px; }
+
+/* Day 1 backup code */
+.backup-box{margin:14px 0;padding:12px 14px;border:2px solid #f59e0b;border-radius:10px;background:#fffbeb}
+.backup-box.done{border-color:#16a34a;background:#f0fdf4}
+.backup-box h3{margin:0 0 6px}
+.backup-box textarea{width:100%;font-family:ui-monospace,monospace;font-size:12px;box-sizing:border-box}
+.backup-box .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.backup-box .backup-ok{display:block;font-weight:600;margin:6px 0}
