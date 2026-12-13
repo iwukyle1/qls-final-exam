@@ -812,7 +812,9 @@
     const hM = household(true, false), hK = household(true, true);
     // your spouse's half: their half of everything the two of you invest after the wedding (they bring debts, not savings)
     const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
-    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
+    // what you invested on your own before the wedding, grown to Retirement Day (that part of your half is yours alone)
+    const preWed = married ? gsum(hInt(true, true), Math.min(L.start, mAge), mAge) : 0;
+    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, preWed, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt };
     L.careMo = careCost(); L.kidMo = kidCost();
     // vacations: what wants can't cover comes out of investing (married: your half of the household's trips)
     L.vacEff = (yrs) => -gsum((age) => { if (age < L.start) return 0; const wed = married && age >= mAge; return Math.max(0, L.vacHH(age, yrs) - L.vacFromWants(age, yrs)) * (wed ? 0.5 : 1); }, L.start, R);
@@ -1687,7 +1689,24 @@
       if (h && s.kind === "q" && h.focus) try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
   }
+  // Next on a blank question or an unlocked life choice: remind the student first (pressing Next again skips it for now)
+  let remindedAt = null;
+  function stepWarn(msg) {
+    let w = $("stepWarn");
+    if (!w) { w = document.createElement("p"); w.id = "stepWarn"; w.className = "step-warn"; w.setAttribute("role", "alert"); $("stepNav").insertAdjacentElement("beforebegin", w); }
+    w.hidden = !msg; w.innerHTML = msg || "";
+  }
+  function stepRemind() {
+    const s = STEPS[stepIdx()]; if (!s) return false;
+    let msg = "";
+    if (s.kind === "q" && !answered(s.q)) msg = isD1Q(s.q) ? "⚠️ <strong>Fill in your budget before you move on.</strong> It's the one graded question on Day 1." : "⚠️ <strong>You haven't answered this question yet.</strong> Answer it, then press Next. To skip it for now, press Next again: you can come back to it from the menu.";
+    else if (s.kind === "lc" && !lcDone(s.c)) msg = document.querySelector(`#lc-${s.id} [data-final]`) ? "⚠️ <strong>Lock in your choice before you move on:</strong> press <strong>🔒 Make this my final choice</strong>. Each life choice you lock in is worth 1 point." : "⚠️ <strong>Make your choice and lock it in before you move on.</strong> Each life choice you lock in is worth 1 point.";
+    const key = s.id + "|" + msg; // a new reminder (like "now lock it in") shows even after an earlier one
+    if (!msg || remindedAt === key) { stepWarn(""); remindedAt = null; return false; }
+    remindedAt = key; stepWarn(msg + (s.kind === "lc" ? " To skip it for now, press Next again." : "")); return true;
+  }
   function goStep(i) {
+    stepWarn(""); remindedAt = null;
     i = Math.max(0, Math.min(STEPS.length - 1, i));
     if (PAGE_DAY === 1 && S.day2) i = STEPS.length - 1; // Day 1 is over once Day 2 starts
     const b = STEPS.findIndex((s) => s.kind === "q" && s.q.type === "budget");
@@ -1704,7 +1723,7 @@
   }
   document.addEventListener("click", (e) => {
     if (!stepMode()) return;
-    if (e.target.closest("#stepNext")) return goStep(stepIdx() + 1);
+    if (e.target.closest("#stepNext")) { if (stepRemind()) return; return goStep(stepIdx() + 1); }
     if (e.target.closest("#stepBack")) return goStep(stepIdx() - 1);
     const stop = e.target.closest("#road .stop");
     if (stop) { e.preventDefault(); const i = STEPS.findIndex((s) => s.sec === stop.dataset.sec); if (i >= 0) goStep(i); }
@@ -1805,6 +1824,11 @@
     out.sort((a, b) => a - b);
     return { bad: out[100], mid: out[500], good: out[900], below: out.filter((x) => x < 1).length / 10, base401: L.base };
   }
+  // your spouse's half of the household on Retirement Day. After the wedding everything is shared 50/50: both paychecks
+  // (your spouse earns about what you earn and brings the national average student loans and credit card debt), and
+  // every shared cost and life choice. So your spouse's half equals your half, minus what you invested on your own
+  // before the wedding (grown to Retirement Day).
+  const spouseHalf = (LR, FV) => Math.max(0, Math.min(FV, FV - ((LR && LR.L.fam && LR.L.fam.preWed) || 0)));
   function finaleHTML(fq) {
     let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
@@ -1829,15 +1853,15 @@
     }
     h += `<p class="finale-net${FV < 0 ? " in-debt" : ""}">Your ${hh ? "half of your household's " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : FV < 0 ? " — <strong>in debt</strong>" : ""}</p>`;
     if (hh && FV > -1) {
-      const sp = Math.max(0, LR.L.fam.spouseShare || 0), both = FV + sp;
+      const sp = spouseHalf(LR, FV), both = FV + sp;
       h += `<div class="finale-pkg"><p class="finale-pkg-h">💍 You and your spouse's final retirement package</p>
-        <table class="lc-table"><tbody><tr><td>Your half</td><td class="num">${d0(FV)}</td></tr><tr><td>Your spouse's half (what the two of you saved together after the wedding)</td><td class="num">${d0(sp)}</td></tr></tbody>
+        <table class="lc-table"><tbody><tr><td>Your half</td><td class="num">${d0(FV)}</td></tr><tr><td>Your spouse's half (the same as your half, minus what you saved on your own before the wedding)</td><td class="num">${d0(sp)}</td></tr></tbody>
         <tfoot><tr><td><strong>Together, on Retirement Day</strong></td><td class="num"><strong>${d0(both)}</strong></td></tr></tfoot></table>
         <p class="finale-net">You and your spouse retire with <strong>${d0(both)}</strong> together.${both >= 2e6 ? " You're <strong>multimillionaires</strong>! 🎉" : both >= 1e6 ? " You're millionaires! 🎉" : ""} This is the money the two of you will live on for the rest of your lives.</p></div>`;
     }
     if (LR && FV > 0) {
       const L8 = LR.L8, realF = Math.pow(1 + RAISE, R - 18), today = (x) => x / realF;
-      const both = hh ? FV + Math.max(0, LR.L.fam.spouseShare || 0) : FV;
+      const both = hh ? FV + spouseHalf(LR, FV) : FV;
       h += `<p class="finale-today">💲 <strong>In today's dollars:</strong> ${hh ? "together, " : ""}${d0(both)} in ${R - 18} years will buy about what <strong>${d0(today(both))}</strong> buys today, because prices rise about 3% a year.${div ? " (After your divorce, this is all yours: you each kept half of what you built together.)" : ""}</p>`;
       // income: the 4% rule plus Social Security, in today's dollars, compared with the budget's needs and wants
       const wMo = today(0.04 * both) / 12, ssMo = L8.ss.mo * (hh ? 2 : 1), need = L8.bud.exp * (hh ? 2 * MARRIED_COST : 1), tot = wMo + ssMo, pct = Math.round(tot / need * 100);
