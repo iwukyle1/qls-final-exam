@@ -878,3 +878,8 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
   .calc-panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-width: none; max-height: 72vh; }
   .calc-panel button { min-height: 40px; }
 }
+.privacy { margin: 10px auto 0; max-width: 760px; text-align: left; font-size: .9rem; }
+.privacy summary { cursor: pointer; font-weight: 600; }
+.privacy ul { margin: 6px 0 0 18px; padding: 0; }
+.privacy li { margin: 3px 0; }
+@media print { .privacy { display: none !important; } }
