@@ -874,7 +874,7 @@ window.EXAM_CHOICES = [
   { id: "lc_creep", after: "s4", emoji: "🛍️", title: "Upgrade your lifestyle?",
     buffett: 'Buffett still lives in the Omaha house he bought in 1958.',
     ramsey: '“Live like no one else, so later you can live like no one else.”',
-    ask: (L) => `You've been getting raises. Your budget from question 7 only goes up with prices (about 3% a year), so everything above that goes to investing. Do you keep living on that budget, or upgrade your lifestyle as your pay grows: a nicer apartment, a newer car, more eating out?`,
+    ask: (L) => `You've been getting raises. Your budget from question ${L.budN} only goes up with prices (about 3% a year), so everything above that goes to investing. Do you keep living on that budget, or upgrade your lifestyle as your pay grows: a nicer apartment, a newer car, more eating out?`,
     story: (L) => `"Lifestyle creep" is when spending rises every time pay does. Each raise above 3% a year is money you could invest; spending it means less invested, less employer match (if you drop below the match), and less growth.`,
     options: [
       { key: "keep", label: "Keep my budget. Invest my raises.", eff: () => 0,
@@ -942,7 +942,7 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman says to keep an emergency cash reserve, but not to let extra money sit idle. Invest the rest for long-term growth.',
     ramsey: 'Ramsey’s Baby Step 1 is a $1,000 starter fund. After all non-mortgage debt is paid off, Baby Step 3 builds a full 3 to 6 months of expenses.',
     orman: 'Orman recommends a bigger cushion than most: at least 8 months of expenses, because job searches can take a long time.',
-    ask: (L) => `You <strong>must</strong> save an emergency fund of 3 months to 1 year of living costs (about ${L.m(L.efExp)} a month for you, from your budget in question 7). Your budget puts <strong>${L.m(L.efC)} a month</strong> into it. How many months will you save?`,
+    ask: (L) => `You <strong>must</strong> save an emergency fund of 3 months to 1 year of living costs (about ${L.m(L.efExp)} a month for you, from your budget in question ${L.budN}). Your budget puts <strong>${L.m(L.efC)} a month</strong> into it. How many months will you save?`,
     story: (L) => `An emergency fund covers a job loss, a car repair, or a medical bill so you never have to sell investments or use a credit card. Starting at age ${L.start}, the emergency fund line in your budget goes into a high-yield money market account (about 4% a year) until the fund is full. After that, that money gets invested in your 401(k). The fund stays in the money market account, earning interest, and counts toward your net worth.`,
     options: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => ({ key: String(m), label: (L) => `${m === 12 ? "1 year (12 months)" : `${m} months`}: save ${L.m(L.efAmt(m))}, which takes about ${L.efTime(m)}.`, eff: (L) => L.efund(m),
       note: m === 3 ? "The minimum. Less of your money sits in cash, but a long job search could empty it." : m <= 5 ? "A middle ground between safety and starting to invest." : m === 6 ? "A common goal: you're protected for half a year, but your emergency fund line stays out of your 401(k) for longer." : m === 8 ? "Suze Orman's suggestion: a bigger cushion for a long job search, but more money sits in savings instead of growing in your 401(k)." : m === 12 ? "The biggest cushion: a whole year of protection. It takes the longest to build, and that money grows slowly in savings instead of in your 401(k)." : "A big cushion: very safe, but it takes longer to start investing, and more money grows slowly in savings." })) },
@@ -967,7 +967,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to pause all investing, even the match, until every debt except your house is paid off (Baby Step 2).',
     orman: 'Orman says to always contribute enough to get the full employer match.',
     ask: (L) => `Your job matches your 401(k) up to <strong>${L.m(L.E)} a month</strong> from day one. Get it now, even while paying off loans?`,
-    story: (L) => `Your budget from question 7 pays ${L.m(L.Lp)} a month on your student loans until about age ${Math.round(L.paid)}, and puts ${L.m(L.bud.save)} a month into savings &amp; investing. Keep investing while you pay off your loans, or pause investing and spend that money on wants until the loans are gone?`,
+    story: (L) => `Your budget from question ${L.budN} pays ${L.m(L.Lp)} a month on your student loans until about age ${Math.round(L.paid)}, and puts ${L.m(L.bud.save)} a month into savings &amp; investing. Keep investing while you pay off your loans, or pause investing and spend that money on wants until the loans are gone?`,
     options: [
       { key: "yes", label: "Yes, keep investing and get the match while I pay off my loans.", eff: () => 0,
         note: "Smart. A match is an instant 100% return, and the money gets extra years to grow." },
