@@ -2263,6 +2263,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     el.hidden = !(n || ne) || !S.started;
     el.textContent = [n ? `⚠️ Left exam ${n}× · ${fmtDur(awayMs())} away (−${ptsTxt(leavePts())})` : "", ne ? `⛔ Esc ${ne}× (−${ptsTxt(escPts())})` : ""].filter(Boolean).join(" · ");
   }
+  const onMobile = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function showLeave(counted) {
     const n = (S.leaves || []).length, last = (S.leaves || [])[n - 1];
     const lastTime = last && last.back ? ` You were away for <strong>${fmtDur(last.back - last.at)}</strong>.` : "";
@@ -2270,6 +2271,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       ? `You left the exam (a new tab, a new window, another app, minimizing, or leaving full screen).${lastTime} ${penaltyEach() ? `<strong>${ptsTxt(penaltyEach())} points</strong> came off your score.` : "It was recorded for your teacher."}<br>You've left <strong>${n} time${n === 1 ? "" : "s"}</strong>, for <strong>${fmtDur(awayMs())}</strong> in all and <strong>−${ptsTxt(leavePts())} points</strong> so far. Your teacher will see this.`
       : `This exam runs in <strong>full screen</strong>. Opening a new tab or window, switching apps, or leaving full screen ${penaltyEach() ? `takes <strong>${ptsTxt(penaltyEach())} points</strong> off your score each time` : "is recorded for your teacher"}.`;
     $("leaveBack").textContent = needFS() ? "Return to full screen and keep going" : "Back to my exam";
+    if ($("leaveReset")) $("leaveReset").hidden = !onMobile(); // phones and iPads: the teacher can reset right here
     $("leaveOverlay").hidden = false;
   }
   function leftExam(why) {
@@ -2575,10 +2577,18 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
 
   // teacher reset
   $("resetPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("resetBtn").click(); });
-  $("resetBtn").addEventListener("click", async () => {
-    const m = $("resetMsg"), code = $("resetPin").value.trim(); $("resetPin").value = "";
-    if (!(await codeOK(code, "qls-reset:", CFG.resetPinHash))) { m.textContent = "That code isn't right."; return; }
-    if (!confirm("Erase this student's exam on this computer? This can't be undone.")) return;
+  // teacher reset: from the page footer, or (on a phone or iPad) right from the "Stay on your exam" box
+  $("resetBtn").addEventListener("click", () => { const code = $("resetPin").value.trim(); $("resetPin").value = ""; teacherReset(code, $("resetMsg")); });
+  if ($("leaveResetBtn")) {
+    $("leaveResetPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("leaveResetBtn").click(); });
+    $("leaveResetBtn").addEventListener("click", async () => {
+      const code = $("leaveResetPin").value.trim(); $("leaveResetPin").value = "";
+      if (await teacherReset(code, $("leaveResetMsg"))) { away = false; $("leaveOverlay").hidden = true; $("leaveReset").open = false; $("leaveResetMsg").textContent = ""; }
+    });
+  }
+  async function teacherReset(code, m) {
+    if (!(await codeOK(code, "qls-reset:", CFG.resetPinHash))) { m.textContent = "That code isn't right."; return false; }
+    if (!confirm("Erase this student's exam on this device? This can't be undone.")) return false;
     try {
       const locks = JSON.parse(localStorage.getItem(LOCKS) || "{}"); delete locks[S.seed]; localStorage.setItem(LOCKS, JSON.stringify(locks));
       const log = JSON.parse(localStorage.getItem(CHECKLOG) || "{}"); delete log[S.seed]; localStorage.setItem(CHECKLOG, JSON.stringify(log));
@@ -2593,7 +2603,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     render(); showWiz(1);
     $("resetPin").value = ""; m.textContent = "Erased. A new version of the exam is ready.";
     window.scrollTo({ top: 0 });
-  });
+    return true;
+  }
 
   // ---------- multimillionaire calculator (after submitting) ----------
   function fv(P, rPct, years) { const i = rPct / 100 / 12, k = 12 * years; return i ? P * ((Math.pow(1 + i, k) - 1) / i) : P * k; }
@@ -2694,7 +2705,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     applyAcc();
     if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
     // phones and iPads can't lock the exam in full screen, and a screen lock or a notification counts as leaving
-    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const mobile = onMobile();
     if (mobile && $("wizProgress") && !S.locked) $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg error" id="mobileNote"><strong>📱 Please use a Chromebook or laptop for the final.</strong> Phones and iPads can't keep the exam in full screen, and a screen lock, call, or notification counts as leaving the exam${PAGE_DAY === 2 ? " (2 points each on Day 2)" : ""}. Ask your teacher for a Chromebook.</div>`);
     if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
     if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
