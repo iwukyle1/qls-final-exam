@@ -892,7 +892,7 @@
     const rent2 = (age) => (city.rent2 || rent1(18) * 1.3) * up(age, 18); // a married couple rents a whole 2-bedroom (HUD)
     const aptCost = (age) => (isWed(age) ? rent2(age) : apt === "single" ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
-    const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), budget: baseRent(L.start) };
+    const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), rent2: rent2(Math.max(L.start, L.fam.mAge || L.start)), budget: baseRent(L.start) };
     // typical (median) price today in this city for each kind of home with these bedrooms and bathrooms
     H.prices = { condo: cityValue * 0.65 * bedF * bathF, town: cityValue * 0.8 * bedF * bathF, house: cityValue * bedF * bathF };
     H.takeHome = F.takeHome * up(hAge, L.start) * (isWed(hAge) ? 2 : 1);
@@ -913,7 +913,38 @@
         .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
       H.down = priceB * 0.13;
       // once the mortgage is paid off, the payment you used to make gets invested
-      H.buyDelta = equity * sh(R - 0.01) - priceB * 0.13 * sh(hAge) * grow(yrs) - gsum((age) => (Math.max(0, cost(age) - baseRent(age)) - (Math.round((age - hAge) * 12) >= n ? pmt : 0)) * sh(age), hAge, R);
+      const overAt = (age) => (Math.max(0, cost(age) - baseRent(age)) - (Math.round((age - hAge) * 12) >= n ? pmt : 0)) * sh(age);
+      // can you afford it? Your share of what the home costs above your housing budget vs. what you have left to invest
+      // each month. If it's more, the gap goes on a credit card at 24%. Raises (and a paid-off mortgage) let you pay the
+      // card back later, instead of investing. If the card hits its limit, you have to sell the home and rent again.
+      const capAt = (age) => (isWed(age) ? L.SatM(age) : L.Sat(age));
+      H.gap = Math.max(0, overAt(hAge) - capAt(hAge));
+      const C = { extra: 0, peak: 0, payoff: null, sold: null, left: 0 };
+      if (H.gap > 0) {
+        let bal = 0; const cr = CARD_APR / 12;
+        for (let k = Math.round(hAge * 12), e = Math.round(R * 12); k < e; k++) {
+          const age = k / 12, gk = Math.pow(1 + i, R * 12 - k - 1), gap = overAt(age) - capAt(age);
+          bal *= 1 + cr;
+          if (gap > 0) {
+            if (bal + gap > CARD_LIMIT * up(age, 18)) { C.sold = age; break; }
+            bal += gap; C.extra -= gap * gk; // borrowed, so it didn't come out of investing...
+          } else if (bal > 0) { const pay = Math.min(-gap, bal); bal -= pay; C.extra += pay * gk; } // ...but paying it back does
+          C.peak = Math.max(C.peak, bal);
+          if (C.payoff == null && bal < 1 && gap <= 0 && C.peak > 0) C.payoff = age;
+        }
+        C.left = bal;
+      }
+      H.card = C;
+      if (C.sold != null) {
+        // forced sale: sell (6% selling costs), pay off the card from what you get, and rent again
+        const s0 = C.sold, ks = Math.round((s0 - hAge) * 12), val = priceB * Math.pow(1 + RAISE, Math.floor(s0 - hAge));
+        const net = val * 0.94 - bal(ks);
+        H.equity = 0; H.saleNet = net;
+        H.buyDelta = (net * sh(s0) - C.left) * grow(R - s0) - priceB * 0.13 * sh(hAge) * grow(yrs) - gsum(overAt, hAge, s0) - C.extra
+          - gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), s0, R);
+      } else {
+        H.buyDelta = equity * sh(R - 0.01) - priceB * 0.13 * sh(hAge) * grow(yrs) - gsum(overAt, hAge, R) - C.extra - C.left;
+      }
       H.delta += H.buyDelta;
     }
     L.home = H;
@@ -987,10 +1018,13 @@
       }
       if (c.home) {
         if (!ch.aptType && !ch.homeType) return { c, opt: null, delta: 0 };
+        if (L.fam.married && !ch.homeType) return { c, opt: null, delta: 0 }; // married: must buy a home or rent an apartment
         const H = L.home, nm = { condo: "condo", town: "townhome", house: "single-family home" }[H.type];
         const first = H.apt === "single" ? `my own 1-bedroom in ${H.city.name}` : `a shared apartment in ${H.city.name}`;
         const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)}, ${H.term}-year mortgage)` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
-        const note = H.buying ? `About ${L.m(H.monthly)} a month at first. ${H.age + H.term < L.R ? `The mortgage is paid off at age ${H.age + H.term}, and then you invest what you used to pay each month. ` : "The mortgage payment stays the same while your pay grows. "}You own a home worth about ${L.m(H.equity)} on Retirement Day.` : "Rent goes up every year, and you never build home equity.";
+        const HC = H.card || {};
+        const cardNote = H.buying && H.gap > 0 ? (HC.sold != null ? ` 💳 You couldn't afford it: the gap went on a credit card at ${Math.round(CARD_APR * 100)}%, and at about age ${Math.floor(HC.sold)} the card hit its limit, so you had to sell the home and rent again.` : ` 💳 You couldn't afford it: about ${L.m(H.gap)} a month went on a credit card at ${Math.round(CARD_APR * 100)}%. The balance peaked at about ${L.m(HC.peak)}${HC.payoff != null ? ` and was paid off at about age ${Math.floor(HC.payoff)}` : ""}, and paying it back took money away from investing.`) : "";
+        const note = H.buying ? (HC.sold != null ? `About ${L.m(H.monthly)} a month at first.${cardNote}` : `About ${L.m(H.monthly)} a month at first. ${H.age + H.term < L.R ? `The mortgage is paid off at age ${H.age + H.term}, and then you invest what you used to pay each month. ` : "The mortgage payment stays the same while your pay grows. "}You own a home worth about ${L.m(H.equity)} on Retirement Day.${cardNote}`) : L.fam.married ? "You rent your own 2-bedroom once you're married. Rent goes up every year, and you never build home equity." : "Rent goes up every year, and you never build home equity.";
         return { c, opt: { key: "home", label, note }, delta: H.delta };
       }
       if (c.vacation) {
@@ -1093,8 +1127,10 @@
       void CITIES; body = `<p class="lc-q">📍 You live in <strong>${esc(H.city.name)}</strong>.</p>`;
       body += `<p class="lc-q"><strong>${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?</strong> Your housing budget is about ${L.m(H.budget)} a month to start (30% of your pay before taxes).</p>`;
       body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(H.share)} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
-      body += `<p class="lc-q"><strong>Will you buy a home? If so, what kind?</strong></p>`;
-      body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", "I'll keep renting and never buy."]]);
+      const wed = L.fam.married;
+      body += `<p class="lc-q"><strong>${wed ? `Once you're married (age ${L.fam.mAge}), will you buy a home or rent an apartment?` : "Will you buy a home? If so, what kind?"}</strong></p>`;
+      if (wed) body += `<p class="lc-note">💍 Married couples need their own place, so no more roommates. You must <strong>buy a home</strong> or <strong>rent your own apartment</strong>.${ch.homeType ? "" : " Choose one below."}</p>`;
+      body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", wed ? `We'll rent our own 2-bedroom apartment (about ${L.m(H.rent2)} a month at age ${Math.max(L.start, L.fam.mAge)}) and never buy.` : "I'll keep renting and never buy."]]);
       if (H.buying) {
         body += `<div class="lc-fields"><label>Age you buy <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
@@ -1109,7 +1145,7 @@
             <tr class="tot"><td><strong>Total each month</strong></td><td><strong>${L.m(H.monthly)}</strong></td></tr>
             <tr><td>Your housing budget (30% of pay before taxes)</td><td>${L.m(H.buyBudget)}</td></tr>
             <tr><td>Share of your take-home pay</td><td>${Math.round(H.monthly / H.takeHome * 100)}%</td></tr></tbody></table>
-          <p class="${over > 0 ? "home-over" : "home-ok"}">${over > 0 ? `⚠️ That's <strong>${L.m(over)} a month over</strong> your housing budget. That money comes out of what you invest, so it lowers your Retirement Day.` : `✅ That fits your housing budget, so you keep investing your full 20%.`}</p>${H.monthly > 0.43 * H.buyBudget / 0.3 ? `<p class="home-over">🏦 <strong>A bank probably wouldn't approve this mortgage.</strong> Lenders usually want your housing cost under about 43% of your pay before taxes (${L.m(0.43 * H.buyBudget / 0.3)} a month for you). Try a smaller home, a condo or townhome, fewer bedrooms, or buying later.</p>` : ""}</div>`;
+          <p class="${over > 0 ? "home-over" : "home-ok"}">${over > 0 ? `⚠️ That's <strong>${L.m(over)} a month over</strong> your housing budget. That money comes out of what you invest, so it lowers your Retirement Day.` : `✅ That fits your housing budget, so you keep investing your full 20%.`}</p>${H.monthly > 0.43 * H.buyBudget / 0.3 ? `<p class="home-over">🏦 <strong>A bank probably wouldn't approve this mortgage.</strong> Lenders usually want your housing cost under about 43% of your pay before taxes (${L.m(0.43 * H.buyBudget / 0.3)} a month for you). Try a smaller home, a condo or townhome, fewer bedrooms, or buying later.</p>` : ""}${H.gap > 0 ? `<p class="home-over home-cant">💳 <strong>You can't afford this home.</strong> At age ${H.age} it costs ${L.m(H.gap)} a month more than you have left after your budget${L.fam.married && H.age >= L.fam.mAge ? " (your half)" : ""}. If you buy it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to sell the home. This will hurt your retirement. Try a cheaper home, fewer bedrooms, or buying later when you earn more.</p>` : ""}</div>`;
       }
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
