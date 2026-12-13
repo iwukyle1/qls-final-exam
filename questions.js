@@ -497,7 +497,7 @@ window.EXAM_SECTIONS = [
         const P = R.step(4000, 12000, 500), rate = R.step(4.5, 9.5, 0.1), t = R.int(2, 5);
         const I = P * (rate / 100) * t;
         return {
-          prompt: `Car loan: <strong>${R.money(P).replace(".00", "")}</strong> at <strong>${R.fmt(rate, 1)}% simple interest</strong> for <strong>${t} years</strong>. Find the <strong>interest</strong>. (I = Prt)`,
+          prompt: `Car loan: <strong>${R.money(P).replace(".00", "")}</strong> at <strong>${R.fmt(rate, 1)}% simple interest</strong> for <strong>${t} years</strong>. Find the <strong>interest</strong>.`,
           answer: I, unit: "$", decimals: 2, tol: 0.011,
           work: ["I = P × r × t", `I = ${R.money(P)} × ${R.fmt(rate / 100, 3)} × ${t} = <strong>${R.money(I)}</strong>`],
           diag(v) {
@@ -566,7 +566,7 @@ window.EXAM_SECTIONS = [
         else { p = Phi((kind[3] - mu) / sd) - Phi((kind[2] - mu) / sd); lo = kind[2]; hi = kind[3]; }
         const ans = r2(p * 100);
         return {
-          prompt: `Since 1928, the S&P 500's yearly return has been roughly <strong>Normal</strong>: mean <strong>${mu}%</strong>, SD <strong>${sd}%</strong>. In what <strong>percent of years</strong> would you <strong>${kind[0]}</strong>? Use <strong>normalcdf</strong>.`,
+          prompt: `Since 1928, the S&P 500's yearly return has been roughly <strong>Normal</strong>: mean <strong>${mu}%</strong>, SD <strong>${sd}%</strong>. In what <strong>percent of years</strong> would you <strong>${kind[0]}</strong>?`,
           answer: ans, unit: "%", decimals: 2, tol: 0.05,
           work: [`normalcdf(${lo}, ${hi}, ${mu}, ${sd}) = ${p.toFixed(4)}`, `${p.toFixed(4)} × 100 = <strong>${ans.toFixed(2)}%</strong>`],
           diag(v) {
@@ -656,11 +656,11 @@ window.EXAM_SECTIONS = [
       hint: "Are prices going up faster or slower than the account?",
       explain: "Prices rise 2% a year but the money only grows 1%, so it loses purchasing power. That's why you invest to beat inflation." },
 
-    { id: "i3", section: "invest", type: "mc", points: 2, goal: "The growth factor shows how fast your money multiplies. Steady growth over many years is how hundreds become millions.",
-      prompt: "Your 401(k): $500.00, $530.00, $561.80, $595.51 (years 0–3). What is the <strong>growth factor</strong>?",
-      choices: ["1.06", "0.06", "6", "30"],
-      hint: "The growth factor is what you MULTIPLY by each year: divide one year's balance by the year before.",
-      explain: "530 ÷ 500 = 1.06, and 561.80 ÷ 530 = 1.06. The growth factor is 1.06, which means a 6% annual return." },
+    { id: "i3", section: "invest", type: "mc", points: 2, goal: "An employer match is an instant 100% return. Putting in enough to get the full match is the easiest multimillionaire move there is.",
+      prompt: "Your employer <strong>matches 100%</strong> of what you put in your 401(k), up to <strong>5% of your pay</strong>. You earn <strong>$50,000</strong> a year but put in only <strong>3%</strong>. How much free match money are you leaving behind each year?",
+      choices: ["$1,000", "$1,500", "$2,500", "$0"],
+      hint: "Find the full match (5% of your pay) and the match you get now (3% of your pay). What's the difference?",
+      explain: "Full match: 5% × $50,000 = $2,500. You get 3% × $50,000 = $1,500. You leave $2,500 − $1,500 = $1,000 of free money behind every year. Put in at least 5% to get it all." },
 
     { id: "i4", section: "invest", type: "mc", points: 2, goal: "Only exponential growth can turn monthly deposits into millions. Put your retirement money where it compounds.",
       prompt: "Which grows <strong>exponentially</strong>?",
@@ -778,7 +778,7 @@ window.EXAM_SECTIONS = [
           ? `Your loan payment (<strong>${R.money(P)}</strong>) was more than your 20%, so <strong>${R.money(extra)}</strong> a month came out of wants.`
           : `Your loan payment (<strong>${R.money(P)}</strong>) came out of that 20%, and you invested the <strong>${R.money(left)}</strong> left over, plus your <strong>employer's match</strong>.`;
         return {
-          prompt: `Age ${start} to ${free}: your 20% from <strong>question ${pq.n}</strong> paid off your loans. ${loanLine} After that, you invested the full 20% plus your employer's match. Everything grew <strong>${gTxt} a year</strong> (${st ? `your ${st.expert} investment style's expected rate, after fees` : "the S&P 500's historical average"}). Your numbers are in the box below.<br><br>How much of your net worth is <strong>compound growth</strong> (money you never put in)? <em>Net worth − total money invested.</em>`,
+          prompt: `Age ${start} to ${free}: your 20% from <strong>question ${pq.n}</strong> paid off your loans. ${loanLine} After that, you invested the full 20% plus your employer's match. Everything grew <strong>${gTxt} a year</strong> (${st ? `your ${st.expert} investment style's expected rate, after fees` : "the S&P 500's historical average"}). Your numbers are in the box below.<br><br>How much of your net worth is <strong>compound growth</strong> (money you never put in)?`,
           reveal, revealLocked: `🔒 Check your answer to <strong>question ${pq.n}</strong> to open your Retirement Day numbers.`,
           answer: growth, unit: "$", decimals: 0, tol: 1, tolNote: "Answers within $1 count as correct.",
           finale: { S, P, M, match: E, E, start, free, years, put, debt: F.debt, extra, FV, L1, left, matchL },
