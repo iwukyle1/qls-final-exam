@@ -970,7 +970,11 @@
       const key = ch[c.id], opt = (optsOf(c, L) || []).find((o) => o.key === key);
       return { c, opt, delta: opt ? opt.eff(L) : 0 };
     }).flat();
-    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start; return `Your pay goes up about ${(raiseRate(c) * 100).toFixed(1)}% a year (${hasContract(c) ? "set by a union contract" : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(payAfter(c, 10)))} a year after 10 years and ${money0(Math.round(payAfter(c, yr)))} by retirement (${money0(Math.round(payReal(c, yr)))} in today's dollars). Each raise is taxed at your top tax bracket, and a big enough raise moves you into a higher one, so your take-home pay grows a little slower than your pay. Rising living costs eat into each raise too, so only the part of your raises above 3% (after taxes) adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
+    const raiseItem = { c: { id: "raise", emoji: "📈", title: "Yearly raises" }, opt: { label: (() => { const c = careerOf(), yr = L8.R - L8.start, uc = (S.choices || {}).lc_union, UNI = L8.union && (uc === "union" || uc === "non") ? L8.union : null;
+      // the union life choice sets the starting pay and the raises
+      const rate = UNI ? (uc === "union" ? UNI.rU : UNI.rN) : raiseRate(c), sal0 = UNI ? (uc === "union" ? UNI.payU : UNI.payN) : c.salary, contract = UNI ? uc === "union" : hasContract(c);
+      const pA = (y) => sal0 * careerMult(c, y) * Math.pow(1 + rate, Math.floor(y)), pR = (y) => sal0 * careerMult(c, y) * Math.pow((1 + rate) / (1 + RAISE), Math.floor(y));
+      return `Your pay goes up about ${(rate * 100).toFixed(1)}% a year (${contract ? `set by ${UNI ? "your" : "a"} union contract` : "no contract, so raises are up to your employer; prices rise about 3% a year"}), plus raises as you gain experience${isTeacher(c) ? " (the steps on a teachers' salary schedule)" : ""}: about ${money0(Math.round(pA(10)))} a year after 10 years and ${money0(Math.round(pA(yr)))} by retirement (${money0(Math.round(pR(yr)))} in today's dollars). Each raise is taxed at your top tax bracket, and a big enough raise moves you into a higher one, so your take-home pay grows a little slower than your pay. Rising living costs eat into each raise too, so only the part of your raises above 3% (after taxes) adds to what you invest.`; })() }, delta: L8.base - L8.flat, auto: true };
     const HL0 = window.EXAM_HEALTH || {}, RH = L8.retireHealth, hp = L8.health;
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
@@ -1138,10 +1142,12 @@
     $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.start ? `Starts at age ${L.start}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
-  // "Show formula" button on calculation questions (the formula stays open once shown)
+  // "Show formula" button on calculation questions (the formula stays open once shown).
+  // Only for students with the IEP / 504 formula accommodation; everyone else uses the 📐 Formula sheet and decides which formula fits.
   const openFormulas = new Set();
+  const accFormulas = () => !!(S && S.acc && S.acc.formulas);
   function formulaHelp(q) {
-    if (!q.formulaHelp) return "";
+    if (!q.formulaHelp || !accFormulas()) return "";
     const open = openFormulas.has(q.id);
     return `<div class="formula-help no-print"><button class="btn small-btn formula-q-btn" type="button" data-formula="${q.id}" aria-expanded="${open}">📐 ${open ? "Hide formula" : "Show formula"}</button><p class="formula-line" id="fm-${q.id}"${open ? "" : " hidden"}>${q.formulaHelp}</p></div>`;
   }
@@ -1174,7 +1180,7 @@
     const d = q.decimals;
     const round = d === 2 ? (q.unit === "$" ? "Round to the nearest cent." : q.unit === "%" ? "Round to the nearest hundredth of a percent." : "Round to the nearest hundredth.")
       : d === 0 ? (q.unit === "$" ? "Round to the nearest dollar." : "Round to the nearest whole number.") : `Round to ${d} decimal place${d === 1 ? "" : "s"}.`;
-    return `<p class="calc-note">🧮 ${round}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}${q.calcHelp === "ncdf" ? ` <button class="btn small-btn no-print" type="button" data-ncdf-help>❓ How to use normalcdf on the calculator</button>` : ""}</p>`;
+    return `<p class="calc-note">🧮 ${round}${q.checkWhy ? ` <strong>${q.checkWhy}</strong>` : ""}${q.calcHelp === "ncdf" && accFormulas() ? ` <button class="btn small-btn no-print" type="button" data-ncdf-help>❓ How to use normalcdf on the calculator</button>` : ""}</p>`;
   }
   function renderQ(q) {
     const st = status(q), a = S.answers[q.id];
@@ -1921,8 +1927,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("leaveBack").addEventListener("click", () => { if (needFS() && !inFS()) goFS(); setTimeout(() => backOnExam(true), 300); });
 
   // ---------- accommodations (IEP / 504), set by the teacher with the PIN ----------
-  const ACC_NAMES = { time: "extended time", breaks: "breaks", noPenalty: "no points off for leaving the exam", reduced: "fewer answer choices", fewer: "fewer questions", noCheckPen: "no points off for wrong checks", extraChecks: "extra checks", readAloud: "read aloud" };
-  const ACC_KEYS = ["breaks", "noPenalty", "reduced", "fewer", "noCheckPen", "extraChecks"];
+  const ACC_NAMES = { time: "extended time", breaks: "breaks", noPenalty: "no points off for leaving the exam", reduced: "fewer answer choices", fewer: "fewer questions", noCheckPen: "no points off for wrong checks", extraChecks: "extra checks", formulas: "formula on each calculation question", readAloud: "read aloud" };
+  const ACC_KEYS = ["breaks", "noPenalty", "reduced", "fewer", "noCheckPen", "extraChecks", "formulas"];
   function accList() { const A = (S && S.acc) || {}; const out = []; if (A.time > 1) out.push(`${A.time}× ${ACC_NAMES.time}`); ACC_KEYS.forEach((k) => A[k] && out.push(ACC_NAMES[k])); return out; }
   function applyAcc() {
     const A = (S && S.acc) || {};
