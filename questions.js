@@ -162,6 +162,10 @@ window.EXAM_STYLES = [
 ];
 window.EXAM_TAX = {
   year: 2026, STD: 16100, ssBase: 184500,
+  // Illinois: flat 4.95% after a $2,925 personal exemption (2026, Illinois Comptroller payroll bulletin 1-26).
+  // Illinois teachers pay 9% of pay (up to the 2026 Tier 2 cap of $129,192) into TRS instead of Social Security;
+  // TRS contributions come out before federal and state income tax (they're left out of federal AGI). They still pay Medicare.
+  ilExempt: 2925, trs: { rate: 0.09, cap: 129192 },
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
   federal(salary) { const ti = Math.max(0, salary - this.STD); let lo = 0, t = 0; for (const [hi, r] of this.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
   // married filing jointly (IRS Rev. Proc. 2025-32): one return for the household's combined income
@@ -216,15 +220,20 @@ window.EXAM_FINANCE = function (c) {
   const HL = window.EXAM_HEALTH, plan = HL.plans[c.healthPlan] || (c.public ? HL.plans.public : HL.plans.private);
   const health = { medical: plan.single, dental: HL.dental.single, total: plan.single + HL.dental.single, plan: c.healthPlan || (c.public ? "public" : "private") };
   const T = window.EXAM_TAX, s = c.salary, taxable = s - 12 * health.total;
-  const PR = window.EXAM_PAYROLL, federal = T.federal(taxable), fica = Math.min(taxable, T.ssBase) * PR.ss / 100 + taxable * PR.medicare / 100, state = taxable * (c.inc == null ? 0.0495 : c.inc);
+  const IL = /, IL$/.test(c.city || "Chicago, IL"), trs = IL && c.id === "teach" ? (T.trs || { rate: 0.09, cap: 129192 }) : null;
+  const rateSt = c.inc == null ? 0.0495 : c.inc, stTax = (tx) => Math.max(0, tx - (IL ? T.ilExempt || 2925 : 0)) * rateSt;
+  // Social Security + Medicare, or for an Illinois teacher TRS (9%, before federal tax) + Medicare
+  const PR = window.EXAM_PAYROLL, trsOf = (tx) => (trs ? trs.rate * Math.min(tx, trs.cap) : 0);
+  const payTax = (tx) => (trs ? trsOf(tx) : Math.min(tx, T.ssBase) * PR.ss / 100) + tx * PR.medicare / 100;
+  const federal = T.federal(taxable - trsOf(taxable)), fica = payTax(taxable), state = stTax(taxable - trsOf(taxable));
   const takeHome = Math.round((taxable - federal - fica - state) / 12 / 10) * 10;
   // take-home pay each month for any yearly salary, run through the same tax brackets (used when raises push pay up:
   // each extra dollar is taxed at your top bracket, so take-home pay grows a little slower than pay)
   // joint: married filing jointly with a spouse who earns about the same; this returns your half of the household's take-home
   // (federal tax on the combined income with the joint brackets, split in half; Social Security, Medicare, and state tax are per person)
-  const takeHomeOf = (sal, joint) => { const tx = sal - 12 * health.total, fed = joint ? T.federalMFJ(2 * tx) / 2 : T.federal(tx); return (tx - fed - (Math.min(tx, T.ssBase) * PR.ss / 100 + tx * PR.medicare / 100) - tx * (c.inc == null ? 0.0495 : c.inc)) / 12; };
-  const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12) };
-  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, startAge: p.startAge || 22 };
+  const takeHomeOf = (sal, joint) => { const tx = sal - 12 * health.total, ftx = tx - trsOf(tx), fed = joint ? T.federalMFJ(2 * ftx) / 2 : T.federal(ftx); return (tx - fed - payTax(tx) - stTax(ftx)) / 12; };
+  const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12), trs: !!trs };
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, trs: !!trs, startAge: p.startAge || 22 };
 };
 // Needs minimums rise with pay so all needs come to about 50% of take-home pay (the 50/30/20 guide): people who earn
 // more rent a nicer place, eat better, drive a better car. Housing gets 60% of the increase; the other needs share the
@@ -1158,6 +1167,43 @@ window.EXAM_CHOICES = [
         note: "You missed buying while prices were low." },
       { key: "sell", label: "Sell everything and buy back in 2 years.", eff: (L) => -((L.style ? L.style.drop : 30) / 100) * L.bal(45) * L.grow(L.R - 45),
         note: "Selling locked in the 30% loss, and you missed the recovery." },
+    ] },
+  // live with your parents for a while after school: the rent you would have paid, minus $300 a month to help at home
+  { id: "lc_parents", after: "b1", emoji: "🏡", title: "Live with your parents for a while?",
+    ask: (L) => `Your training is done and you start work at ${L.start}. Your parents say you can live at home until ${L.homeTo} if you pay them <strong>${L.m(L.at(300, L.start))} a month</strong>. Your budget's rent is about <strong>${L.m(L.rent0)} a month</strong>. What do you do?`,
+    options: [
+      { key: "out", label: "Move out right away.", eff: () => 0,
+        note: "More freedom, but rent takes a big piece of every paycheck." },
+      { key: "invest", label: `Stay home, pay my parents, and invest the rent money I save.`, eff: (L) => L.homeSave,
+        note: "A few years of saved rent, invested early, grows for decades." },
+      { key: "spend", label: "Stay home, pay my parents, and spend the rent money I save.", eff: () => 0,
+        note: "Living at home helped only if you save the money. Spending it leaves you right where you started." },
+    ] },
+  // a family member asks for money
+  { id: "lc_family", after: "s5", emoji: "🫶", title: "Family asks for help",
+    ramsey: 'Ramsey says never to cosign a loan, and that if you help family, give the money as a gift instead of a loan.',
+    orman: 'Orman says not to lend money you can’t afford to lose, and not to cosign loans.',
+    ask: (L) => `At ${L.start + 4}, your older brother's car dies and he needs one to keep his job. He asks you for <strong>${L.m(L.at(2000, L.start + 4))}</strong>, or to <strong>cosign</strong> a ${L.m(L.at(15000, L.start + 4))} car loan with him. What do you do?`,
+    options: [
+      { key: "gift", label: "Give him the money from my emergency fund as a gift, then refill the fund.", eff: (L) => -L.lump(2000, L.start + 4),
+        note: "You help, you know the cost up front, and a gift can't turn into a fight about paying it back." },
+      { key: "lend", label: "Lend him the money.", eff: (L) => -L.lump(1000, L.start + 4),
+        note: "He paid back about half. Loans to family often aren't paid back in full, so only lend what you could afford to give." },
+      { key: "cosign", label: "Cosign the car loan.", eff: (L) => (L.cosignBad ? -L.lump(9000, L.start + 5) : 0),
+        note: (L) => (L.cosignBad ? "He lost his job and stopped paying. As the cosigner, you owed the rest of the loan, and the missed payments hurt your credit score too." : "He made every payment this time. But a cosigner owes the whole loan if the borrower stops paying, and it counts against your own credit.") },
+      { key: "no", label: "Say no to money, but help in other ways (rides to work, helping him find a used car).", eff: () => 0,
+        note: "Saying no to money doesn't mean saying no to helping." },
+    ] },
+  // Illinois teachers: a pension through TRS instead of Social Security (Tier 2, for teachers hired since 2011)
+  { id: "lc_pension", after: "i4", emoji: "🍎", title: "Your teaching job comes with a pension", teacher: true,
+    ask: (L) => L.pension ? `As an Illinois teacher, you pay <strong>9% of your pay into TRS</strong> (the Teachers' Retirement System) instead of Social Security. With ${L.pension.yrs} years of teaching, your TRS pension starts at <strong>${L.pension.start}</strong>: about <strong>${L.m(L.pension.mo)} a month in today's dollars</strong> for life (2.2% for each year you teach: ${Math.round(L.pension.pct * 100)}% of your average pay in your last 8 years${L.pension.pct >= 0.75 ? ", the most TRS pays" : ""}, with a cap on how much pay counts${L.pension.start < 67 ? `, then cut 6% for each year you start before 67` : ""}). Do you still invest in a 403(b)?` : "Do you still invest for retirement on your own?",
+    options: [
+      { key: "full", label: "Yes, keep investing my full plan in a 403(b).", eff: () => 0,
+        note: "Your pension and your 403(b) together give you the most to live on." },
+      { key: "half", label: "Invest half as much, since I'll have a pension.", eff: (L) => -0.5 * (L.ownFV || 0),
+        note: "The pension helps, but it replaces only part of your pay. Investing less now means less to live on later." },
+      { key: "none", label: "Stop investing. The pension is enough.", eff: (L) => -(L.ownFV || 0) - (L.matchFV || 0),
+        note: "Most pensions don't replace your whole paycheck, and you have no savings for emergencies or extras in retirement." },
     ] },
 ];
 
