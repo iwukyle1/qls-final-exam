@@ -853,3 +853,6 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .backup-box textarea{width:100%;font-family:ui-monospace,monospace;font-size:12px;box-sizing:border-box}
 .backup-box .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .backup-box .backup-ok{display:block;font-weight:600;margin:6px 0}
+
+.lang-row { margin: 6px 0; }
+@media print { .lang-row, #mobileNote { display: none !important; } }
