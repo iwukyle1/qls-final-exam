@@ -370,7 +370,11 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "d2", section: "budget", type: "budget", points: 5, goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
+    { id: "d2", section: "budget", type: "budget", points: 5,
+      buffett: "Pay yourself first. Decide how much you'll save and invest, take it out right away, and spend only what's left. Stay away from high-interest debt like credit cards.",
+      edelman: "Save at least 10% to 15% of every paycheck for the future, and set it up to happen automatically. Keep some cash for emergencies, and live below your means.",
+      ramsey: "Make a zero-based budget: give every dollar a job before the month starts. Cover the four walls first (food, housing, utilities, and transportation), build a starter emergency fund, then attack your debt.",
+      orman: "Needs come before wants. Build an emergency fund big enough to cover about 8 months of living costs, and never carry a credit card balance you can't pay off.", goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
       gen(R) {
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
         const saveMin = Math.ceil(F.takeHome * B0.saveShare), efMin = Math.ceil(F.takeHome * (B0.efShare || 0.05));
