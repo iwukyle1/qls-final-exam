@@ -1,6 +1,7 @@
 /* =====================================================================
    Live numbers for the life choices: mortgage rates, home values and rents,
-   car payments, and inflation. This file is updated automatically once a month
+   car payments, and inflation (monthly), plus tax brackets and payroll (FICA) tax rates
+   (every July 1). The formula sheets read these too. This file is updated automatically
    by .github/workflows/update-data.yml (scripts/update-data.mjs). If an update
    can't reach a source, the last good numbers stay. You can also edit by hand.
    cpiFactor: prices now ÷ prices in the base month (Sept 2026). The exam multiplies
@@ -11,6 +12,7 @@ window.EXAM_DATA = {
   "updated": "2026-12-12",
   "cpiFactor": 1.0027,
   "cpiBase": "2026-09",
+  "payroll": { "year": 2026, "ss": 6.2, "medicare": 1.45, "ssBase": 184500, "source": "SSA" },
   "mortgage": {
     "rate30": 7.23,
     "rate15": 6.51,
