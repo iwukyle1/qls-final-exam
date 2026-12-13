@@ -348,7 +348,7 @@
     return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
       <tr><td>🏠 Needs (rent, food, transportation, insurance, phone, health care)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
       <tr><td>🎉 Wants</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
-      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table>`;
+      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table><p class="muted small">The 50/30/20 split is only a guide. To go on, you only need the minimums in the 4 rules.</p>`;
   }
   // Question 7 gate: students can't move past the budget question until every minimum is met
   // (each need, the loan payment, savings & investing, and the emergency fund)
