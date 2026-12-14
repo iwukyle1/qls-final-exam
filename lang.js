@@ -18,6 +18,8 @@
     document.querySelectorAll("[data-lang-toggle]").forEach((b) => { b.textContent = ES ? "🌐 English" : "🌐 Español"; b.setAttribute("translate", "no"); b.classList.add("notranslate"); });
     document.querySelectorAll("[data-lang-note]").forEach((n) => { n.setAttribute("translate", "no"); n.classList.add("notranslate"); n.textContent = ES ? "Traducción automática de Google: puede tener errores. Los números no cambian." : ""; });
     document.querySelectorAll("code, kbd, .calc-panel, .calc-keys").forEach((el) => el.setAttribute("translate", "no"));
+    // student privacy (Illinois SOPPA): the printout (it has the student ID) and save codes are never sent to Google Translate
+    document.querySelectorAll("#printSheet, textarea, input").forEach((el) => { el.setAttribute("translate", "no"); el.classList.add("notranslate"); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", label); else label();
   if (!ES) return;
