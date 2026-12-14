@@ -449,7 +449,8 @@
       const pts = qs.reduce((s, q) => s + q.points, 0);
       html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
-      html += qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map(choiceCard).join("")).join("");
+      html += PAGE_DAY === 1 ? qs.map(renderQ).join("") + d1Order().filter((x) => x.kind === "lc" && x.sec === sec.id).map((x) => choiceCard(x.c)).join("")
+        : qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map(choiceCard).join("")).join("");
       html += `</section>`;
     });
     $("exam").innerHTML = html;
@@ -762,6 +763,7 @@
     // invests the full 20% plus the employer match. After you marry, everything is shared: your Retirement Day counts
     // your half of what the two of you invest, minus your half of shared costs (the wedding, kids, family health care).
     const spDebt = { loan: SPOUSE_DEBT.loan * K * up(mAge, 18), card: SPOUSE_DEBT.card * K * up(mAge, 18) };
+    const spPay = ["avalanche", "snowball", "min"].includes(ch.spPay) ? ch.spPay : "avalanche", spMatch = ch.lc_match === "yes";
     const mkSpInv = (withLeave) => {
       const out = [], k0 = Math.round(mAge * 12), kN = Math.round(R * 12), rl = SPOUSE_DEBT.loanRate / 12, rc = SPOUSE_DEBT.cardRate / 12;
       const pmt = spDebt.loan * rl / (1 - Math.pow(1 + rl, -120));
@@ -775,10 +777,23 @@
         const age = k / 12, s = sS(age);
         if (lb > 0.005 || cb > 0.005) {
           lb *= 1 + rl; cb *= 1 + rc;
-          const lp = Math.min(lb, pmt, s); lb -= lp; let left = s - lp; // the loan's monthly payment first
-          const cp = Math.min(cb, left); cb -= cp; left -= cp; // then everything else to the card until it's gone
+          // the minimum on each debt first: the loan's 10-year payment, and the card's usual minimum
+          // (the interest plus 1% of the balance, at least $25)
+          let left = s;
+          const lp = Math.min(lb, pmt, left); lb -= lp; left -= lp;
+          const cm = Math.min(cb, Math.max(25, cb * (rc + 0.01)), left); cb -= cm; left -= cm;
+          // avalanche: everything else to the highest interest rate first; snowball: to the smallest balance first.
+          // minimum only: everything else gets invested instead
+          let inv = 0;
+          if (spPay !== "min") {
+            // if you chose to get your employer's match while paying off loans, your spouse does the same
+            if (spMatch) { inv = Math.min(left, E * payUp(payAge(age))); left -= inv; }
+            const cardFirst = spPay === "snowball" ? cb <= lb : SPOUSE_DEBT.cardRate >= SPOUSE_DEBT.loanRate;
+            for (const d of cardFirst ? ["c", "l"] : ["l", "c"]) { if (d === "c") { const x = Math.min(cb, left); cb -= x; left -= x; } else { const x = Math.min(lb, left); lb -= x; left -= x; } }
+          }
           if (lb <= 0.005 && cb <= 0.005 && paid == null) paid = age + 1 / 12;
-          out.push(left + Math.min(left, E * payUp(payAge(age)))); // whatever is left of the 20% gets invested, with the match
+          inv += left;
+          out.push(inv + Math.min(inv, E * payUp(payAge(age)))); // what gets invested, with the employer's match
         } else out.push(s + Math.min(s, E * payUp(payAge(age))));
       }
       return { at: (age) => out[Math.round(age * 12) - k0] || 0, paid: paid == null ? mAge : paid, pmt };
@@ -828,7 +843,7 @@
     const spouseShare = married ? gsum(hInt(true, true), mAge, R) : 0;
     // what you invested on your own before the wedding, grown to Retirement Day (that part of your half is yours alone)
     const preWed = married ? gsum(hInt(true, true), Math.min(L.start, mAge), mAge) : 0;
-    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, preWed, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt, spIncome: married ? F.salary * payUp(mAge) : 0 };
+    L.fam = { married, mAge, kids, kAges, spouse, marry: married ? hM - L.base : 0, kids$: hK - hM, spouseShare, preWed, spDebt, spPaid: spInv.paid, spPmt: spInv.pmt, spPay, spMatch, spPayPicked: !!ch.spPay, spIncome: married ? F.salary * payUp(mAge) : 0 };
     L.careMo = careCost(); L.kidMo = kidCost();
     // vacations: what wants can't cover comes out of investing (married: your half of the household's trips)
     L.vacEff = (yrs) => -gsum((age) => { if (age < L.start) return 0; const wed = married && age >= mAge; return Math.max(0, L.vacHH(age, yrs) - L.vacFromWants(age, yrs)) * (wed ? 0.5 : 1); }, L.start, R);
@@ -994,7 +1009,7 @@
       const pmiMonths = term === 15 ? 48 : 108; // about how long until you own 20% of the home
       const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
       const yrs = R - hAge, equity = priceB * Math.pow(1 + RAISE, yrs) - bal(Math.round(yrs * 12));
-      H.pmt = pmt; H.monthly = cost(hAge); H.equity = equity; H.buyBudget = baseRent(hAge);
+      H.pmt = pmt; H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + RAISE, yrs); H.mortLeft = bal(Math.round(yrs * 12)); H.share = sh(R - 0.01); H.buyBudget = baseRent(hAge);
       H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Upkeep and repairs", priceB * maint / 12]]
         .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
       H.down = priceB * 0.13;
@@ -1040,7 +1055,7 @@
     L.home = H;
     // snowball vs. avalanche: what paying the smallest balance first costs you, compared with the highest rate first
     L.snowCost = -Math.max(0, L.snow.budget + L.snow.rent + L.snow.home);
-    L.debtCount = 1 + (L.card.gap > 0 || H.rentGap > 0 || (H.buying && H.gap > 0) ? 1 : 0) + (L.fam.married ? 2 : 0);
+    L.debtCount = 1 + (L.card.gap > 0 || H.rentGap > 0 || (H.buying && H.gap > 0) ? 1 : 0);
     // ---------- realism: 401(k) limit, taxes in retirement, Social Security, fees, lifestyle creep, shocks ----------
     {
       const RT = window.EXAM_RETIRE || {}, lim = RT.limit || { base: 24500, c50: 8000, c6063: 11250 };
@@ -1095,7 +1110,7 @@
       // lifestyle creep: spend a share of every raise above prices instead of investing it
       L.creep = (sh) => -gsum((age) => { if (age < L.start) return 0; const cu = colUp(age), realUp = L.th(age) / (T0 * cu), s = L.Sat(age), x = Math.min(s, Exp0 * cu * sh * Math.max(0, realUp - 1)), e = E * payUp(age), s2 = s - x; return (s + Math.min(s, e)) - (s2 + Math.min(s2, e)); }, L.start, R);
       // car repair a few years into your career
-      L.carAge = Math.min(R - 1, Math.max(L.start + 3, 30));
+      L.carAge = Math.min(R - 1, Math.max(L.free + 3, 30)); // a few years after you buy the car you need for work
       // out of work at 55 for 8 months, then a job that pays 10% less
       // only some workers: about 28% of stable, longtime workers are laid off between 50 and retirement (ProPublica and
       // the Urban Institute, 2018, Health and Retirement Study); this student's luck decides
@@ -1119,7 +1134,7 @@
     const G = styleRate(), L8 = lifePlan(G); if (!L8) return null; // your 401(k) grows at your investment style's rate
     const ch = S.choices || {}, L = L8;
     const order = (id) => QALL.findIndex((q) => q.id === id);
-    const items = CHOICES.slice().filter(showChoice).sort((x, y) => order(x.after) - order(y.after)).map((c) => {
+    const items = CHOICES.slice().filter(showChoice).sort((x, y) => d1Age(x) - d1Age(y) || D1_AGES.indexOf(x.id) - D1_AGES.indexOf(y.id) || order(x.after) - order(y.after)).map((c) => {
       if (c.hustle) {
         if (!ch.hustle) return { c, opt: null, delta: 0 };
         const H = L.hustle;
@@ -1183,6 +1198,18 @@
     const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
     return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
   }
+  // Retirement Day net worth (your half if married) for each value of a sub-choice, like how to pay off your spouse's debts
+  const nwCache = { key: "", map: {} };
+  function nwByChoice(field, keys) {
+    const ck = JSON.stringify([S.choices, S.career, S.retireAge, S.custom, S.city]);
+    if (nwCache.key !== ck) { nwCache.key = ck; nwCache.map = {}; }
+    const mk = field + "|" + keys.join(",");
+    if (nwCache.map[mk]) return nwCache.map[mk];
+    const saved = S.choices || {}, out = {};
+    try { keys.forEach((k) => { S.choices = Object.assign({}, saved, { [field]: k }); const r = lifeResult(); out[k] = r ? netWorth(r).nw : 0; }); }
+    finally { S.choices = saved; }
+    return (nwCache.map[mk] = out);
+  }
   // after a choice is locked in: what every option would have done to Retirement Day, so students can see which is best
   const cmpCache = { key: "", map: {} };
   function optionDeltas(field, itemId, keys) {
@@ -1234,7 +1261,8 @@
     // the result on Retirement Day stays hidden until the student locks in the choice
     const fin = lock || !!(ch.final && ch.final[c.id]), dis = fin ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const effect = !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
+    const needSp = c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked;
+    const effect = !fin && needSp ? `<p class="lc-effect muted">Choose how you'll pay off your spouse's debts, then lock in your choice.</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
       : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`;
     let body = "";
     if (c.home && L) {
@@ -1312,7 +1340,16 @@
           <ul><li>💼 <strong>Income:</strong> about ${L.m(Fm.spIncome)} a year, about what you earn.</li>
           <li>🎓 <strong>College debt:</strong> ${L.m(Fm.spDebt.loan)} in student loans at ${pct(SPOUSE_DEBT.loanRate)} interest, about ${L.m(Fm.spPmt)} a month for 10 years.</li>
           <li>💳 <strong>Credit card debt:</strong> ${L.m(Fm.spDebt.card)} at ${pct(SPOUSE_DEBT.cardRate)} interest.</li></ul>
-          <p>Each month, your spouse's savings make the student loan payment, and the rest goes to the credit card until it's paid off (it costs the most). After that, they invest what's left, plus their employer's match.${Fm.spPaid > Fm.mAge + 0.05 ? ` Both debts are paid off by about age ${Math.ceil(Fm.spPaid)}, and then your spouse invests their full savings.` : ""}</p></div>`;
+</div>`;
+        const SPO = [["avalanche", "🏔️ Avalanche: pay the minimum on both, and put everything else on the highest interest rate first (the credit card), then the student loan."], ["snowball", "⛄ Snowball: pay the minimum on both, and put everything else on the smallest balance first, then the next one."], ["min", "🐢 Minimum payments only: pay just the minimum on each debt every month, and invest the rest."]];
+        const sp = Fm.spPayPicked ? Fm.spPay : "";
+        body += `<p class="lc-q"><strong>How will you and your spouse chip away at your spouse's debts?</strong></p><div class="lc-options">${SPO.map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spPay" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+        if (sp) body += `<p class="muted">${sp === "min" ? `Paying only the minimums, the student loan is gone in 10 years, but the credit card minimum shrinks as the balance does, so the card takes much longer and costs a lot more interest. Meanwhile your spouse invests what's left, plus their employer's match.` : `Until the debts are gone, ${Fm.spMatch ? "your spouse invests just enough to get their employer's full match (like you chose to), and the rest of their savings goes to the debts" : "all of your spouse's savings go to the debts, so your spouse doesn't invest yet (like you, they skip the employer's match while paying off debt)"}.${Fm.spDebt.card <= Fm.spDebt.loan ? " The credit card is both the smallest balance and the highest interest rate, so snowball and avalanche work the same here." : ""}`}${Fm.spPaid > Fm.mAge + 0.05 ? ` Both debts are paid off by about age ${Math.ceil(Fm.spPaid)}, and then your spouse invests their full savings plus their employer's match.` : ""}</p>`;
+        if (fin && Fm.spPayPicked) {
+          const nw = nwByChoice("spPay", SPO.map(([k]) => k)), gr = Math.round(L.i * 1200 * 10) / 10;
+          if (nw.min > Math.max(nw.avalanche, nw.snowball) + 1) body += `<p class="muted small">Why does paying only the minimums come out ahead here? Your investments are expected to grow about ${gr}% a year, and the student loan costs only ${(SPOUSE_DEBT.loanRate * 100).toFixed(2)}%, so paying it off early earns less than investing. The ${(SPOUSE_DEBT.cardRate * 100).toFixed(2)}% credit card is the opposite: it costs more than investing earns. In real life, many people do both: pay off the credit card fast, then invest instead of paying extra on a low-interest loan.</p>`;
+          body += `<div class="lc-compare"><p class="lc-q"><strong>📊 Your half of your household's net worth on Retirement Day with each way:</strong></p><table class="cmp-table"><tbody>${SPO.map(([k, t]) => `<tr class="${k === sp ? "cmp-mine" : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? " cmp-best" : ""}"><td>${t.split(":")[0]}${k === sp ? ' <span class="cmp-tag">your choice</span>' : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? ' <span class="cmp-tag best">best for retirement</span>' : ""}</td><td class="num">${nw[k] < 0 ? "−" : ""}${L.m(Math.abs(nw[k]))}</td></tr>`).join("")}</tbody></table></div>`;
+        }
       }
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
@@ -1622,11 +1659,28 @@
   const day2Gate = () => PAGE_DAY === 2 && !!S && !!S.started && !S.locked && !S.day2Ready;
   const inDay1 = () => PAGE_DAY === 1;
   const isCalcQ = (q) => !!q && (q.type === "num" || q.type === "budget");
+  // Day 1 goes in order of age: the budget (your plan for life) first, then each life choice at the age it happens.
+  // Ages come from the career only (when training ends and the standard 10-year loan payoff), so the order never
+  // changes while a student works. Choices whose age the student picks (marriage, kids) use the usual ages.
+  const D1_AGES = ["lc_hustle", "lc_union", "lc_parents", "lc_roth", "lc_match", "lc_efund", "lc_pension", "lc_cards", "lc_bet", "lc_home", "lc_vacation", "lc_payoff", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  function d1Age(c) {
+    const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
+    const A = { lc_hustle: 18, lc_union: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
+      lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: free, lc_bill: free + 2, lc_marry: 28, lc_kids: 28, lc_insure: 28, lc_tip: 30,
+      lc_carfix: Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: 40, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
+    return A[c.id] != null ? A[c.id] : 30;
+  }
+  function d1Order() {
+    const bq = Q.find(isD1Q), bi = Math.max(0, SECTIONS.findIndex((x) => x.id === (bq ? bq.section : "budget")));
+    const secAt = (age) => { let k = bi; SECTIONS.forEach((x, j) => { if (j > bi && x.id !== "retire" && x.age <= age) k = j; }); return SECTIONS[k].id; };
+    const rank = (c) => { const r = D1_AGES.indexOf(c.id); return r < 0 ? 99 : r; };
+    const cards = CHOICES.filter(showChoice).map((c) => ({ c, age: d1Age(c) })).sort((a, b) => a.age - b.age || rank(a.c) - rank(b.c));
+    return [...(bq ? [{ kind: "q", id: bq.id, sec: bq.section, q: bq, day: 1 }] : []), ...cards.map((x) => ({ kind: "lc", id: x.c.id, sec: secAt(x.age), c: x.c, day: 1, age: x.age }))];
+  }
   function buildSteps() {
     STEPS = [];
     if (PAGE_DAY === 1) {
-      SECTIONS.forEach((sec) => Q.filter((q) => q.section === sec.id).forEach((q) =>
-        [...(isD1Q(q) ? [{ kind: "q", id: q.id, sec: sec.id, q, day: 1 }] : []), ...CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map((c) => ({ kind: "lc", id: c.id, sec: sec.id, c, day: 1 }))].forEach((x) => STEPS.push(x))));
+      d1Order().forEach((x) => STEPS.push(x));
       STEPS.push({ kind: "day1", id: "day1", sec: SECTIONS[0].id, day: 1 });
       return;
     } else if (PAGE_DAY === 2) {
@@ -1922,6 +1976,25 @@
       }
     }
     h += `<p class="finale-net${FV < 0 ? " in-debt" : ""}">Your ${hh ? "half of your household's " : ""}net worth on Retirement Day${chosen.length ? ", with your life choices" : ""}: <strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong>${FV >= 2e6 ? " — a <strong>multimillionaire</strong>! 🎉" : FV >= 1e6 ? " — a millionaire! 🎉" : FV < 0 ? " — <strong>in debt</strong>" : ""}</p>`;
+    // net worth = what you own − what you owe, on Retirement Day
+    if (LR) {
+      const L = LR.L, H = L.home || {}, own = [], owe = [];
+      const homeKept = H.buying && H.value && !(H.card && H.card.sold != null);
+      if (homeKept) { own.push(["🏠 Your home" + (H.share < 1 ? " (your half)" : ""), H.value * H.share]); if (H.mortLeft > 0.5) owe.push(["🏠 Mortgage still owed" + (H.share < 1 ? " (your half)" : ""), H.mortLeft * H.share]); }
+      const ef = L.efBal ? L.efBal(R) : 0; if (ef > 0.5) own.push(["🛟 Emergency fund (money market)", ef]);
+      const cards = ((L.card && L.card.left) || 0) + ((H.rentCard && H.rentCard.left) || 0) + ((H.card && H.card.left) || 0);
+      if (cards > 0.5) owe.push(["💳 Credit card still owed", cards]);
+      const sumOwn = own.reduce((t, x) => t + x[1], 0), sumOwe = owe.reduce((t, x) => t + x[1], 0);
+      let inv = FV - sumOwn + sumOwe;
+      if (inv < 0) { owe.push(["💸 Other money you borrowed to keep up", -inv]); inv = 0; }
+      own.unshift([`📈 401(k) and other investments${hh ? " (your half)" : ""}`, inv]);
+      const tot = (a) => a.reduce((t, x) => t + x[1], 0), row = (x, neg) => `<tr><td>${x[0]}</td><td class="num">${neg ? "−" : ""}${d0(x[1])}</td></tr>`;
+      h += `<div class="finale-pkg"><p class="finale-pkg-h">🧮 Your net worth on Retirement Day = what you own − what you owe</p>
+        <table class="lc-table"><tbody><tr><th colspan="2">What you own</th></tr>${own.map((x) => row(x)).join("")}<tr><td><strong>Total you own</strong></td><td class="num"><strong>${d0(tot(own))}</strong></td></tr>
+        <tr><th colspan="2">What you owe</th></tr>${owe.length ? owe.map((x) => row(x, true)).join("") : `<tr><td>Nothing. You're debt-free! 🎉</td><td class="num">$0</td></tr>`}<tr><td><strong>Total you owe</strong></td><td class="num"><strong>${tot(owe) > 0.5 ? "−" : ""}${d0(tot(owe))}</strong></td></tr></tbody>
+        <tfoot><tr><td><strong>Your ${hh ? "half of your household's " : ""}net worth</strong></td><td class="num"><strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong></td></tr></tfoot></table>
+        <p class="muted small">${L.pension ? "Your TRS pension isn't" : "Social Security isn't"} counted here. It pays you every month in retirement, but it isn't money you own today.</p></div>`;
+    }
     if (hh && FV > -1) {
       const sp = spouseHalf(LR, FV), both = FV + sp;
       h += `<div class="finale-pkg"><p class="finale-pkg-h">💍 You and your spouse's final retirement package</p>
