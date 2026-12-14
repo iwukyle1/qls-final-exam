@@ -617,8 +617,19 @@
     // car cycles from the age your loans are paid off until retirement (2026 U.S. average payments, rising 3% a year)
     const CAR = { used: { pay: CARPAY.used, years: 5, cycle: 8 }, new: { pay: CARPAY.new, years: 6, cycle: 10 }, lease: { pay: CARPAY.lease, years: 3, cycle: 3 } };
     L.carPay = CARPAY; L.K = K; L.mort = MORT; L.data = DATA; L.monthName = monthName;
-    const carPay = (k, age) => { const c = CAR[k], y = (age - f.free) % c.cycle; return y < c.years ? c.pay * up(age, 18) : 0; };
-    L.carCost = (k) => gsum((age) => carPay(k, age) - carPay("used", age), f.free, R);
+    // every car: you get a new one every "cycle" years, and car prices rise 3% a year, so each car costs more than the
+    // last. The payment is set when you get the car and stays the same until it's paid off. Every payment comes out
+    // of what you invest (your budget's transportation line covers gas and upkeep, not a car payment).
+    const carBuyAge = (k, age) => { const c = CAR[k]; return f.free + Math.floor((age - f.free) / c.cycle + 1e-9) * c.cycle; };
+    const carPay = (k, age) => { const c = CAR[k], y = (age - f.free) % c.cycle; return y < c.years ? c.pay * up(carBuyAge(k, age), 18) : 0; };
+    L.carPayAt = (k, age) => CAR[k].pay * up(age, 18);
+    // once you're married, your spouse needs a car too (the same plan as yours, starting at the wedding), and you share
+    // the cost of both cars: your half
+    const spCarPay = (k, age, m) => { const c = CAR[k], y = (age - m) % c.cycle; return y < c.years ? c.pay * up(m + Math.floor((age - m) / c.cycle + 1e-9) * c.cycle, 18) : 0; };
+    L.carCost = (k) => { const Fm = L.fam || {}, m = Fm.married ? Fm.mAge : null;
+      return gsum((age) => { const own = age >= f.free ? carPay(k, age) : 0;
+        return m != null && age >= m && !(L.divorced && age >= L.divAge) ? 0.5 * (own + spCarPay(k, age, m)) : own; }, Math.min(f.free, m != null ? m : f.free), R); };
+    L.carCount = (k) => Math.ceil((R - f.free) / CAR[k].cycle);
     // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
     L.at = (amt, age) => amt * K * up(age, 18);
     L.lump = (amt, age) => (age < R ? amt * K * up(age, 18) * grow(R - age) : 0);
@@ -729,6 +740,28 @@
     L.snow = { budget: budgetCard("snowball").cost - L.card.cost, rent: 0, home: 0 }; // extra cost of the snowball method
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
+    // the plan type the student picks. The rest of the exam's health costs are for a typical (PPO) plan; an HMO or a
+    // high-deductible plan with an HSA changes your share of the premium and what you spend on care, compared with that.
+    //   prem: your share of the premium; oop: what you spend on care; ded: the deductible (single, today's dollars);
+    //   tax: an HSA pays medical bills with money that's never taxed (about 25% saved: income tax + FICA)
+    const HPLAN = { ppo: { prem: 1, oop: 1, ded: 1700, tax: 0 }, hmo: { prem: 0.9, oop: 0.75, ded: 1200, tax: 0 }, hsa: { prem: 0.65, oop: 1.35, ded: 3300, tax: 0.25, seed: 3000 } };
+    L.hp = {
+      prem: (k, age) => F.health.medical * HPLAN[k].prem * Math.pow(1 + HL.growth.premium, Math.max(0, age - L.start)),
+      oop: (k, age) => HL.oop * K * HPLAN[k].oop * Math.pow(1 + HL.growth.oop, Math.max(0, age - L.start)),
+      ded: (k) => Math.round(HPLAN[k].ded * K / 50) * 50,
+      // your employer puts money into your HSA every year (rising with prices like everything else)
+      seed: (k, age) => (HPLAN[k].seed || 0) / 12 * Math.pow(1 + RAISE, Math.max(0, age - L.start)),
+      // what you save each month compared with a PPO (negative = it costs more), grown to Retirement Day
+      // marriage and a new baby let you switch plans (a "qualifying life event"); "keep" stays on the plan you had
+      planAt: (k0, age) => { const c = (S && S.choices) || {}, Fm = L.fam || {}; let k = k0;
+        if (Fm.married && age >= Fm.mAge && HPLAN[c.hplanWed]) k = c.hplanWed;
+        if (Fm.kids && age >= Math.min(...Fm.kAges) && HPLAN[c.hplanKids]) k = c.hplanKids;
+        return k; },
+      // married with kids at home: the family plan costs more, so the difference between plans is bigger (your half)
+      famF: (age) => { const Fm = L.fam || {}; return Fm.married && age >= Fm.mAge && (Fm.kAges || []).some((b) => age >= b && age - b < 18) ? HP.family / HP.single / 2 : 1; },
+      diff: (k, age) => (L.hp.prem("ppo", age) - L.hp.prem(k, age)) * L.hp.famF(age) + (L.hp.oop("ppo", age) - L.hp.oop(k, age) * (1 - HPLAN[k].tax)) + L.hp.seed(k, age),
+      eff: (k0) => gsum((age) => L.hp.diff(L.hp.planAt(k0, age), age), L.start, R),
+    };
     // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
     const hc = (age) => { const t = Math.max(0, age - L.start), pay = payUp(age);
       return Math.max(0, F.health.medical * (Math.pow(1 + HL.growth.premium, t) - pay) + F.health.dental * (Math.pow(1 + RAISE, t) - pay) + HL.oop * K * (Math.pow(1 + HL.growth.oop, t) - pay)); };
@@ -833,7 +866,11 @@
         inv -= Math.max(0, kc - wantsNow);
       }
       // a spouse at home goes on your health and dental plan (family coverage costs more than single)
-      if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
+      // family coverage: a spouse at home goes on your plan, and once you're married with kids at home, the whole family
+      // needs a family plan instead of two single plans (family coverage costs more)
+      const gP = Math.pow(1 + HL.growth.premium, Math.max(0, age - 18));
+      if (useKids && spouseHome(age)) inv -= (HP.family - HP.single + HL.dental.family - HL.dental.single) * gP;
+      else if (useKids && wed && kAges.some((b) => age >= b && age - b < 18)) inv -= Math.max(0, HP.family - 2 * HP.single + HL.dental.family - 2 * HL.dental.single) * gP;
       // kids can cost more than you invest: then the extra comes out of your savings (a negative month)
       return (useKids && kAges.length ? inv : Math.max(0, inv)) * (wed ? 0.5 : 1); // married: your half of the household
     };
@@ -854,7 +891,7 @@
       // from the divorce on: your own paycheck and costs instead of your half of the household (you keep your half of what you built)
       L.divorceEff = (legal) => -Math.max(0, gsum(hYou, L.divAge, R) - gsum(L.Mat, L.divAge, R)) - L.lump(legal, L.divAge); }
     // health care in retirement: Medicare starts at 65; Fidelity's 2026 estimate for costs Medicare doesn't cover
-    // (grown 5% a year to your retirement). Retiring before 65 means buying your own coverage until Medicare.
+    // (grown with premiums to your retirement). Retiring before 65 means buying your own coverage until Medicare.
     {
       const RE = HL.retire, g = (age) => Math.pow(1 + HL.growth.premium, Math.max(0, age - 18)), ppl = married ? 2 : 1;
       const bridgeYrs = Math.max(0, RE.medicareAge - R), bridge = bridgeYrs * (HL.fullSingle + (HL.fullDental || 0) + HL.oop * 12 * K) * ppl * g(R);
@@ -1198,6 +1235,13 @@
     const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
     return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
   }
+  // marriage or a new baby: a chance to switch health plans
+  function hplanSwitch(field, L, age, why, dis) {
+    const ch = S.choices || {}, cur = ch[field] || "keep", P = { ppo: "🅿️ PPO", hmo: "🏥 HMO", hsa: "💰 High-deductible plan with an HSA" };
+    const now = L.hp.planAt(ch.lc_hplan || "ppo", age - 0.01), f = L.hp.famF(age + 0.01);
+    const opts = [["keep", `Keep my plan (${P[now] || "PPO"})`]].concat(Object.keys(P).filter((k) => k !== now).map((k) => [k, `Switch to the ${P[k]} (about ${L.m(L.hp.prem(k, age) * (f > 1 ? f * 2 : 1))} a month${f > 1 ? " for the family plan" : ""})`]));
+    return `<p class="lc-q"><strong>🩺 ${why} You can switch health insurance plans now. Which plan will you use?</strong></p><div class="lc-options">${opts.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${field}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+  }
   // Retirement Day net worth (your half if married) for each value of a sub-choice, like how to pay off your spouse's debts
   const nwCache = { key: "", map: {} };
   function nwByChoice(field, keys) {
@@ -1316,6 +1360,7 @@
         const sp = ch.spouse || "work";
         body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work at the same pay they had when they left (no raises while away)."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
+      if (F && F.kids) body += hplanSwitch("hplanKids", L, Math.min(...F.kAges), "Having a baby is a life event.", dis);
       if (F && F.kids) {
         const kp = ch.kidPay || "invest";
         body += `<p class="lc-q"><strong>Kids cost about ${L.m(L.kidMo)} a month each${L.careMo ? `, plus ${L.m(L.careMo)} a month for child care until age 5 if no parent stays home` : ""}. How will you pay for it?</strong> Your budget has about ${L.m((L.bud.wants || 0) * (F.married ? 2 : 1))} a month in wants${F.married ? " for the two of you" : ""}.</p><div class="lc-options">${KID_PAY_OPTS.map(([k, t]) => `<label class="lc-opt${kp === k ? " picked" : ""}"><input type="radio" name="lcs-kidPay" value="${k}"${kp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
@@ -1332,6 +1377,11 @@
     } else if (!c.hustle && !c.home) {
       body = `<div class="lc-options">${optsOf(c, L).map((o) => `<label class="lc-opt${key === o.key ? " picked" : ""}"><input type="radio" name="lc-${c.id}" value="${o.key}"${key === o.key ? " checked" : ""}${dis}> <span>${typeof o.label === "function" ? o.label(L) : o.label}</span></label>`).join("")}</div>`;
       // a second question on the same card (like where you'll go on vacation)
+      if (c.hplan && L) body = `<div class="hplan-info">${[
+        ["ppo", "🅿️ PPO (Preferred Provider Organization)", "You can see any doctor or specialist you want, with no referral. Doctors in the plan's network cost less, and doctors outside it are still partly covered.", ["See any doctor or specialist, no referral needed", "Some coverage outside the network, even when you travel", "Most common plan: about half of workers have one"], ["Highest premium of the three", "Out-of-network care can cost a lot more"]],
+        ["hmo", "🏥 HMO (Health Maintenance Organization)", "You pick a primary care doctor who handles most of your care and refers you to specialists. You must use doctors in the plan's network, except in an emergency.", ["Lower premium than a PPO", "Low copays and a lower deductible, so fewer surprise bills", "Your primary doctor coordinates your care"], ["You need a referral to see a specialist", "No coverage outside the network, except emergencies", "Fewer doctors to choose from"]],
+        ["hsa", "💰 High-deductible PPO with an HSA (Health Savings Account)", "A PPO with a low premium and a high deductible. You can put money in an HSA tax-free, use it for medical bills tax-free, and invest what you don't use. It's yours to keep, even if you change jobs.", ["Lowest premium", "Your employer puts $3,000 a year into your HSA, which covers most of the deductible", "Triple tax break: money goes in, grows, and comes out tax-free for medical bills", "Unused HSA money keeps growing for retirement"], ["You pay much more before the plan pays, so one bad year can cost thousands", "People sometimes skip care they need to avoid the cost", "You need an emergency fund to cover the deductible"]],
+      ].map(([k, h, d, plus, minus]) => `<details class="hplan"><summary>ℹ️ ${h}</summary><p>${d}</p><p class="hplan-cost">💲 <strong>Your cost to start:</strong> about ${L.m(L.hp.prem(k, L.start))} a month for your share of the premium, a ${L.m(L.hp.ded(k))} deductible, and about ${L.m(L.hp.oop(k, L.start))} a month for care in a typical year${k === "hsa" ? ` (paid from your HSA, so about 25% less after taxes). Your employer adds <strong>$3,000 a year</strong> to your HSA` : ""}.</p><p><strong>✅ Pluses</strong></p><ul>${plus.map((x) => `<li>${x}</li>`).join("")}</ul><p><strong>⚠️ Minuses</strong></p><ul>${minus.map((x) => `<li>${x}</li>`).join("")}</ul></details>`).join("")}</div>` + body;
       if (c.sub && L) { const sv = ch[c.sub.key] || c.sub.def; body += `<p class="lc-q"><strong>${c.sub.q}</strong></p><div class="lc-options">${c.sub.opts.map(([k, t]) => `<label class="lc-opt${sv === k ? " picked" : ""}"><input type="radio" name="lcs-${c.sub.key}" value="${k}"${sv === k ? " checked" : ""}${dis}> <span>${typeof t === "function" ? t(L) : t}</span></label>`).join("")}</div>`; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.fam.married) {
@@ -1351,6 +1401,7 @@
           body += `<div class="lc-compare"><p class="lc-q"><strong>📊 Your half of your household's net worth on Retirement Day with each way:</strong></p><table class="cmp-table"><tbody>${SPO.map(([k, t]) => `<tr class="${k === sp ? "cmp-mine" : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? " cmp-best" : ""}"><td>${t.split(":")[0]}${k === sp ? ' <span class="cmp-tag">your choice</span>' : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? ' <span class="cmp-tag best">best for retirement</span>' : ""}</td><td class="num">${nw[k] < 0 ? "−" : ""}${L.m(Math.abs(nw[k]))}</td></tr>`).join("")}</tbody></table></div>`;
         }
       }
+      if (c.id === "lc_marry" && L && L.fam.married) body += hplanSwitch("hplanWed", L, L.fam.mAge, "Getting married is a life event.", dis);
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
         body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise about 3% a year). How will you pay for it?</strong></p>
@@ -1662,10 +1713,10 @@
   // Day 1 goes in order of age: the budget (your plan for life) first, then each life choice at the age it happens.
   // Ages come from the career only (when training ends and the standard 10-year loan payoff), so the order never
   // changes while a student works. Choices whose age the student picks (marriage, kids) use the usual ages.
-  const D1_AGES = ["lc_hustle", "lc_union", "lc_parents", "lc_roth", "lc_match", "lc_efund", "lc_pension", "lc_cards", "lc_bet", "lc_home", "lc_vacation", "lc_payoff", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_parents", "lc_roth", "lc_match", "lc_efund", "lc_pension", "lc_cards", "lc_bet", "lc_home", "lc_vacation", "lc_payoff", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
   function d1Age(c) {
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
-    const A = { lc_hustle: 18, lc_union: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
+    const A = { lc_hustle: 18, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
       lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: free, lc_bill: free + 2, lc_marry: 28, lc_kids: 28, lc_insure: 28, lc_tip: 30,
       lc_carfix: Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: 40, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
     return A[c.id] != null ? A[c.id] : 30;
@@ -2304,7 +2355,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     $("retireGrid").innerHTML = Array.from({ length: 17 }, (_, k) => 55 + k).map((a) => `<button type="button" class="retire-age${pick === a ? " picked" : ""}" data-retire="${a}">${a}</button>`).join("");
     $("retireNote").innerHTML = pick ? `You'll retire at <strong>${pick}</strong> — that's ${pick - 18} years after you graduate. ${pick < 67 ? "Retiring early is a great goal, but it means fewer years of saving and compounding." : pick > 67 ? "Working longer gives compounding more time to grow your money." : "67 is the full retirement age for Social Security."}` : "Pick an age. You can retire as early as 55 or as late as 71.";
     const MG = pick ? medicareGap(pick) : null;
-    if (MG) $("retireNote").innerHTML += `<span class="medicare-warn">⚠️ <strong>Medicare doesn't start until 65.</strong> If you retire at ${pick}, you'll have to buy your own health and dental insurance for <strong>${MG.yrs} year${MG.yrs === 1 ? "" : "s"}</strong>. Today that costs about ${money0(Math.round(MG.perYrToday / 12))} a month (${money0(Math.round(MG.perYrToday))} a year for health insurance, a dental plan, and copays). With prices rising about 5% a year, by age ${pick} it will be about <strong>${money0(Math.round(MG.perYr))} a year</strong>, or <strong>${money0(Math.round(MG.total))} in all</strong> until you turn 65. It comes out of your retirement savings on Retirement Day.</span>`;
+    if (MG) $("retireNote").innerHTML += `<span class="medicare-warn">⚠️ <strong>Medicare doesn't start until 65.</strong> If you retire at ${pick}, you'll have to buy your own health and dental insurance for <strong>${MG.yrs} year${MG.yrs === 1 ? "" : "s"}</strong>. Today that costs about ${money0(Math.round(MG.perYrToday / 12))} a month (${money0(Math.round(MG.perYrToday))} a year for health insurance, a dental plan, and copays). With insurance prices rising about ${Math.round(window.EXAM_HEALTH.growth.premium * 100)}% a year, by age ${pick} it will be about <strong>${money0(Math.round(MG.perYr))} a year</strong>, or <strong>${money0(Math.round(MG.total))} in all</strong> until you turn 65. It comes out of your retirement savings on Retirement Day.</span>`;
   }
   $("retireGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-retire]");
