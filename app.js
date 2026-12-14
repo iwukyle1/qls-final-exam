@@ -476,7 +476,7 @@
     const wasMe = b.classList.contains("speaking");
     speechSynthesis.cancel(); document.querySelectorAll(".speaking").forEach((x) => x.classList.remove("speaking"));
     if (wasMe) return;
-    const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open]), select, datalist, [hidden], [aria-hidden=true]").forEach((x) => x.remove());
+    const clone = el.cloneNode(true); clone.querySelectorAll(".speak-btn, .fb, script, details:not([open]), select, datalist, [hidden], [aria-hidden=true], .term-def").forEach((x) => x.remove());
     const text = clone.innerText.replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/−\$\s?([\d,]+(?:\.\d+)?)/g, "negative $1 dollars").replace(/\$\s?([\d,]+(?:\.\d+)?)/g, "$1 dollars").replace(/\$/g, " dollars ").replace(/\/(hour|hr)\b/g, " per hour").replace(/\/year\b/g, " per year").replace(/\s+/g, " ").trim();
     const u = voiceUtter(text);
     u.onend = u.onerror = () => b.classList.remove("speaking");
