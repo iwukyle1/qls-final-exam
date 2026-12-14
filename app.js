@@ -364,14 +364,14 @@
   const d2Qs = () => Q.filter((q) => !isD1Q(q));
   const budAt = () => (CFG.twoDays !== false ? "from Day 1" : `from question ${budN()}`);
   // eating out: the Wants & fun line must cover the meals out the student chose before the exam
-  const eatMin = () => (S.eatOut ? Math.round(eatMonthly()) : 0);
+  const eatMin = () => (S.eatOut || S.drinks ? Math.round(eatMonthly() + drinkMonthly()) : 0); // eating out + drinks out
   // the least a student can spend: every minimum in the 4 rules plus eating out. If that's more than take-home pay,
   // they're living beyond their means and the gap goes on a credit card.
   const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + eatMin()) * 100) / 100;
   const budShort = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100);
   const CARD_APR = 0.24, CARD_LIMIT = 10000; // credit card interest and limit (limit in today's dollars, grows with prices)
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
-    if (eatMin() && budVals(S.answers[q.id]).fun < eatMin()) m.push(`Eating out ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week costs about ${money0(eatMin())} a month, so your Wants & fun line must be at least ${money0(eatMin())}.`);
+    if (eatMin() && budVals(S.answers[q.id]).fun < eatMin()) m.push(`${outWhat().replace(/^./, (c) => c.toUpperCase())} cost about ${money0(eatMin())} a month, so your Wants & fun line must be at least ${money0(eatMin())}.`);
     return m.length ? m : null; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
     return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met first. ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
@@ -380,7 +380,7 @@
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
-    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? " plus eating out" : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
+    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
     return budGateHTML() + over + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
@@ -1486,7 +1486,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Your Wants line must be at least that much before you can go on.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}`;
+      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Your Wants line must be at least that much before you can go on.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}${S.drinks != null ? `<p class="bud-eat">☕ <strong>Drinks out:</strong> you said ${S.drinks} a week. ${S.drinks ? `At about ${money(drinkEach())} a drink, that's about <strong>${money0(Math.round(drinkMonthly()))} a month</strong>, and it also comes out of your 🎉 <strong>Wants &amp; fun</strong> line.${S.eatOut ? ` With eating out, your Wants line must be at least <strong>${money0(eatMin())}</strong>.` : " Your Wants line must be at least that much before you can go on."}` : "You'll make your drinks at home, so none of your Wants &amp; fun line goes to them."}</p>` : ""}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
@@ -1542,7 +1542,7 @@
       const m = q.mins, fixed = m.rent + m.food + m.transport + (m.insurance || 0) + m.phone + (m.health || 0) + q.payment + q.saveMin + (q.efMin || 0);
       const short = budShort(q), fun = short ? eatMin() : Math.round((q.takeHome - fixed) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, wants ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out less is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
+        <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, wants ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out and buying drinks less often is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
@@ -1646,7 +1646,7 @@
   function renderPrintSheet() {
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div>${styleOf() ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}</div>`;
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div>${styleOf() ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}${S.drinks != null ? `<div><strong>Drinks out:</strong> ${S.drinks} a week (about ${money0(Math.round(drinkMonthly()))} a month)</div>` : ""}</div>`;
     const dt = (x) => new Date(x).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
@@ -1963,6 +1963,7 @@
     renderRetire(); renderCity();
     renderStyle(); // keep the investment-style choices in step with S (a teacher reset unlocks them)
     if ($("eatOutIn") && document.activeElement !== $("eatOutIn")) $("eatOutIn").value = S.eatOut == null ? "" : String(S.eatOut);
+    if ($("drinksIn") && document.activeElement !== $("drinksIn")) $("drinksIn").value = S.drinks == null ? "" : String(S.drinks);
     renderEatOut();
     if (!started) return;
     renderExam();
@@ -2626,7 +2627,19 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const EAT_MEAL = (10.29 + 22.97) / 2;
   const eatMeal = () => EAT_MEAL * ((cityOf().goods || 100) / 100);
   const eatMonthly = () => (S.eatOut || 0) * eatMeal() * 52 / 12;
+  // drinks out (coffee, a refresher, a shake): about $5 each, an estimate blending Starbucks, Dunkin', McDonald's and
+  // 7 Brew prices, adjusted for the city's prices. Like eating out, it comes out of the Wants line of the budget.
+  const DRINK = 5;
+  const drinkEach = () => DRINK * ((cityOf().goods || 100) / 100);
+  const drinkMonthly = () => (S.drinks || 0) * drinkEach() * 52 / 12;
+  // what eating out and drinks out add up to, in words, for budget messages
+  const outWhat = () => [S.eatOut ? `eating out ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week` : "", S.drinks ? `${S.drinks} drink${S.drinks === 1 ? "" : "s"} out a week` : ""].filter(Boolean).join(" and ");
+  function renderDrinks() {
+    const el = $("drinksNote"); if (!el) return;
+    el.innerHTML = S.drinks == null ? "" : S.drinks === 0 ? "No drinks out. You'll make your coffee at home and keep that money." : `☕ ${S.drinks} drink${S.drinks === 1 ? "" : "s"} a week at about ${money(drinkEach())} each is about <strong>${money0(Math.round(drinkMonthly()))} a month</strong>, or about ${money0(Math.round(drinkMonthly() * 12))} a year. You'll see it in your budget later.`;
+  }
   function renderEatOut() {
+    renderDrinks();
     const el = $("eatOutNote"); if (!el) return;
     el.innerHTML = S.eatOut == null ? "" : S.eatOut === 0 ? "You'll cook every meal at home. That leaves more of your wants money for other fun." : `🍔 ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week at about ${money(eatMeal())} a meal is about <strong>${money0(Math.round(eatMonthly()))} a month</strong>. You'll see it in your budget later.`;
   }
@@ -2637,6 +2650,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 4 && !S.retireAge) return "Choose the age you want to retire (55–71).";
     if (n === 4 && !styleOf()) return "Pick your investment style.";
     if (n === 4 && S.eatOut == null) return "Choose how many times a week you want to eat out.";
+    if (n === 4 && S.drinks == null) return "Choose how many drinks a week you'll buy out (coffee, a refresher, and so on).";
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
@@ -2917,6 +2931,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (S.eatOut != null) $("eatOutIn").value = String(S.eatOut);
     renderEatOut();
     $("eatOutIn").addEventListener("change", (e) => { S.eatOut = e.target.value === "" ? null : Number(e.target.value); save(); renderEatOut(); });
+    if (S.drinks != null && $("drinksIn")) $("drinksIn").value = String(S.drinks);
+    if ($("drinksIn")) $("drinksIn").addEventListener("change", (e) => { S.drinks = e.target.value === "" ? null : Number(e.target.value); save(); renderEatOut(); });
     renderStyle();
     $("idIn").addEventListener("input", (e) => { const v = e.target.value.replace(/\D/g, ""); if (v !== e.target.value) e.target.value = v; });
     save();
