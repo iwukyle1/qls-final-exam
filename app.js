@@ -1931,6 +1931,7 @@
   function render() {
     const started = !!S.started && !day2Gate();
     $("startCard").hidden = started;
+    if (!started && $("stepNav")) $("stepNav").hidden = true; // the step menu shows only once the exam has begun
     $("bar").hidden = !started;
     $("exam").hidden = !started;
     $("submitCard").hidden = !started || S.locked;
@@ -2551,7 +2552,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ($("minutesText")) $("minutesText").textContent = mins;
     if ($("accTimeNote")) $("accTimeNote").hidden = !(A.time > 1);
     $("breakBtn").hidden = !(A.breaks && S.started && !S.locked);
-    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(penaltyEach())));
+    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(PAGE_DAY === 1 ? penaltyEachRaw() : penaltyEach()))); // the Day 1 page states the Day 2 rules
     const list = accList();
     $("accSummary").textContent = list.length ? `On for this student: ${list.join(", ")}.` : "No accommodations are on.";
     document.documentElement.classList.toggle("text-lg", S.textSize === 1);
@@ -2921,9 +2922,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     save();
     render();
     setInterval(tick, 1000);
-    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(penaltyEach())));
+    document.querySelectorAll(".leavePts").forEach((el) => (el.textContent = ptsTxt(PAGE_DAY === 1 ? penaltyEachRaw() : penaltyEach()))); // the Day 1 page states the Day 2 rules
     document.querySelectorAll(".leaveMax").forEach((el) => (el.textContent = ptsTxt(CFG.maxLeavePenalty || 0)));
-    document.querySelectorAll(".escPts").forEach((el) => (el.textContent = ptsTxt(escEach())));
+    document.querySelectorAll(".escPts").forEach((el) => (el.textContent = ptsTxt(PAGE_DAY === 1 ? escEachRaw() : escEach())));
     document.querySelectorAll(".leave-rule").forEach((el) => (el.hidden = !CFG.leavePenalty));
     { const l = S.leaves && S.leaves[S.leaves.length - 1]; if (l && !l.back) { l.back = Date.now(); save(); } }
     renderLeaveNote();
