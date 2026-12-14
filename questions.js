@@ -1203,8 +1203,9 @@ window.EXAM_CHOICES = [
         note: "You help, you know the cost up front, and a gift can't turn into a fight about paying it back." },
       { key: "lend", label: "Lend him the money.", eff: (L) => -L.lump(1000, L.start + 4),
         note: "He paid back about half. Loans to family often aren't paid back in full, so only lend what you could afford to give." },
-      { key: "cosign", label: "Cosign the car loan.", eff: (L) => (L.cosignBad ? -L.lump(9000, L.start + 5) : 0),
-        note: (L) => (L.cosignBad ? "He lost his job and stopped paying. As the cosigner, you owed the rest of the loan, and the missed payments hurt your credit score too." : "He made every payment this time. But a cosigner owes the whole loan if the borrower stops paying, and it counts against your own credit.") },
+      // cosigning always goes badly here: the lesson is that a cosigner owes the whole loan
+      { key: "cosign", label: "Cosign the car loan.", eff: (L) => -L.lump(9000, L.start + 5) - L.lump(1500, L.start + 6),
+        note: (L) => `A year later he lost his job and stopped paying. As the cosigner, you owed the rest of the loan, about ${L.m(L.at(9000, L.start + 5))}. The missed payments also went on <strong>your</strong> credit report, so your next loans cost more (about ${L.m(L.at(1500, L.start + 6))} in late fees and extra interest). Cosigning is never a good idea: you take on all of the risk and get none of the car.` },
       { key: "no", label: "Say no to money, but help in other ways (rides to work, helping him find a used car).", eff: () => 0,
         note: "Saying no to money doesn't mean saying no to helping." },
     ] },
