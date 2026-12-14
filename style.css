@@ -906,3 +906,5 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .lc-debt .btn { margin-top: 6px; }
 .bud-return { background: #eef4fb; border: 1px solid #9cb8dc; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
 .bud-return .btn { margin-left: 6px; }
+.lc-nw { background: #eef8ee; border: 1px solid #9ccf9c; color: #1d4d1d; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.lc-nw.in-debt { background: #fdeeee; border-color: #e3a1a1; color: #7a1d1d; }
