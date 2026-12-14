@@ -364,7 +364,16 @@
   const d2Qs = () => Q.filter((q) => !isD1Q(q));
   const budAt = () => (CFG.twoDays !== false ? "from Day 1" : `from question ${budN()}`);
   // eating out: the Wants & fun line must cover the meals out the student chose before the exam
-  const eatMin = () => (S.eatOut || S.drinks ? Math.round(eatMonthly() + drinkMonthly()) : 0); // eating out + drinks out
+  const budEatHTML = () => {
+    if (S.eatOut == null && S.drinks == null) return "";
+    const e = S.eatOut || 0, d = S.drinks || 0, em = Math.round(eatMonthly()), dm = Math.round(drinkMonthly());
+    if (!e && !d) return `<p class="bud-eat">🎉 <strong>Wants &amp; fun minimum: $0.</strong> You'll cook and make your drinks at home, so none of your Wants &amp; fun line has to go to eating or drinking out.</p>`;
+    const parts = [];
+    if (e) parts.push(`🍔 eating out ${e} time${e === 1 ? "" : "s"} a week (about ${money(eatMeal())} a meal)${d ? ` = ${money0(em)}` : ""}`);
+    if (d) parts.push(`☕ drinks out ${d} a week (about ${money(drinkEach())} a drink)${e ? ` = ${money0(dm)}` : ""}`);
+    return `<p class="bud-eat">🎉 <strong>Wants &amp; fun minimum:</strong> ${parts.join(" + ")} → <strong>${money0(eatMin())} a month</strong>. Your Wants &amp; fun line must be at least ${money0(eatMin())} before you can go on.</p>`;
+  };
+  const eatMin = () => (S.eatOut || S.drinks ? Math.round(eatMonthly()) + Math.round(drinkMonthly()) : 0); // eating out + drinks out
   // the least a student can spend: every minimum in the 4 rules plus eating out. If that's more than take-home pay,
   // they're living beyond their means and the gap goes on a credit card.
   const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + eatMin()) * 100) / 100;
@@ -1540,7 +1549,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${S.eatOut != null ? `<p class="bud-eat">🍔 <strong>Eating out:</strong> you said ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week. ${S.eatOut ? `At about ${money(eatMeal())} a meal where you live, that's about <strong>${money0(Math.round(eatMonthly()))} a month</strong>, and it comes out of your 🎉 <strong>Wants &amp; fun</strong> line. Your Wants line must be at least that much before you can go on.` : "You'll cook at home, so none of your Wants &amp; fun line goes to eating out."}</p>` : ""}${S.drinks != null ? `<p class="bud-eat">☕ <strong>Drinks out:</strong> you said ${S.drinks} a week. ${S.drinks ? `At about ${money(drinkEach())} a drink, that's about <strong>${money0(Math.round(drinkMonthly()))} a month</strong>, and it also comes out of your 🎉 <strong>Wants &amp; fun</strong> line.${S.eatOut ? ` With eating out, your Wants line must be at least <strong>${money0(eatMin())}</strong>.` : " Your Wants line must be at least that much before you can go on."}` : "You'll make your drinks at home, so none of your Wants &amp; fun line goes to them."}</p>` : ""}`;
+      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}></td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${budEatHTML()}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
