@@ -375,13 +375,18 @@
     return m.length ? m : null; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
     return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met first. ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
+  // a life choice sent the student here to fix their budget: a button back to that choice
+  function budReturnHTML() {
+    const c = S.returnTo && CHOICES.find((x) => x.id === S.returnTo);
+    return c && PAGE_DAY === 1 ? `<div class="msg bud-return">✏️ You came here to adjust your budget for <strong>${c.emoji || ""} ${esc(c.title)}</strong>. Change any line, then <button class="btn primary small-btn" type="button" data-retstep="${c.id}">↩ Go back to that choice</button></div>` : "";
+  }
   function budgetLive(q) {
     const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
     const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
-    return budGateHTML() + over + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
+    return budReturnHTML() + budGateHTML() + over + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -1235,6 +1240,20 @@
     const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
     return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
   }
+  // Retirement Day net worth (your half if married) with the choices as they stand now, cached until something changes
+  const dcCache = { key: "", nw: 0 };
+  function debtCheck() {
+    const k = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks]);
+    if (dcCache.key !== k) { const r = lifeResult(); dcCache.key = k; dcCache.nw = r ? netWorth(r).nw : 0; }
+    return dcCache.nw;
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("[data-adjbud]");
+    if (a) { S.returnTo = a.dataset.adjbud; save(); const b = STEPS.findIndex((x) => x.kind === "q" && x.q.type === "budget"); if (b >= 0) { S.stepAt = STEPS[b].id; save(); applyStep(true); }
+      const q = Q.find((x) => x.type === "budget"), live = q && $("budlive-" + q.id); if (live) live.innerHTML = budgetLive(q); return; }
+    const r = e.target.closest && e.target.closest("[data-retstep]");
+    if (r) { const i = STEPS.findIndex((x) => x.id === r.dataset.retstep); if (budMinMiss()) return budGateStop(); delete S.returnTo; save(); const bq = Q.find((x) => x.type === "budget"), bl = bq && $("budlive-" + bq.id); if (bl) bl.innerHTML = budgetLive(bq); refreshChoices(); if (i >= 0) goStep(i); }
+  });
   // marriage or a new baby: a chance to switch health plans
   function hplanSwitch(field, L, age, why, dis) {
     const ch = S.choices || {}, cur = ch[field] || "keep", P = { ppo: "🅿️ PPO", hmo: "🏥 HMO", hsa: "💰 High-deductible plan with an HSA" };
@@ -1306,8 +1325,11 @@
     const fin = lock || !!(ch.final && ch.final[c.id]), dis = fin ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
     const needSp = c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked;
-    const effect = !fin && needSp ? `<p class="lc-effect muted">Choose how you'll pay off your spouse's debts, then lock in your choice.</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
-      : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`;
+    // Day 1: a pick that leaves the student retiring in debt gets a warning before they lock it in, with a way to fix the budget
+    const nwNow = !fin && PAGE_DAY === 1 && item && item.opt ? debtCheck() : null;
+    const debtWarn = nwNow != null && nwNow < 0 ? `<div class="msg error lc-debt">⚠️ <strong>Heads up: with this choice, you'd retire in debt</strong> (${L ? "−" + L.m(-nwNow) : ""} on Retirement Day). Your choices so far cost more than your budget saves. You can pick a different option, or adjust your budget (spend less on wants, or save more) and come back. <button class="btn small-btn" type="button" data-adjbud="${c.id}">✏️ Adjust my budget</button></div>` : "";
+    const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">Choose how you'll pay off your spouse's debts, then lock in your choice.</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
+      : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`);
     let body = "";
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
