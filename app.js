@@ -473,7 +473,12 @@
     S.choices = Object.assign({}, S.choices || {});
     S.choices.final = Object.assign({}, S.choices.final || {}, { [b.dataset.final]: true });
     // remember the Retirement Day total right after this choice, so the card can show it
-    if (PAGE_DAY === 1) { try { S.nwAt = Object.assign({}, S.nwAt || {}, { [b.dataset.final]: Math.round(debtCheck()) }); } catch (err) { /* ignore */ } }
+    if (PAGE_DAY === 1) { try {
+      S.nwAt = Object.assign({}, S.nwAt || {}, { [b.dataset.final]: Math.round(debtCheck()) });
+      // and the emergency fund at the age this choice happens
+      const res = lifeResult(), L = res && res.L, c = CHOICES.find((x) => x.id === b.dataset.final);
+      if (L && c) { const age = choiceAge(c, L), P = payAt(L, age); S.efAt = Object.assign({}, S.efAt || {}, { [c.id]: Object.assign({ age, ef: Math.round(L.efBal(age)), has: !!L.efM }, P) }); }
+    } catch (err) { /* ignore */ } }
     save(); refreshChoices();
     const el = $("lce-" + b.dataset.final); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
   });
@@ -1242,6 +1247,25 @@
     const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
     return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
   }
+  // monthly take-home pay at an age, for the student and (once married) the spouse. A spouse who stays home with the
+  // kids earns nothing then, and goes back at the pay they had when they left.
+  function payAt(L, age) {
+    const Fm = L.fam || {}, wed = Fm.married && age >= Fm.mAge && !(L.divorced && age >= L.divAge);
+    const out = { pay: age >= L.start ? Math.round(L.th(age, null, wed)) : 0, wed: !!wed };
+    if (wed) {
+      const ks = Fm.kids ? Fm.kAges || [] : [], first = ks.length ? Math.min(...ks) : null, y5 = ks.length ? Math.max(...ks) + 5 : null;
+      const home = first != null && age >= first && (Fm.spouse === "home" || (Fm.spouse === "k5" && age < y5));
+      out.spHome = home;
+      out.spPay = home ? 0 : Math.round(L.th(Fm.spouse === "k5" && first != null && age >= y5 ? age - (y5 - first) : age, null, true));
+    }
+    return out;
+  }
+  // the age a life choice happens (marriage and kids at the age the student picked)
+  function choiceAge(c, L) {
+    if (c.id === "lc_marry" && L.fam && L.fam.married) return L.fam.mAge;
+    if (c.kids && L.fam && L.fam.kids && L.fam.kAges && L.fam.kAges.length) return Math.min(...L.fam.kAges);
+    return Math.round(d1Age(c));
+  }
   // Retirement Day net worth (your half if married) with the choices as they stand now, cached until something changes
   const dcCache = { key: "", nw: 0 };
   function debtCheck() {
@@ -1332,7 +1356,10 @@
     const debtWarn = nwNow != null && nwNow < 0 ? `<div class="msg error lc-debt">⚠️ <strong>Heads up: with this choice, you'd retire in debt</strong> (${L ? "−" + L.m(-nwNow) : ""} on Retirement Day). Your choices so far cost more than your budget saves. You can pick a different option, or adjust your budget (spend less on wants, or save more) and come back. <button class="btn small-btn" type="button" data-adjbud="${c.id}">✏️ Adjust my budget</button></div>` : "";
     // after it's locked in: the student's Retirement Day total with this choice and every choice before it
     const nwAfter = fin && S.nwAt && S.nwAt[c.id] != null && L ? S.nwAt[c.id] : null;
-    const nwLine = nwAfter == null ? "" : `<p class="lc-nw ${nwAfter < 0 ? "in-debt" : ""}">📈 <strong>Your retirement account after this choice:</strong> ${nwAfter < 0 ? `<strong>−${L.m(-nwAfter)}</strong>, so you'd retire in debt` : `<strong>${L.m(nwAfter)}</strong>`} on Retirement Day${L.fam && L.fam.married ? " (your half of the household)" : ""}, counting every choice you've made so far.${nwAfter >= 1e6 ? (nwAfter >= 2e6 ? " You're on track to be a <strong>multimillionaire</strong>! 🎉" : " You're on track to be a millionaire! 🎉") : ""}</p>`;
+    const efA = fin && S.efAt && S.efAt[c.id];
+    const payLine = !efA || efA.pay == null ? "" : `💵 <strong>Your monthly take-home pay at age ${efA.age}:</strong> <strong>${L.m(efA.pay)}</strong><br>${efA.wed ? `💵 <strong>Your spouse's monthly take-home pay:</strong> ${efA.spHome ? "<strong>$0</strong> while staying home with the kids" : `<strong>${L.m(efA.spPay)}</strong>`}<br>` : ""}`;
+    const efLine = !efA ? "" : payLine + `🛟 <strong>Your emergency fund at age ${efA.age}:</strong> ${efA.has ? (efA.ef > 0 ? `<strong>${L.m(efA.ef)}</strong> in a money market account` : "<strong>$0</strong> so far. It starts filling from your paychecks now") : "<strong>$0</strong>. You don't have one yet"}<br>`;
+    const nwLine = nwAfter == null ? "" : `<p class="lc-nw ${nwAfter < 0 ? "in-debt" : ""}"><strong>After this choice:</strong><br>${efLine}📈 <strong>Your retirement account on Retirement Day:</strong> ${nwAfter < 0 ? `<strong>−${L.m(-nwAfter)}</strong>, so you'd retire in debt` : `<strong>${L.m(nwAfter)}</strong>`}${L.fam && L.fam.married ? " (your half of the household)" : ""}, counting every choice you've made so far.${nwAfter >= 1e6 ? (nwAfter >= 2e6 ? " You're on track to be a <strong>multimillionaire</strong>! 🎉" : " You're on track to be a millionaire! 🎉") : ""}</p>`;
     const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">Choose how you'll pay off your spouse's debts, then lock in your choice.</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
       : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>${nwLine}` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`);
     let body = "";
