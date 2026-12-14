@@ -178,7 +178,7 @@ window.EXAM_TAX = {
 //   private industry (BLS), so about $88 and $548. Union workers in private industry pay about 20% and 21% (BLS
 //   2023), so about $126 and $396. Dental (typical employer plan, worker share): about $20 single, $60 family.
 //   Out-of-pocket care (copays, deductibles, prescriptions, dental visits): $1,632 a person in 2024 (CMS) = $136 a month.
-//   Premiums grow about 5% a year (KFF 2026); out-of-pocket costs about 3.3% a year (CMS projections 2026-2033).
+//   Premiums grow about 6% a year: the historical average (KFF family premiums $5,791 in 1999 to $26,993 in 2025, 6.1% a year; single 5.7%); out-of-pocket costs about 3.3% a year (CMS projections 2026-2033).
 //   Retirement: Fidelity's 2026 estimate is $185,500 for one 65-year-old ($371,000 for a couple), on Medicare.
 //   Before 65 (no Medicare yet): the full single premium, $9,804 a year (KFF 2026), plus an individual dental plan
 //   (about $40 a month, $480 a year, a typical estimate), plus out-of-pocket costs.
@@ -186,7 +186,7 @@ window.EXAM_TAX = {
 window.EXAM_HEALTH = {
   plans: { private: { single: 139, family: 623 }, public: { single: 88, family: 548 }, union: { single: 126, family: 396 } },
   dental: { single: 20, family: 60 }, oop: 136, fullSingle: 9804, fullDental: 480,
-  growth: { premium: 0.05, oop: 0.033 }, retire: { single: 185500, couple: 371000, medicareAge: 65 },
+  growth: { premium: 0.06, oop: 0.033 }, retire: { single: 185500, couple: 371000, medicareAge: 65 },
 };
 // Unions. Yearly raises: contract (union) jobs about 3.5% a year, between union first-year raises before 2020
 // (about 3.2%) and in 2025 (5.0%, Bloomberg Law); jobs without a contract about 2.6% (the average salary-structure
@@ -927,6 +927,20 @@ window.EXAM_CHOICES = [
       { key: "advisor", label: "Yes, pay the advisor 1% a year.", eff: (L) => L.advisorEff,
         note: "Advice can help you avoid panic-selling, but the fee takes a big bite over 40 years." },
     ] },
+  { id: "lc_hplan", after: "b3", emoji: "🩺", title: "Pick your health insurance plan", hplan: true,
+    buffett: 'Buffett has called rising health care costs a tapeworm on the American economy. Know what you are paying for.',
+    edelman: 'Edelman likes health savings accounts (HSAs): money goes in tax-free, grows tax-free, and comes out tax-free for medical bills.',
+    ramsey: 'Ramsey says an HSA with a high-deductible plan is a smart choice once you have an emergency fund to cover the deductible.',
+    ask: (L) => `Your new job offers three health insurance plans. Whichever you pick, <strong>premiums go up every year</strong>: since 1999 they have risen about <strong>6% a year</strong> on average, faster than most raises (KFF: a family plan cost $5,791 a year in 1999 and $26,993 in 2025). With a PPO, your share starts at about <strong>${L.m(L.hp.prem("ppo", L.start))} a month</strong> and grows to about ${L.m(L.hp.prem("ppo", 40))} a month at 40 and ${L.m(L.hp.prem("ppo", 60))} a month at 60. The part of that growth your raises don't cover comes out of what you invest. Tap each plan to learn more, then choose.`,
+    story: (L) => `Premiums are what you pay every month just to have insurance. The <strong>deductible</strong> is what you pay for care each year before the plan starts paying most of the bill. A <strong>copay</strong> is a set fee for a visit or a prescription. Costs here are your share at a typical employer (KFF Employer Health Benefits Survey 2026: PPO single premium $10,272 a year; HSA-qualified plans $8,989; average single deductible $1,955), adjusted for your job, and the HMO and HSA numbers are estimates of how they compare with a PPO. With the HSA plan, your employer puts $3,000 a year into your HSA (going up with prices), and whatever you don't spend stays invested. Out-of-pocket costs are what a typical person spends on care in a year (about ${L.m(L.hp.oop("ppo", L.start))} a month with a PPO). They go up about 3.3% a year, and premiums about 6% a year.`,
+    options: [
+      { key: "ppo", label: (L) => `🅿️ PPO: about ${L.m(L.hp.prem("ppo", L.start))} a month, ${L.m(L.hp.ded("ppo"))} deductible.`, eff: (L) => L.hp.eff("ppo"),
+        note: "The most freedom to see any doctor, and the highest premium. Many people pay extra for that choice." },
+      { key: "hmo", label: (L) => `🏥 HMO: about ${L.m(L.hp.prem("hmo", L.start))} a month, ${L.m(L.hp.ded("hmo"))} deductible.`, eff: (L) => L.hp.eff("hmo"),
+        note: "Lower costs, as long as you stay in the network and see your primary doctor first." },
+      { key: "hsa", label: (L) => `💰 High-deductible plan with an HSA: about ${L.m(L.hp.prem("hsa", L.start))} a month, ${L.m(L.hp.ded("hsa"))} deductible, and your employer puts $3,000 a year in your HSA.`, eff: (L) => L.hp.eff("hsa"),
+        note: "The lowest premium plus tax-free savings for medical bills. You need money set aside for the high deductible, so an emergency fund matters." },
+    ] },
   { id: "lc_union", after: "b3", emoji: "🤝", title: "Union job or non-union job?", union: true,
     ask: (L) => `Two employers want to hire you as ${L.union.as}. One is a <strong>union</strong> shop with a contract; the other is <strong>non-union</strong>. Which job do you take?`,
     story: (L) => `Union pay compares BLS median weekly earnings for ${L.union.g.name} (${L.union.g.year}): union members $${L.union.g.union.toLocaleString()}, all workers $${L.union.g.all.toLocaleString()}, non-union $${L.union.g.non.toLocaleString()}. Contract raises are about ${(L.union.rU * 100).toFixed(1)}% a year; without a contract, about ${(L.union.rN * 100).toFixed(1)}%. Union members pay dues (about 1.5% of pay) and usually pay less for health insurance. These compare all union and non-union workers, so some of the gap comes from things like experience and location, not only the union. Real pay depends on the local and the employer.`,
@@ -1049,14 +1063,14 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to pay cash for a reliable used car, never lease, and avoid car loans.',
     orman: 'Orman says not to lease. Buy a car you can afford and drive it for many years.',
     ask: (L) => `At age ${L.free} you need a car for work. What will you do every time you need a car until you retire?`,
-    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}) and go up 3% a year. A lease is about ${L.m(L.carPay.lease)} a month, renewed every 3 years. A new car is about ${L.m(L.carPay.new)} a month for 6 years, then 4 years with no payment. A used car is about ${L.m(L.carPay.used)} a month for 5 years, then 3 years with no payment. Anything a car costs more than a used one comes out of what you invest.`,
+    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.free))} a month and is renewed every 3 years (${L.carCount("lease")} leases by age ${L.R}). A new car is a 6-year loan, then 4 years with no payment, and you replace it every 10 years (${L.carCount("new")} cars). A used car is a 5-year loan, then 3 years with no payment, and you replace it every 8 years (${L.carCount("used")} cars). Every car payment comes out of what you invest. Your budget's transportation line pays for gas and upkeep.${L.fam.married ? ` Once you're married, your spouse needs a car too: they follow the same plan starting at your wedding, and you split the cost of both cars.` : ""}`,
     options: [
-      { key: "lease", label: (L) => `Lease a new car (about ${L.m(L.carPay.lease)} a month, and the payments never end).`, eff: (L) => -L.carCost("lease"),
+      { key: "lease", label: (L) => `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.free))} a month to start, and the payments never end).`, eff: (L) => -L.carCost("lease"),
         note: "Worst choice: you never stop paying and never own the car." },
-      { key: "new", label: (L) => `Buy a new car (about ${L.m(L.carPay.new)} a month for 6 years, keep it 10).`, eff: (L) => -L.carCost("new"),
+      { key: "new", label: (L) => `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.free))} a month for 6 years on the first one).`, eff: (L) => -L.carCost("new"),
         note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => `Buy a reliable used car (about ${L.m(L.carPay.used)} a month for 5 years, keep it 8).`, eff: () => 0,
-        note: "Best choice: someone else paid for the biggest drop in value, and you own the car." },
+      { key: "used", label: (L) => `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.free))} a month for 5 years on the first one).`, eff: (L) => -L.carCost("used"),
+        note: "Best choice: someone else paid for the biggest drop in value, and you own the car. Every car still costs money, but this one costs the least." },
     ] },
   { id: "lc_home", after: "c6", emoji: "🏠", title: "Where will you live?", home: true,
     buffett: 'Buffett lived for decades in the Omaha house he bought in 1958 for $31,500. “Price is what you pay. Value is what you get.”',
@@ -1086,7 +1100,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to save for your kids’ college only after you’re investing 15% for retirement, with a goal of no student loans.',
     orman: 'Orman says not to put college ahead of your own retirement. Your kids can borrow for college, but you can’t borrow for retirement.',
     ask: () => `Will you have kids? If so, how many, and how old will you be?`,
-    story: (L) => `Raising a child costs about ${L.m(16900 * L.K)} a year on average until age 18, about $303,418 in all (LendingTree, 2026): food, clothes, a bigger home, transportation, health care, school costs, and child care. In this exam, each child costs <strong>${L.m(L.kidMo)} a month</strong> where you live until age 18, and that comes out of what you invest; if it's more than you invest, it comes out of your savings. If no parent stays home, child care for ages 0 to 4 costs another <strong>${L.m(L.careMo)} a month per child</strong> where you live (the national average is about $13,184 a year, Child Care Aware 2025, and it costs more in pricier cities). In many cities that's more than rent. These costs go up 3% a year. If your spouse stays home and goes back to work later, they're rehired at the same pay they had when they left, so they miss the raises from those years.`,
+    story: (L) => `Raising a child costs about ${L.m(16900 * L.K)} a year on average until age 18, about $303,418 in all (LendingTree, 2026): food, clothes, a bigger home, transportation, health care, school costs, and child care. In this exam, each child costs <strong>${L.m(L.kidMo)} a month</strong> where you live until age 18, and that comes out of what you invest; if it's more than you invest, it comes out of your savings. If no parent stays home, child care for ages 0 to 4 costs another <strong>${L.m(L.careMo)} a month per child</strong> where you live (the national average is about $13,184 a year, Child Care Aware 2025, and it costs more in pricier cities). In many cities that's more than rent. These costs go up 3% a year. If your spouse stays home and goes back to work later, they're rehired at the same pay they had when they left, so they miss the raises from those years. If you're married, your kids need health insurance too: the family switches to a family plan until the kids turn 18, which costs more than two single plans, and premiums rise about 6% a year.`,
     options: [] },
   { id: "lc_insure", after: "s2", emoji: "🛡️", title: "Life insurance",
     buffett: 'Buffett warned that high fees quietly eat away at your money over time.',
