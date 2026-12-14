@@ -150,14 +150,16 @@ window.EXAM_PORTFOLIOS = { orman: 0.0995, buffett: 0.0928, ramsey: 0.0898, edelm
 //   Ramsey 0.75×10 + 0.25×8.5 − 0.65 managed-fund fees = 8.98%. Edelman 0.75×10 + 0.25×4.5 − 0.25 = 8.38%.
 // No one knows crypto's long-run return (bitcoin is only ~17 years old), so it's treated like stocks here (it swings far more).
 // Worst years: 2008 for stock funds (S&P 500 −37%), 2022 for Edelman's mix (stocks −18%, bitcoin −64%, bonds −13%).
+// Best years since 1976 (total returns, minus fees): Orman 1995 (S&P 500 +37.6%); Buffett 1995 (0.9×37.6 + 0.1×5.6 T-bills);
+//   Ramsey 1985 (0.75×31.7 S&P + 0.25×56.7 EAFE − 0.65); Edelman 2013 (0.5×32.4 stocks + 0.25×about 5,300% bitcoin + 0.25×−9.1% 10-yr Treasuries).
 window.EXAM_STYLES = [
-  { key: "orman", expert: "Suze Orman", name: "All stocks, lowest fees", mix: "100% in a low-cost S&P 500 index fund", growth: "the S&P 500's 10% historical average", fee: "0.05%", rate: 0.0995, drop: 37, worstYr: 2008,
+  { key: "orman", expert: "Suze Orman", name: "All stocks, lowest fees", mix: "100% in a low-cost S&P 500 index fund", growth: "the S&P 500's 10% historical average", fee: "0.05%", rate: 0.0995, drop: 37, worstYr: 2008, best: 38, bestYr: 1995,
     note: "The most growth, but all stocks: in a crash you can lose about a third of your money for a while." },
-  { key: "buffett", expert: "Warren Buffett", name: "Mostly stocks, a little safety", mix: "90% S&P 500 index fund and 10% short-term government bonds", growth: "stocks 10%, bonds 3.3%", fee: "0.05%", rate: 0.0928, drop: 33, worstYr: 2008,
+  { key: "buffett", expert: "Warren Buffett", name: "Mostly stocks, a little safety", mix: "90% S&P 500 index fund and 10% short-term government bonds", growth: "stocks 10%, bonds 3.3%", fee: "0.05%", rate: 0.0928, drop: 33, worstYr: 2008, best: 34, bestYr: 1995,
     note: "A little less growth than all stocks, but the bonds soften crashes, which helps many people stay invested." },
-  { key: "ramsey", expert: "Dave Ramsey", name: "All stocks, managed funds", mix: "25% each in growth and income, growth, aggressive growth, and international stock mutual funds", growth: "U.S. stocks 10%, international 8.5%", fee: "about 0.65%", rate: 0.0898, drop: 40, worstYr: 2008,
+  { key: "ramsey", expert: "Dave Ramsey", name: "All stocks, managed funds", mix: "25% each in growth and income, growth, aggressive growth, and international stock mutual funds", growth: "U.S. stocks 10%, international 8.5%", fee: "about 0.65%", rate: 0.0898, drop: 40, worstYr: 2008, best: 37, bestYr: 1985,
     note: "Spread across company sizes and countries, but managed-fund fees take a cut every year." },
-  { key: "edelman", expert: "Ric Edelman", name: "Stocks, crypto, and bonds", mix: "50% stocks, 25% crypto, and 25% bonds", growth: "stocks 10%, bonds 4.5%, crypto assumed to grow like stocks (no one knows)", fee: "about 0.25%", rate: 0.0838, drop: 28, worstYr: 2022,
+  { key: "edelman", expert: "Ric Edelman", name: "Stocks, crypto, and bonds", mix: "50% stocks, 25% crypto, and 25% bonds", growth: "stocks 10%, bonds 4.5%, crypto assumed to grow like stocks (no one knows)", fee: "about 0.25%", rate: 0.0838, drop: 28, worstYr: 2022, best: 1300, bestYr: 2013,
     note: "Crypto could grow much faster or crash much harder than stocks (bitcoin fell 64% in 2022). The most unpredictable mix." },
 ];
 window.EXAM_TAX = {
