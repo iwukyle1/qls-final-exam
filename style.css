@@ -887,3 +887,10 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .wed-congrats { background: #eef8ee; border: 1px solid #9ccf9c; color: #1d4d1d; border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
 .wed-congrats p { margin: 4px 0; }
 .wed-congrats ul { margin: 4px 0 4px 18px; padding: 0; }
+
+.hplan-info { margin: 8px 0 10px; }
+.hplan { border: 1px solid #c9d6e8; border-radius: 8px; padding: 6px 10px; margin: 6px 0; background: #f6f9fd; }
+.hplan summary { cursor: pointer; font-weight: 600; }
+.hplan p { margin: 6px 0; }
+.hplan ul { margin: 2px 0 6px 18px; padding: 0; }
+.hplan-cost { background: #fff; border-radius: 6px; padding: 4px 8px; }
