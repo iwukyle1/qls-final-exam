@@ -2431,7 +2431,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   // investment style picker (start page, step 4)
   function renderStyle() {
     const el = $("styleGrid"); if (!el) return;
-    el.innerHTML = (window.EXAM_STYLES || []).map((x) => `<label class="lc-opt style-opt${S.style === x.key ? " picked" : ""}"><input type="radio" name="examStyle" value="${x.key}"${S.style === x.key ? " checked" : ""}${S.started ? " disabled" : ""}> <span><strong>${esc(x.expert)}: ${esc(x.name)}.</strong> ${esc(x.mix)}. Expected growth: <strong>about ${(Math.round(x.rate * 10000) / 100)}% a year</strong> (${esc(x.growth)}, minus fees of ${esc(x.fee)}). Worst year: <strong>about −${x.drop}%</strong> (${x.worstYr}). <span class="muted">${esc(x.note)}</span></span></label>`).join("");
+    el.innerHTML = (window.EXAM_STYLES || []).map((x) => `<label class="lc-opt style-opt${S.style === x.key ? " picked" : ""}"><input type="radio" name="examStyle" value="${x.key}"${S.style === x.key ? " checked" : ""}${S.started ? " disabled" : ""}> <span><strong>${esc(x.expert)}: ${esc(x.name)}.</strong> ${esc(x.mix)}. Expected growth: <strong>about ${(Math.round(x.rate * 10000) / 100)}% a year</strong> (${esc(x.growth)}, minus fees of ${esc(x.fee)}). Worst year: <strong>about −${x.drop}%</strong> (${x.worstYr}).${x.best ? ` Best year since 1976: <strong>about +${x.best.toLocaleString("en-US")}%</strong> (${x.bestYr}).` : ""} <span class="muted">${esc(x.note)}</span></span></label>`).join("");
   }
   document.addEventListener("change", (e) => {
     if (e.target.name !== "examStyle" || !S || S.started) return;
