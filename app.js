@@ -258,6 +258,7 @@
     Q = activeDefs().map((d) => {
       const rand = mulberry(S.seed ^ hash(d.id));
       const q = Object.assign({ n: CFG.twoDays !== false && d.type === "budget" ? "💰" : ++num }, d);
+      if (d.stub) { Object.assign(q, { prompt: "", choices: [], order: [], answer: null }); built[d.id] = q; return q; } // a Day 2 question on the Day 1 page: only its id, chapter and points
       if (d.type === "mc") {
         const order = d.choices.map((_, i) => i);
         for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -1515,6 +1516,21 @@
       else if (top >= 1e6 && !S.cheered.m1) { S.cheered.m1 = 1; save(); cheer(`🎉 Congratulations! ${who} became ${hh ? "<strong>millionaires</strong>" : "a <strong>millionaire</strong>"}: ${money0(Math.round(top))} on Retirement Day!`); }
     }
   }
+  // the final page (end of Day 1, and the finished exam on Day 2): a congratulations banner at the top, with confetti,
+  // for anyone who ends up a multimillionaire on Retirement Day
+  let multiThrown = false;
+  function multiBanner() {
+    const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks]);
+    let LR = retCache.key === key ? retCache.LR : null;
+    if (!LR) { try { LR = lifeResult(); } catch (e) { LR = null; } retCache.key = key; retCache.LR = LR; }
+    let nw = null, hh = false, both = null;
+    if (LR) { const L = LR.L; nw = netWorth(LR).nw; hh = !!(L.fam && L.fam.married && !L.divorced); both = hh && nw > 0 ? nw + Math.max(0, nw - ((L.fam && L.fam.preWed) || 0)) : nw; }
+    else { const fq = Q.find((q) => q.finale); nw = fq && fq.finale && fq.finale.FV != null ? fq.finale.FV : null; both = nw; }
+    const top = hh ? both : nw;
+    if (!(top >= 2e6)) return "";
+    if (!multiThrown) { multiThrown = true; setTimeout(() => { try { confetti(null, 140); } catch (e) { /* ignore */ } }, 300); }
+    return `<div class="multi-banner" role="status" style="margin:0 0 14px;padding:14px 18px;border-radius:12px;background:#16a34a;color:#fff;font-size:1.15rem;text-align:center">🎉 <strong>Congratulations! ${hh ? "You and your spouse are multimillionaires" : "You're a multimillionaire"}!</strong> ${money0(Math.round(top))} on Retirement Day${hh ? " together" : ""}. 🎉</div>`;
+  }
   function cheer(html) {
     const d = document.createElement("div");
     d.className = "cheer-toast no-print"; d.setAttribute("role", "status"); d.innerHTML = html;
@@ -1702,7 +1718,7 @@
   }
   function renderGradeBox(G, el, submitted) {
     const F = S.final;
-    if (G.two) return renderGradeBox2(G, el, submitted);
+    if (G.two) return renderGradeBox2(G, el, submitted, PAGE_DAY === 2);
     const total = Math.round(G.got * 10) / 10;
     el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Points</span><b>${ptsTxt(total)} / ${G.total}</b></div>
       <div class="grade-pct"><span class="label">Grade</span><b>${((total / G.total) * 100).toFixed(1)}%</b></div>
@@ -1716,25 +1732,26 @@
   }
 
   // two days: Day 1 out of 30 and Day 2 as a percent, each with its own penalties
-  function renderGradeBox2(G, el, submitted) {
+  function renderGradeBox2(G, el, submitted, d2only) {
     const F = S.final, pen = (n) => (n ? "−" + ptsTxt(Math.round(n * 10) / 10) : "0");
     const leaveTxt = (n) => `⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${n} time${n === 1 ? "" : "s"}${penaltyEachRaw() ? ` (${ptsTxt(penaltyEachRaw())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}`;
     const escTxt = (n) => `⛔ Pressed the Esc key: ${n} time${n === 1 ? "" : "s"}${escEachRaw() ? ` (${ptsTxt(escEachRaw())} off each${CFG.maxEscPenalty != null ? `, up to ${ptsTxt(CFG.maxEscPenalty)}` : ""})` : " (no penalty)"}`;
     const d1Show = G.d1 == null ? "Missed" : `${ptsTxt(G.d1)} / ${G.d1Pts}`;
-    el.innerHTML = `<div class="grade-top"><div class="grade-pts"><span class="label">Day 1 (life choices &amp; budget)</span><b>${d1Show}</b></div>
-      <div class="grade-pct"><span class="label">Day 2 grade</span><b>${G.pct.toFixed(1)}%</b></div>
-      <div class="grade-notes"><strong>${esc(CFG.title)}</strong><br>Two separate grades: Day 1 is out of ${G.d1Pts} points. Day 2 is a percent (out of 100).${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
-      <table class="grade-table"><tbody>
-      <tr class="sub-row"><td colspan="3"><b>📅 Day 1: Life choices &amp; your budget</b> (out of ${G.d1Pts})</td></tr>
+    const d1Rows = d2only ? "" : `      <tr class="sub-row"><td colspan="3"><b>📅 Day 1: Life choices &amp; your budget</b> (out of ${G.d1Pts})</td></tr>
       ${G.d1 == null ? `<tr><td>🔀 Missed Day 1</td><td class="num"></td><td class="num">—</td></tr>` : `<tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (${LC_PTS} point each for answering)</td><td class="num"></td><td class="num"><b>${ptsTxt(G.lcPts)}</b> / ${G.lcOf}</td></tr>
       ${G.bq ? `<tr><td>💰 Your budget (graded)</td><td class="num">${G.budGot === G.budPts ? "fully correct" : answered(G.bq) ? "" : "blank"}</td><td class="num"><b>${ptsTxt(Math.round(G.budGot * 10) / 10)}</b> / ${G.budPts}</td></tr>` : ""}
       ${G.p1.leaves || G.p1.escs ? `<tr class="leave-row"><td>Day 1: left the exam ${G.p1.leaves} time${G.p1.leaves === 1 ? "" : "s"}, pressed Esc ${G.p1.escs} time${G.p1.escs === 1 ? "" : "s"} (recorded, no points off on Day 1)</td><td class="num"></td><td class="num">0</td></tr>` : ""}`}
-      <tr class="sub-row"><td><b>Day 1 total</b></td><td class="num"></td><td class="num"><b>${d1Show}</b></td></tr>
+      <tr class="sub-row"><td><b>Day 1 total</b></td><td class="num"></td><td class="num"><b>${d1Show}</b></td></tr>`;
+    el.innerHTML = `<div class="grade-top">${d2only ? "" : `<div class="grade-pts"><span class="label">Day 1 (life choices &amp; budget)</span><b>${d1Show}</b></div>`}
+      <div class="grade-pct"><span class="label">Day 2 grade</span><b>${G.pct.toFixed(1)}%</b></div>
+      <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${d2only ? "<br>Day 2 grade (a percent, out of 100)." : `<br>Two separate grades: Day 1 is out of ${G.d1Pts} points. Day 2 is a percent (out of 100).`}${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
+      <table class="grade-table"><tbody>
+${d1Rows}
       <tr class="sub-row"><td colspan="3"><b>📅 Day 2: Graded questions</b>${S.acc && S.acc.fewer ? " (fewer questions: accommodation)" : ""}</td></tr>
       ${G.secs.filter((s) => s.n).map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}
       <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
       <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${pen(G.checkPen)}</b></td></tr>
-      <tr class="leave-row"><td>${leaveTxt(G.p2.leaves)}</td><td class="num">${G.awayText} away (both days)</td><td class="num"><b>${pen(G.p2.penalty)}</b></td></tr>
+      <tr class="leave-row"><td>${leaveTxt(G.p2.leaves)}</td><td class="num">${G.awayText} away${d2only ? "" : " (both days)"}</td><td class="num"><b>${pen(G.p2.penalty)}</b></td></tr>
       <tr class="leave-row"><td>${escTxt(G.p2.escs)}</td><td class="num"></td><td class="num"><b>${pen(G.p2.escPen)}</b></td></tr></tbody>
       <tfoot><tr><td>Day 2 total (${ptsTxt(Math.round(G.got * 10) / 10)} of ${G.total} points)</td><td class="num"></td><td class="num"><b>${G.pct.toFixed(1)}%</b></td></tr></tfoot></table>${timeLine()}`;
   }
@@ -1765,7 +1782,7 @@
     h += `<div class="grade-box" id="psGrade"></div>`;
     SECTIONS.forEach((sec, si) => {
       h += `<h3>${sec.emoji} Chapter ${si + 1} · Age ${sec.age}: ${esc(sec.title)}</h3><table class="ps-table"><tbody>`;
-      Q.filter((q) => q.section === sec.id).forEach((q) => {
+      Q.filter((q) => q.section === sec.id && !q.stub && (PAGE_DAY === 1 ? isD1Q(q) : !isD1Q(q))).forEach((q) => { // each day prints only its own work
         const e = earned(q), c = checksOf(q);
         const w = c.filter((x) => !x.ok).length;
         const tries = c.length ? ` <span class="muted">(checked ${c.length}×${w && cpen() ? `, ${w} wrong: −${penTxt(w * cpen())}` : ""})</span>` : "";
@@ -1784,7 +1801,7 @@
     if (sub) {
       const got = G.secs.filter((x) => x.got / x.pts >= 0.8);
       const LR = lifeResult();
-      if (LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices:</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</strong></p>`);
+      if (PAGE_DAY !== 2 && LR && LR.items.some((x) => x.opt && !x.auto)) $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Life choices:</strong> ${LR.items.filter((x) => x.opt && !x.auto).map((x) => `${esc(x.c.title)}: ${typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label}`).join(" · ")} <strong>Net worth with choices: ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</strong></p>`);
       $("psGrade").insertAdjacentHTML("afterend", `<p class="ps-badges"><strong>Badges earned (${got.length} of ${G.secs.length}):</strong> ${got.length ? got.map((x) => `${x.emoji} ${esc(x.badge)}`).join(" · ") : "none yet"}</p>`);
     }
   }
@@ -1882,7 +1899,7 @@
     if (!S.day1Date) { S.day1Date = new Date().toDateString(); save(); }
     const open = lcCards().filter((c) => !lcDone(c));
     card.innerHTML = S.day2 ? `<h2>✅ Day 1 is done</h2><p>You already started Day 2. Open the <strong>Day 2</strong> page your teacher gave you to keep going.</p>`
-      : `<h2>🏁 End of Day 1: Life choices &amp; your budget</h2>
+      : `${multiBanner()}<h2>🏁 End of Day 1: Life choices &amp; your budget</h2>
       ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
       <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: ${LC_PTS} point for each one you lock in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
       <p>Your choices are saved on <strong>this computer</strong>. You're almost done for today: <strong>save your Day 1 as a PDF and submit it</strong>, and <strong>back up your work</strong> (both below). Then you can close the exam. Leaving at this point doesn't cost any points.</p>
@@ -2098,6 +2115,7 @@
       const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : null;
       void bv;
       if (fq) $("finaleLine").innerHTML = finaleHTML(fq);
+      { let mt = $("multiTop"); if (!mt) { mt = document.createElement("div"); mt.id = "multiTop"; $("doneCard").insertBefore(mt, $("doneCard").firstChild); } mt.innerHTML = multiBanner(); }
       $("finaleKicker").textContent = `🏖️ Age ${retireAge()} · Retirement Day`;
       $("keyNote").hidden = !CFG.showKeyAfterSubmit;
       renderFuture();
