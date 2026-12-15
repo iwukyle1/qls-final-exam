@@ -1854,7 +1854,7 @@
       card.addEventListener("click", async (e) => {
         const b = e.target.closest("button"); if (!b) return;
         const code = $("d1Code") ? $("d1Code").value : "", msg = $("d1Msg");
-        if (b.id === "d1Copy") { try { await navigator.clipboard.writeText(code); } catch (x) { $("d1Code").select(); document.execCommand("copy"); } if (msg) msg.textContent = "Copied! Now paste it into an email to yourself or a private Google Classroom comment."; }
+        if (b.id === "d1Copy") { try { await navigator.clipboard.writeText(code); } catch (x) { $("d1Code").select(); document.execCommand("copy"); } if (msg) msg.textContent = "Copied! Now paste it into an email to yourself or a private Canvas comment."; }
         if (b.id === "d1Print") { printDay1(); return; }
         if (b.id === "d1Dl") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([code + "\n"], { type: "text/plain" })); a.download = `Final-exam-Day-1-backup${S.sid ? "-" + S.sid : ""}.txt`; document.body.appendChild(a); a.click(); a.remove(); if (msg) msg.textContent = "Downloaded. Keep the file (Google Drive is a good place)."; }
       });
@@ -1878,12 +1878,12 @@
       <ol style="margin:0 0 10px 18px">
         <li>Tap <strong>🖨️ Print my Day 1</strong>.</li>
         <li>In the print window, change <strong>Destination</strong> (or Printer) to <strong>Save as PDF</strong>, then tap <strong>Save</strong>. On an iPad, tap <strong>Share</strong> (or pinch out on the preview), then <strong>Save to Files</strong>.</li>
-        <li><strong>Submit the PDF</strong> where your teacher tells you to (for example, attach it to the assignment in Google Classroom).</li>
+        <li><strong>Submit the PDF in Canvas:</strong> open the Day 1 final exam assignment, tap <strong>Start Assignment</strong> (or <strong>Submit Assignment</strong>), upload your PDF, and tap <strong>Submit</strong>.</li>
       </ol>
       <div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button></div></div>`);
     // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
     card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (do this now)"}</h3>
-      <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one on Day 2, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Google Classroom comment), or download it.</p>
+      <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one on Day 2, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Canvas comment), or download it.</p>
       <p class="small save-what">ℹ️ <strong>What is a save code?</strong> It's all of your work on the final (your answers, life choices and student ID) packed into one long line of letters and numbers. <strong>Copy my code</strong> copies that line so you can paste it somewhere safe, like an email to yourself. It does <strong>not</strong> send anything to your teacher and does <strong>not</strong> turn in your exam. If your work ever goes missing, or you switch computers, paste the code back in (<strong>I have a save code</strong> on the start page, or <strong>Load my work</strong>) and everything comes back. Keep it private, like a password: anyone with your code can see your answers.</p>
       <textarea id="d1Code" readonly rows="3">Making your code…</textarea>
       <div class="actions"><button id="d1Copy" class="btn primary" type="button">📋 Copy my code</button><button id="d1Dl" class="btn" type="button">⬇️ Download it</button><span id="d1Msg" class="muted small"></span></div>
