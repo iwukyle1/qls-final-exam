@@ -1485,7 +1485,40 @@
   function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); renderEF(); }
   // running emergency fund tracker in the top bar: the balance at the age of the step the student is on
   const LC_AGE = { lc_layoff: 40, lc_crash: 45 };
+  // running retirement tracker in the top bar: Retirement Day net worth with every choice made so far, plus the
+  // couple's total while they're married; a one-time congratulations at $1 million and at $2 million
+  const retCache = { key: null, LR: null };
+  function renderRet() {
+    const box = $("retBox"); if (!box) return;
+    if (!(S && S.started)) { box.hidden = true; return; }
+    const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks]);
+    let LR = retCache.key === key ? retCache.LR : null;
+    if (!LR) { try { LR = lifeResult(); } catch (e) { LR = null; } retCache.key = key; retCache.LR = LR; }
+    if (!LR) { box.hidden = true; return; }
+    box.hidden = false;
+    const L = LR.L, nw = netWorth(LR).nw, hh = !!(L.fam && L.fam.married && !L.divorced);
+    const both = hh && nw > 0 ? nw + Math.max(0, nw - ((L.fam && L.fam.preWed) || 0)) : nw;
+    $("retAmt").textContent = (nw < 0 ? "−" : "") + money0(Math.round(Math.abs(nw)));
+    $("retNote").innerHTML = `At age ${L.R}${hh && nw > 0 ? ` · your half · <strong>together: ${money0(Math.round(both))}</strong>` : hh ? " · your half" : ""}${nw < 0 ? " · in debt" : ""}`;
+    const top = hh ? both : nw;
+    const anyLocked = Object.keys((S.choices && S.choices.final) || {}).length > 0; // cheer only once real choices are in
+    if (PAGE_DAY === 1 && !S.locked && anyLocked) {
+      S.cheered = S.cheered || {};
+      const who = hh ? "You and your spouse" : "You";
+      if (top >= 2e6 && !S.cheered.m2) { S.cheered.m2 = S.cheered.m1 = 1; save(); cheer(`🎉 Congratulations! ${who} became ${hh ? "<strong>multimillionaires</strong>" : "a <strong>multimillionaire</strong>"}: ${money0(Math.round(top))} on Retirement Day!`); }
+      else if (top >= 1e6 && !S.cheered.m1) { S.cheered.m1 = 1; save(); cheer(`🎉 Congratulations! ${who} became ${hh ? "<strong>millionaires</strong>" : "a <strong>millionaire</strong>"}: ${money0(Math.round(top))} on Retirement Day!`); }
+    }
+  }
+  function cheer(html) {
+    const d = document.createElement("div");
+    d.className = "cheer-toast no-print"; d.setAttribute("role", "status"); d.innerHTML = html;
+    d.style.cssText = "position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9000;background:#16a34a;color:#fff;padding:14px 20px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:1.1rem;max-width:90vw;text-align:center";
+    document.body.appendChild(d);
+    try { confetti(null, 90); } catch (e) { /* ignore */ }
+    setTimeout(() => d.remove(), 7000);
+  }
   function renderEF() {
+    renderRet();
     const box = $("efBox"); if (!box) return;
     const L = S && S.started ? lifePlan(styleRate()) : null;
     if (!L) { box.hidden = true; return; }
@@ -2149,8 +2182,11 @@
     }
     const goal = 2e6, y = f.years;
     const L1 = f.L1 || 0, ly = f.free - f.start, gr = (yy) => Math.pow(1 + i, 12 * Math.max(0, yy)), FV1 = L1 * ann(ly) * gr(y);
-    const needS = Math.ceil(((goal - FV1) / ann(y) - E) / 10) * 10;
-    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (L1 * ann(ly) * gr(a - f.free) + Mo * ann(a - f.free) >= goal) { ageNeed = a; break; }
+    void FV1;
+    // what it would take from where the student actually ends up (after their life choices): the extra each month on top
+    // of what they invest now, or the extra years of investing at today's amount
+    const needS = Math.ceil((f.S + Math.max(0, goal - FV) / Math.max(1, ann(y))) / 10) * 10;
+    let ageNeed = null; for (let a = R + 1; a <= 80; a++) if (FV * gr(a - R) + Mo * ann(a - R) >= goal) { ageNeed = a; break; }
     const steps = FV < 0
       ? [`<strong>Stop borrowing:</strong> pay your credit card in full every month and only spend what you earn.`, `<strong>Pay off debt, highest interest first,</strong> before you do anything else with extra money.`, `<strong>Build an emergency fund</strong> so surprise bills don't go on a card.`, `<strong>Then invest 20% of your take-home pay</strong> and take your employer's full match.`]
       : FV >= goal
