@@ -1868,11 +1868,19 @@
       : `<h2>🏁 End of Day 1: Life choices &amp; your budget</h2>
       ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
       <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: ${LC_PTS} point for each one you lock in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
-      <p>Your choices are saved on <strong>this computer</strong>. You're done for today: <strong>back up your work below</strong>, then you can close the exam. Leaving at this point doesn't cost any points.</p>
+      <p>Your choices are saved on <strong>this computer</strong>. You're almost done for today: <strong>save your Day 1 as a PDF and submit it</strong>, and <strong>back up your work</strong> (both below). Then you can close the exam. Leaving at this point doesn't cost any points.</p>
       <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
     if (S.day2) return;
     // a Day 1 printout, in case the student misses Day 2
-    card.insertAdjacentHTML("beforeend", `<div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button> <span class="muted small">Turn it in before you leave.</span></div>`);
+    card.insertAdjacentHTML("beforeend", `<div class="d1-submit" style="margin:14px 0;padding:12px 16px;border-radius:10px;background:#fff7ed;border:2px solid #ea580c">
+      <h3 style="margin:0 0 6px">📄 Required: save your Day 1 as a PDF and submit it</h3>
+      <p style="margin:0 0 8px">The <strong>🖨️ Print my Day 1</strong> button makes a printout of your Day 1 work. You <strong>must save it as a PDF and submit it</strong> before you leave. Your exam isn't turned in until you do.</p>
+      <ol style="margin:0 0 10px 18px">
+        <li>Tap <strong>🖨️ Print my Day 1</strong>.</li>
+        <li>In the print window, change <strong>Destination</strong> (or Printer) to <strong>Save as PDF</strong>, then tap <strong>Save</strong>. On an iPad, tap <strong>Share</strong> (or pinch out on the preview), then <strong>Save to Files</strong>.</li>
+        <li><strong>Submit the PDF</strong> where your teacher tells you to (for example, attach it to the assignment in Google Classroom).</li>
+      </ol>
+      <div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button></div></div>`);
     // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
     card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (do this now)"}</h3>
       <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one on Day 2, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Google Classroom comment), or download it.</p>
