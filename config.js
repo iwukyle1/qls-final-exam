@@ -58,6 +58,11 @@ window.EXAM_CONFIG = {
   // To change it, ask for a new accPinHash.
   accPinHash: "9af2623bad8b7da237d4f2101198b882f7fbfe32d75c1b88b0567dd613061a1f",
 
+  // Teacher "exit full screen" code: lets the teacher take a student's computer out of full screen during the exam
+  // without it counting as leaving (for that day only). Only a scrambled version (SHA-256 of "qls-fs:" + the code in
+  // lowercase) is stored here. To change it, ask for a new fsOffPinHash.
+  fsOffPinHash: "22126e05770839a92a1319886bbefee04254d3254faf28c3fcfde6df250ceafb",
+
   // Read-aloud voice for every student. Voices come from each student's device (Chromebook, Windows, Mac).
   // names: exact voice names to try first, in order (the teacher voice panel at the bottom of the page shows them).
   // gender: "male" or "female" — used when none of the names is on a device. rate: speed (1 = normal). pitch: 1 = normal.
