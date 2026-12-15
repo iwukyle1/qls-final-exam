@@ -377,6 +377,8 @@ window.EXAM_SECTIONS = [
     /* ===================== Chapter 5 · Age 24 · Data ===================== */
     { id: "s1", section: "data", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
 
+    { id: "s10", section: "data", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+
     { id: "s2", section: "data", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
 
     { id: "s4", section: "data", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
