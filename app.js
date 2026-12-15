@@ -1758,6 +1758,11 @@ ${d1Rows}
 
   // Day 1 printout: the Day 1 score, the budget, and every life choice
   function printDay1() {
+    $("printSheet").innerHTML = day1Sheet();
+    window.print();
+  }
+  // the Day 1 printout (the only printout on the Day 1 page, from the button or the browser's own Print)
+  function day1Sheet() {
     const G = computeGrade(), LR = lifeResult(), bq = Q.find(isD1Q);
     const dt = new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
     let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>
@@ -1768,11 +1773,10 @@ ${d1Rows}
         <tr><td><strong>Day 1 total</strong></td><td class="ps-pts"><strong>${G.d1 == null ? "—" : ptsTxt(G.d1)}/${G.d1Pts}</strong></td></tr></tbody></table>`;
     if (LR) h += `<h3>Your life choices</h3><table class="ps-table"><tbody>${LR.items.filter((x) => !x.auto).map((x) => `<tr><td>${x.c.emoji || ""} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>not chosen</em>"}</td></tr>`).join("")}</tbody></table>
       <p><strong>Retirement Day preview (net worth):</strong> ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</p>`;
-    const ps = $("printSheet"); ps.innerHTML = h;
-    const back = () => { window.removeEventListener("afterprint", back); renderPrintSheet(); };
-    window.addEventListener("afterprint", back); window.print(); setTimeout(back, 2000);
+    return h;
   }
   function renderPrintSheet() {
+    if (PAGE_DAY === 1) { $("printSheet").innerHTML = day1Sheet(); return; } // Day 1 never prints Day 2
     const G = computeGrade();
     const sub = S.locked;
     let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div>${PAGE_DAY !== 2 ? `<div><strong>Career:</strong> ${esc(careerOf().title)}</div>` : ""}${styleOf() && PAGE_DAY !== 2 ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null && PAGE_DAY !== 2 ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}${S.drinks != null && PAGE_DAY !== 2 ? `<div><strong>Drinks out:</strong> ${S.drinks} a week (about ${money0(Math.round(drinkMonthly()))} a month)</div>` : ""}</div>`;
