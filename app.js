@@ -671,6 +671,7 @@
     { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
       L.rent0 = (bv.rent > 0 ? bv.rent : bq && bq.mins ? bq.mins.rent : 1000) || 1000;
       L.homeTo = Math.max(24, f.start + 2);
+      L.atHome = ["invest", "spend"].includes(((S && S.choices) || {}).lc_parents); // stayed with parents: apartment costs start at move-out
       L.homeSave = gsum((age) => Math.max(0, L.rent0 - 300 * K * up(f.start, 18)) * up(age, f.start), f.start, L.homeTo);
       L.cosignBad = luck("cosign") < 0.5; }
     // a bigger loan payment pays the loans off sooner (the standard plan takes 10 years)
@@ -1026,7 +1027,8 @@
     let rentMove = null; // age you had to move back in with roommates (couldn't afford your own 1-bedroom)
     const aptCost = (age) => (isWed(age) ? rent2(age) : apt === "single" && !(rentMove != null && age >= rentMove) ? rent1(age) : shareRent(age));
     const rentEnd = buying ? hAge : R;
-    const H = { apt, type: hType, buying, city, share: shareRent(L.start), beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(L.start), rent2: rent2(Math.max(L.start, L.fam.mAge || L.start)), budget: baseRent(L.start) };
+    const mo = L.atHome ? Math.min(R, Math.max(L.start, L.homeTo)) : L.start; // move-out age
+    const H = { apt, type: hType, buying, city, share: shareRent(mo), moveOut: mo, beds, baths, age: hAge, price0, priceB, delta: 0, rent1: rent1(mo), rent2: rent2(Math.max(L.start, L.fam.mAge || L.start)), budget: baseRent(mo) };
     // typical (median) price today in this city for each kind of home with these bedrooms and bathrooms
     H.prices = { condo: cityValue * 0.65 * bedF * bathF, town: cityValue * 0.8 * bedF * bathF, house: cityValue * bedF * bathF };
     H.takeHome = F.takeHome * up(hAge, L.start) * (isWed(hAge) ? 2 : 1);
@@ -1035,12 +1037,12 @@
     // goes on a credit card at 24%. Raises let you pay it back later (instead of investing). If the card hits its limit,
     // you have to move back in with roommates.
     const soloEnd = Math.min(rentEnd, L.fam.married ? L.fam.mAge : R), rentOver = (age) => Math.max(0, rent1(age) - baseRent(age));
-    H.rentGap = apt === "single" && soloEnd > L.start ? Math.max(0, rentOver(L.start) - L.Sat(L.start)) : 0;
+    H.rentGap = apt === "single" && soloEnd > mo ? Math.max(0, rentOver(mo) - L.Sat(mo)) : 0;
     const rentCard = (method, live) => {
       const RC = { extra: 0, peak: 0, payoff: null, moved: null, left: 0 };
       if (!(H.rentGap > 0)) return RC;
       let cb = 0, moved = null, D = null, endAge = R; const cr = CARD_APR / 12;
-      for (let k = Math.round(L.start * 12), e = Math.round(R * 12); k < e; k++) {
+      for (let k = Math.round(mo * 12), e = Math.round(R * 12); k < e; k++) {
         const age = k / 12, gk = Math.pow(1 + i, R * 12 - k - 1), gap = (age < soloEnd && moved == null ? rentOver(age) : 0) - L.Sat(age);
         cb *= 1 + cr;
         if (gap > 0) {
@@ -1056,7 +1058,7 @@
     const RC = rentCard("avalanche", true);
     L.snow.rent = (() => { const s2 = rentCard("snowball", false); return s2.extra + s2.left - RC.extra - RC.left; })();
     H.rentCard = RC;
-    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), L.start, rentEnd) - RC.extra - RC.left;
+    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), mo, rentEnd) - RC.extra - RC.left;
     H.delta = H.rentDelta;
     if (buying) {
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
@@ -1375,15 +1377,15 @@
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       void CITIES; body = `<p class="lc-q">📍 You live in <strong>${esc(H.city.name)}</strong>.</p>`;
-      body += `<p class="lc-q"><strong>${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?</strong> Your housing budget is about ${L.m(H.budget)} a month to start (30% of your pay before taxes).</p>`;
+      body += `<p class="lc-q"><strong>${L.atHome ? `After you move out of your parents' house at ${H.moveOut}, where will you live ${L.fam.married ? "until you're married" : "until you buy a home"}?` : `${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?`}</strong> Your housing budget is about ${L.m(H.budget)} a month ${L.atHome ? "when you move out" : "to start"} (30% of your pay before taxes).</p>`;
       body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(H.share)} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
       if (H.rentGap > 0) body += `<p class="home-over home-cant">💳 <strong>You can't afford your own 1-bedroom.</strong> The rent is ${L.m(H.rentGap)} a month more than you have left after your budget. If you rent it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to move back in with roommates. This will hurt your retirement.</p>`;
       const wed = L.fam.married;
-      body += `<p class="lc-q"><strong>${wed ? `Once you're married (age ${L.fam.mAge}), will you buy a home or rent an apartment?` : "Will you buy a home? If so, what kind?"}</strong></p>`;
+      body += `<p class="lc-q"><strong>${wed ? `Once you're married (age ${L.fam.mAge}), when, if ever, will you buy a home? Or will you keep renting an apartment?` : "When, if ever, will you buy a home? If you buy, what kind?"}</strong></p>`;
       if (wed) body += `<p class="lc-note">💍 Married couples need their own place, so no more roommates. You must <strong>buy a home</strong> or <strong>rent your own apartment</strong>.${ch.homeType ? "" : " Choose one below."}</p>`;
       body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", wed ? `We'll rent our own 2-bedroom apartment (about ${L.m(H.rent2)} a month at age ${Math.max(L.start, L.fam.mAge)}) and never buy.` : "I'll keep renting and never buy."]]);
       if (H.buying) {
-        body += `<div class="lc-fields"><label>Age you buy <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
+        body += `<div class="lc-fields"><label>Age you buy (when?) <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
           <label>Bathrooms <select data-lc="homeBaths"${dis}>${[1, 1.5, 2, 2.5, 3, 3.5].map((b) => `<option value="${b}"${H.baths === b ? " selected" : ""}>${b}</option>`).join("")}</select></label></div>`;
         body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", `30-year fixed at about ${MORT[30].toFixed(2)}%: a smaller monthly payment, but much more interest.`], ["15", `15-year fixed at about ${MORT[15].toFixed(2)}%: a bigger monthly payment, but the home is paid off in half the time.`]]);
@@ -2454,7 +2456,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const countedLeaves = () => ((S && S.leaves) || []).filter((l) => !isShort(l));
   const shortLeaves = () => ((S && S.leaves) || []).filter(isShort);
   const deviceKind = () => { const u = navigator.userAgent; return /iPhone|iPod/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android phone" : "Android tablet") : "computer"; };
-  const needFS = () => CFG.requireFullscreen !== false && fsOK() && !devChecked();
+  const needFS = () => CFG.requireFullscreen !== false && fsOK() && !devChecked() && !(S && S.fsOff === PAGE_DAY);
   // Day 1 (life choices) never takes points off: leaving and Esc are only recorded there
   const penaltyEachRaw = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
   const penaltyEach = () => (PAGE_DAY === 1 ? 0 : penaltyEachRaw());
@@ -2597,7 +2599,21 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (!e.repeat) pressedEsc();
   }, true);
   $("escBack").addEventListener("click", () => { $("escOverlay").hidden = true; if (needFS() && !inFS()) goFS(); });
-  const onFS = () => { if (inFS()) { lockEsc(); backOnExam(false); } else if (needFS()) leftExam("fullscreen"); };
+  const onFS = () => { fsOffShow(); if (inFS()) { lockEsc(); backOnExam(false); } else if (needFS()) leftExam("fullscreen"); };
+  // teacher opt-out: the teacher types a code to take this computer out of full screen for the rest of today's exam
+  function fsOffShow() { const b = $("fsOffBtn"); if (b) b.hidden = !(inFS() && watching()); }
+  setInterval(fsOffShow, 1500);
+  $("fsOffBtn").addEventListener("click", () => { $("fsOffMsg").hidden = true; $("fsOffPin").value = ""; $("fsOffOverlay").hidden = false; setTimeout(() => $("fsOffPin").focus(), 50); });
+  $("fsOffCancel").addEventListener("click", () => { $("fsOffOverlay").hidden = true; $("fsOffPin").value = ""; });
+  $("fsOffPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("fsOffGo").click(); });
+  $("fsOffGo").addEventListener("click", async () => {
+    const code = $("fsOffPin").value.trim().toLowerCase(); $("fsOffPin").value = "";
+    if (!code || !(await codeOK(code, "qls-fs:", CFG.fsOffPinHash))) { $("fsOffMsg").hidden = false; $("fsOffMsg").textContent = "That code isn't right."; return; }
+    S.fsOff = PAGE_DAY; S.fsOffAt = Date.now(); save();
+    $("fsOffOverlay").hidden = true;
+    try { if (inFS()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ }
+    fsOffShow();
+  });
   document.addEventListener("fullscreenchange", onFS);
   document.addEventListener("webkitfullscreenchange", onFS);
   window.addEventListener("focus", () => setTimeout(() => { markReturn(); backOnExam(false); }, 50));
