@@ -1086,15 +1086,19 @@ window.EXAM_CHOICES = [
     buffett: 'Buffett has said that if he owed money at 18% interest, the first thing he would do with any money he had is pay it off.',
     ramsey: 'Ramsey teaches the debt snowball: pay off debts from smallest balance to largest, because quick wins keep you going.',
     orman: 'Orman recommends paying off the debt with the highest interest rate first, because it costs you the most.',
-    ask: (L) => `When you owe on more than one debt, how will you pay them off? With both methods, you make the minimum payment on every debt, and all of your extra money goes to one debt at a time. When that debt is gone, its payment rolls into the next one.<br><br>
+    ask: (L) => `When you owe on more than one debt, how will you pay them off? With the snowball and the avalanche, you make the minimum payment on every debt, and all of your extra money goes to one debt at a time. When that debt is gone, its payment rolls into the next one.<br><br>
       ⛄ <strong>Debt snowball:</strong> pay off the <strong>smallest balance</strong> first, no matter the interest rate. You get quick wins, which keeps many people motivated.<br>
-      🏔️ <strong>Debt avalanche:</strong> pay off the <strong>highest interest rate</strong> first. You pay the least interest overall, so you're debt-free sooner and can invest more.<br><br>
+      🏔️ <strong>Debt avalanche:</strong> pay off the <strong>highest interest rate</strong> first. You pay the least interest overall, so you're debt-free sooner and can invest more.<br>
+      💳 <strong>Minimum payments only:</strong> pay just the minimum on every debt and <strong>invest</strong> your extra money instead. Your debts last much longer, and you keep paying interest the whole time.<br><br>
       ${L.debtCount > 1 ? `In this simulation your debts can include your student loan (${L.m(L.bud.loan)} a month at ${L.loanRate}%)${L.card.gap > 0 || (L.home && (L.home.rentGap > 0 || (L.home.buying && L.home.gap > 0))) ? ", a credit card at 24%" : ""}.${L.fam.married ? " Your spouse's debts are part of your marriage choice." : ""}` : `Right now your only debt is your student loan, so both methods work the same for you. The method matters as soon as you owe on more than one debt.`}`,
     options: [
       { key: "snowball", label: "⛄ Debt snowball: smallest balance first.", eff: (L) => L.snowCost,
         note: (L) => (L.snowCost < -1 ? `Quick wins keep you motivated, but paying your smaller student loan first let your 24% credit card keep growing. You paid more interest and had less to invest.` : L.debtCount > 1 ? "For your debts, the smallest balance was also the one with the highest interest rate, so snowball and avalanche worked the same." : "With only one debt, snowball and avalanche work the same. Quick wins keep you motivated if you ever owe on more than one.") },
       { key: "avalanche", label: "🏔️ Debt avalanche: highest interest rate first.", eff: () => 0,
         note: (L) => (L.snowCost < -1 ? "Paying the 24% credit card first saved you the most interest, so more of your money went to investing sooner." : L.debtCount > 1 ? "For your debts, the highest interest rate was also the smallest balance, so snowball and avalanche worked the same." : "With only one debt, snowball and avalanche work the same. If you ever owe on more than one, the avalanche saves the most interest.") },
+
+      { key: "min", label: "💳 Minimum payments only: pay just the minimum on every debt and invest the rest.", eff: (L) => L.minCost,
+        note: (L) => (L.minCost < -1 ? `Paying only the minimum let your 24% credit card drag on for years. The interest cost you more than your investments earned (about 9% a year), so you ended up with less on Retirement Day.` : L.debtCount > 1 ? "Your credit card was paid off quickly anyway, so minimum payments didn't cost you much this time. On a 24% card, paying only the minimum usually costs far more than investing earns." : "Your only debt is your student loan, and you pay its regular payment either way. On a 24% credit card, paying only the minimum costs far more than investing earns.") },
     ] },
   { id: "lc_kids", after: "c7", emoji: "👶", title: "Will you have kids?", kids: true,
     buffett: 'Buffett said parents should leave their kids enough to do anything, but not so much that they do nothing.',
