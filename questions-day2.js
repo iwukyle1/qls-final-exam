@@ -194,6 +194,11 @@
       choices: ["Starting salary", "Office zip code", "Company name", "Job title"],
       hint: "A quantitative variable is a number where it makes sense to find an average. Does an “average zip code” make sense?",
       explain: "You can find the average starting salary, so it is quantitative. A zip code is written with digits, but an average zip code means nothing, so it's categorical." },
+    { id: "s10", section: "data", type: "mc", points: 2, goal: "Wealth works like this histogram: a few people end up far out on the right. Investing early is how you get there.",
+      prompt: "A histogram shows the <strong>net worth of 1,000 retirees</strong>. Most have between $0 and $500,000, but a few <strong>multimillionaires</strong> make a long tail out to the <strong>right</strong>. What is the <strong>shape</strong> of this distribution?",
+      choices: ["Skewed right", "Skewed left", "Symmetric", "Uniform"],
+      hint: "A distribution is skewed toward the side where its long tail is.",
+      explain: "The long tail points to the right (toward the big values), so it is skewed right. Those few very rich retirees pull the mean above the median." },
     { id: "s2", section: "data", type: "mc", points: 2, goal: "Following “gurus” instead of evidence is how people lose money. Smart investors check whether results could just be luck.",
       prompt: "A “stock guru” called the market right on <strong>8 of 12 days</strong>. A simulation of guessing gives a <strong>p-value of 0.19</strong>. What should you conclude?",
       choices: [
