@@ -360,27 +360,25 @@
   ];
   const byId = {}; Q2.forEach((d) => (byId[d.id] = d));
   window.EXAM_QUESTIONS = window.EXAM_QUESTIONS.map((d) => byId[d.id] || d);
-  // question 31 (i8): a stand-alone compound growth problem with its own numbers. Its Retirement Day box and the finale
+  // question 31 (i8): how much of an account came from compound growth (its own numbers). Its Retirement Day box and the finale
   // (in questions.js) still use the student's own plan.
   const i8q = (R) => {
             const dep = R.pick([100, 150, 200, 250, 300, 350, 400, 450, 500]), rate = R.pick([6, 7, 8, 9, 10]), yrs = R.pick([20, 25, 30, 35, 40]);
             const who = R.pick(["Jordan", "Maya", "Luis", "Aaliyah", "Marcus", "Sofia"]), ri = rate / 100 / 12, nt = 12 * yrs;
-            const fv = Math.round(dep * (Math.pow(1 + ri, nt) - 1) / ri * 100) / 100, tol = Math.max(1, Math.round(fv * 0.001));
-            const yearly = dep * 12 * (Math.pow(1 + rate / 100, yrs) - 1) / (rate / 100), dIn = dep * nt;
+            const fv = Math.round(dep * (Math.pow(1 + ri, nt) - 1) / ri), dIn = dep * nt, growth = fv - dIn;
             return {
-              prompt: `<strong>Compound growth:</strong> ${who} invests <strong>${R.money(dep)}</strong> at the end of every month in an S&P 500 index fund that grows <strong>${rate}% a year, compounded monthly</strong>. How much will the account be worth after <strong>${yrs} years</strong>? Round to the nearest dollar.`,
-              answer: fv, unit: "$", decimals: 0, tol, tolNote: `Answers within ${R.money(tol).replace(".00", "")} count as correct.`,
-              work: [`P = ${R.money(dep)} a month, r = ${rate}% = ${rate / 100}, n = 12, t = ${yrs}`,
-                `r/n = ${rate / 100} ÷ 12 ≈ ${ri.toFixed(6)}, and nt = 12 × ${yrs} = ${nt}`,
-                `FV = ${R.money(dep)} × [ (1 + ${rate / 100}/12)<sup>${nt}</sup> − 1 ] ÷ (${rate / 100}/12)`,
-                `FV = <strong>${R.money(fv)}</strong>`,
-                `${who} put in only ${R.money(dIn)} (${R.money(dep)} × ${nt} months). Compounding added the other ${R.money(fv - dIn)}.`],
+              prompt: `<strong>Compound growth:</strong> ${who} invested <strong>${R.money(dep)}</strong> every month for <strong>${yrs} years</strong> in an S&P 500 index fund that grew about ${rate}% a year. At the end, the account is worth <strong>${R.money(fv)}</strong>. How much of that money came from <strong>compound growth</strong> (not from the money ${who} put in)?`,
+              answer: growth, unit: "$", decimals: 0, tol: 1, tolNote: "Answers within $1 count as correct.",
+              work: [`Money ${who} put in: ${R.money(dep)} × 12 months × ${yrs} years = ${R.money(dIn)}`,
+                `Compound growth = account value − money put in`,
+                `${R.money(fv)} − ${R.money(dIn)} = <strong>${R.money(growth)}</strong>`,
+                `${who} put in ${R.money(dIn)}, and compounding added ${R.money(growth)}: ${Math.round(growth / fv * 100)}% of the account.`],
               diag(v) {
-                if (near(v, dIn, 1)) return `That's only the money ${who} put in (${R.money(dep)} × ${nt} months). Use the future value formula to add the growth.`;
-                if (near(v, yearly, Math.max(1, yearly * 0.002))) return "It's compounded monthly, so divide the rate by 12 and raise to the power 12 × years.";
-                if (near(v, dep * Math.pow(1 + ri, nt), Math.max(1, fv * 0.002))) return "That treats it like one deposit. Money goes in every month, so use the future value of a monthly deposit formula.";
-                if (near(v, dep * Math.pow(1 + ri, nt) / ri, Math.max(1, fv * 0.002))) return "Don't forget to subtract 1 before you divide by r/n.";
-                return `Use FV = P × [ (1 + r/n)^(nt) − 1 ] ÷ (r/n) with P = ${R.money(dep)}, r = ${rate / 100}, n = 12, t = ${yrs}.`;
+                if (near(v, dIn, 1)) return `That's the money ${who} put in. Subtract it from the account value to find the growth.`;
+                if (near(v, fv, 1)) return "That's the whole account. Subtract the money put in to find just the growth.";
+                if (near(v, fv - dep * yrs, 1)) return "Money went in every month, so multiply by 12 months as well as the number of years.";
+                if (near(v, fv - dep * 12, 1)) return "Money went in every month for every year: multiply by 12 and by the number of years.";
+                return `Money put in = ${R.money(dep)} × 12 × ${yrs}. Then subtract that from ${R.money(fv)}.`;
               },
             };
   };
