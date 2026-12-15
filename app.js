@@ -720,6 +720,8 @@
         else if (D.early != null) bonus = B.loan;
         avail += bonus;
         let toCard = Math.min(avail, bal), toLoan = 0;
+        // minimum payments only: just the card's minimum (interest + 1% of the balance); everything else is invested
+        if (method === "min") toCard = Math.min(avail, bal, bal * (0.01 + CARD_APR / 12));
         if (method === "snowball" && D.lb > 0 && D.lb < bal) {
           toCard = Math.min(avail, bal, bal * (0.01 + CARD_APR / 12));
           toLoan = Math.min(avail - toCard, D.lb); D.lb -= toLoan;
@@ -760,6 +762,7 @@
       return out; };
     L.card = budgetCard("avalanche");
     L.snow = { budget: budgetCard("snowball").cost - L.card.cost, rent: 0, home: 0 }; // extra cost of the snowball method
+    L.mins = { budget: budgetCard("min").cost - L.card.cost, rent: 0, home: 0 }; // extra cost of paying only the minimums
     // health and dental care: premiums come out of your pay, out-of-pocket care is in your budget
     const HL = window.EXAM_HEALTH, HP = HL.plans[F.health.plan] || HL.plans.private;
     // the plan type the student picks. The rest of the exam's health costs are for a typical (PPO) plan; an HMO or a
@@ -1057,6 +1060,7 @@
       return RC; };
     const RC = rentCard("avalanche", true);
     L.snow.rent = (() => { const s2 = rentCard("snowball", false); return s2.extra + s2.left - RC.extra - RC.left; })();
+    L.mins.rent = (() => { const s2 = rentCard("min", false); return s2.extra + s2.left - RC.extra - RC.left; })();
     H.rentCard = RC;
     H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), mo, rentEnd) - RC.extra - RC.left;
     H.delta = H.rentDelta;
@@ -1099,6 +1103,7 @@
         return C; };
       const C = homeCard("avalanche");
       { const C2 = homeCard("snowball"); L.snow.home = C.sold == null && C2.sold == null ? C2.extra + C2.left - C.extra - C.left : 0; }
+      { const C3 = homeCard("min"); L.mins.home = C.sold == null && C3.sold == null ? C3.extra + C3.left - C.extra - C.left : 0; }
       H.card = C;
       if (C.sold != null) {
         // forced sale: sell (6% selling costs), pay off the card from what you get, and rent again
@@ -1115,6 +1120,7 @@
     L.home = H;
     // snowball vs. avalanche: what paying the smallest balance first costs you, compared with the highest rate first
     L.snowCost = -Math.max(0, L.snow.budget + L.snow.rent + L.snow.home);
+    L.minCost = -Math.max(0, L.mins.budget + L.mins.rent + L.mins.home); // a 24% card always costs more than investing earns
     L.debtCount = 1 + (L.card.gap > 0 || H.rentGap > 0 || (H.buying && H.gap > 0) ? 1 : 0);
     // ---------- realism: 401(k) limit, taxes in retirement, Social Security, fees, lifestyle creep, shocks ----------
     {
