@@ -1733,6 +1733,12 @@
 
   // two days: Day 1 out of 30 and Day 2 as a percent, each with its own penalties
   function renderGradeBox2(G, el, submitted, d2only) {
+    // Day 2: points by unit (the teacher's units), not by chapter
+    const unitRows = () => UNIT_NAMES.map(([k, name]) => {
+      const qs = Q.filter((q) => !q.stub && !isD1Q(q) && Q_UNIT[q.id] === k); if (!qs.length) return "";
+      const got = qs.reduce((s, q) => s + earned(q), 0), pts = qs.reduce((s, q) => s + q.points, 0), right = qs.filter((q) => earned(q) >= q.points).length;
+      return `<tr><td>${UNIT_EMOJI[k]} ${name} <span class="muted">(question${qs.length === 1 ? "" : "s"} ${qs.map((q) => q.n).join(", ")})</span></td><td class="num">${right} of ${qs.length} fully correct</td><td class="num"><b>${ptsTxt(Math.round(got * 10) / 10)}</b> / ${pts}</td></tr>`;
+    }).join("");
     const F = S.final, pen = (n) => (n ? "−" + ptsTxt(Math.round(n * 10) / 10) : "0");
     const leaveTxt = (n) => `⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${n} time${n === 1 ? "" : "s"}${penaltyEachRaw() ? ` (${ptsTxt(penaltyEachRaw())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}`;
     const escTxt = (n) => `⛔ Pressed the Esc key: ${n} time${n === 1 ? "" : "s"}${escEachRaw() ? ` (${ptsTxt(escEachRaw())} off each${CFG.maxEscPenalty != null ? `, up to ${ptsTxt(CFG.maxEscPenalty)}` : ""})` : " (no penalty)"}`;
@@ -1748,7 +1754,7 @@
       <table class="grade-table"><tbody>
 ${d1Rows}
       <tr class="sub-row"><td colspan="3"><b>📅 Day 2: Graded questions</b>${S.acc && S.acc.fewer ? " (fewer questions: accommodation)" : ""}</td></tr>
-      ${G.secs.filter((s) => s.n).map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}
+      ${d2only ? unitRows() : G.secs.filter((s) => s.n).map((s, i) => `<tr><td>${s.emoji} Ch. ${i + 1} (age ${s.age}): ${esc(s.title)}</td><td class="num">${s.right} of ${s.n} fully correct</td><td class="num"><b>${ptsTxt(s.got)}</b> / ${s.pts}</td></tr>`).join("")}
       <tr class="sub-row"><td>Points from your answers</td><td class="num"></td><td class="num"><b>${ptsTxt(Math.round(G.raw * 10) / 10)}</b> / ${G.total}</td></tr>
       <tr class="leave-row"><td>❌ Wrong checks: ${G.wrong}${S.acc && S.acc.noCheckPen ? " (no penalty: accommodation)" : ` (${penTxt(cpen())} off each)`}</td><td class="num"></td><td class="num"><b>${pen(G.checkPen)}</b></td></tr>
       <tr class="leave-row"><td>${leaveTxt(G.p2.leaves)}</td><td class="num">${G.awayText} away${d2only ? "" : " (both days)"}</td><td class="num"><b>${pen(G.p2.penalty)}</b></td></tr>
@@ -1779,9 +1785,9 @@ ${d1Rows}
   const Q_UNIT = { b1: "bud", b5: "bud", b3: "bud", b6: "bud", t5: "tax", t1: "tax", t2: "tax", t3: "tax", t4: "tax",
     d1: "u4", c1: "u4", c2: "u4", c3: "u4", c5: "u4", c6: "u4", c7: "u4", s1: "u1", s4: "u2", s8: "u2", s9: "u2", s5: "u3", s6: "u3", s7: "u3",
     i1: "u7", i2: "u7", i3: "u7", i4: "u7", i5: "u7", i6: "u7", i7: "u7", i8: "u7" };
-  const UNIT_NAMES = [["u1", "Unit 1"], ["u2", "Unit 2"], ["u3", "Unit 3"], ["u4", "Unit 4: Credit"], ["bud", "Unit 5: Budget"], ["tax", "Unit 6: Taxes"], ["u7", "Unit 7: Investing"]];
-  const unitsHTML = (qs) => `<h3>📚 Units the Day 2 questions come from</h3><table class="ps-table"><tbody>${UNIT_NAMES.map(([k, name]) => {
-    const ns = qs.filter((q) => Q_UNIT[q.id] === k).map((q) => q.n); return ns.length ? `<tr><td>${name}</td><td>Question${ns.length === 1 ? "" : "s"} ${ns.join(", ")}</td></tr>` : ""; }).join("")}</tbody></table>`;
+  const UNIT_NAMES = [["u1", "Unit 1: Exploring Data"], ["u2", "Unit 2: Normal Distributions & the Empirical Rule"], ["u3", "Unit 3: Correlation & Regression"],
+    ["u4", "Unit 4: Credit Basics"], ["bud", "Unit 5: Budgeting Strategies"], ["tax", "Unit 6: Taxes & Fundamentals of Algebra"], ["u7", "Unit 7: Investing & Exponential Functions"]];
+  const UNIT_EMOJI = { u1: "📊", u2: "🔔", u3: "📈", u4: "💳", bud: "💰", tax: "🧾", u7: "🌱" };
   function renderPrintSheet() {
     if (PAGE_DAY === 1) { $("printSheet").innerHTML = day1Sheet(); return; } // Day 1 never prints Day 2
     const G = computeGrade();
@@ -1791,10 +1797,11 @@ ${d1Rows}
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
     h += `<div class="grade-box" id="psGrade"></div>`;
-    if (PAGE_DAY === 2) h += unitsHTML(Q.filter((q) => !q.stub && !isD1Q(q)));
-    SECTIONS.forEach((sec, si) => {
-      h += `<h3>${sec.emoji} Chapter ${si + 1} · Age ${sec.age}: ${esc(sec.title)}</h3><table class="ps-table"><tbody>`;
-      Q.filter((q) => q.section === sec.id && !q.stub && (PAGE_DAY === 1 ? isD1Q(q) : !isD1Q(q))).forEach((q) => { // each day prints only its own work
+    const groups = PAGE_DAY === 2 ? UNIT_NAMES.map(([k, name]) => ({ head: `${UNIT_EMOJI[k]} ${name}`, qs: Q.filter((q) => !q.stub && !isD1Q(q) && Q_UNIT[q.id] === k) })).filter((g) => g.qs.length)
+      : SECTIONS.map((sec, si) => ({ head: `${sec.emoji} Chapter ${si + 1} · Age ${sec.age}: ${esc(sec.title)}`, qs: Q.filter((q) => q.section === sec.id && !q.stub && isD1Q(q)) }));
+    groups.forEach((gr) => {
+      h += `<h3>${gr.head}</h3><table class="ps-table"><tbody>`;
+      gr.qs.forEach((q) => { // each day prints only its own work
         const e = earned(q), c = checksOf(q);
         const w = c.filter((x) => !x.ok).length;
         const tries = c.length ? ` <span class="muted">(checked ${c.length}×${w && cpen() ? `, ${w} wrong: −${penTxt(w * cpen())}` : ""})</span>` : "";
