@@ -406,7 +406,7 @@ window.EXAM_SECTIONS = [
 
     /* ===================== Chapter 7 · Retirement (age the student chose) ===================== */
     { id: "i8", section: "retire", type: "num", points: 5, goal: "Small amounts invested every month grow into a fortune when compounding has decades to work.", big: true, checks: 2,
-      formulaHelp: "Future value of a monthly deposit: FV = P × [ (1 + r/n)<sup>nt</sup> − 1 ] ÷ (r/n), with n = 12",
+      formulaHelp: "Total money invested = amount going in each month × 12 × years<br>Growth from compounding = account value − total money invested",
       gen(R) {
         // builds on question b6 (the 20% for savings & debt). For 10 years it pays the student loans
         // (any extra comes out of wants) and whatever is left of the 20% is invested, with the employer
