@@ -463,7 +463,7 @@
       const pts = qs.reduce((s, q) => s + q.points, 0);
       html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
-      html += PAGE_DAY === 1 ? qs.map(renderQ).join("") + d1Order().filter((x) => x.kind === "lc" && x.sec === sec.id).map((x) => choiceCard(x.c)).join("")
+      html += PAGE_DAY === 1 ? qs.filter(isD1Q).map(renderQ).join("") + d1Order().filter((x) => x.kind === "lc" && x.sec === sec.id).map((x) => choiceCard(x.c)).join("")
         : qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map(choiceCard).join("")).join("");
       html += `</section>`;
     });
@@ -1517,7 +1517,15 @@
     try { confetti(null, 90); } catch (e) { /* ignore */ }
     setTimeout(() => d.remove(), 7000);
   }
+  function renderAnswered() {
+    if (!$("answeredCount") || !Q.length) return;
+    const d1Tot = PAGE_DAY === 1 ? Q.filter(isD1Q).length + lcCards().length : Q.length;
+    const n = PAGE_DAY === 1 ? Q.filter((q) => isD1Q(q) && answered(q)).length + lcCards().filter(lcDone).length : Q.filter(answered).length;
+    $("answeredCount").textContent = `${n} / ${d1Tot}`;
+    if ($("meterFill")) $("meterFill").style.width = `${(n / Math.max(1, d1Tot)) * 100}%`;
+  }
   function renderEF() {
+    renderAnswered();
     renderRet();
     const box = $("efBox"); if (!box) return;
     const L = S && S.started ? lifePlan(styleRate()) : null;
@@ -1777,10 +1785,13 @@
   const stripLong = (html) => html.replace(/<span class="muted">.*?<\/span>/g, "");
 
   function renderRoad() {
+    const d1o = PAGE_DAY === 1 ? d1Order() : null;
     $("road").innerHTML = SECTIONS.map((sec, i) => {
-      const qs = Q.filter((q) => q.section === sec.id);
-      const done = qs.every(answered);
-      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="Chapter ${i + 1}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : sec.emoji}</span><span class="stop-age">${sec.age}</span><span class="stop-name">${esc(sec.short)}</span></a>`;
+      const qs = Q.filter((q) => q.section === sec.id && (PAGE_DAY !== 1 || isD1Q(q)));
+      const lcs = d1o ? d1o.filter((x) => x.kind === "lc" && x.sec === sec.id) : [];
+      if (d1o && !qs.length && !lcs.length && sec.id !== "retire") return ""; // Day 1: only chapters with Day 1 work
+      const done = qs.every(answered) && lcs.every((x) => lcDone(x.c));
+      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="Chapter ${i + 1}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : d1o && !qs.length && sec.id !== "retire" ? "🔀" : sec.emoji}</span><span class="stop-age">${sec.age}</span><span class="stop-name">${esc(d1o ? (sec.id === "retire" ? sec.short : qs.length ? sec.short : "Choices") : sec.short)}</span></a>`;
     }).join("");
     markCurrent();
   }
@@ -1869,7 +1880,7 @@
       ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
       <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: ${LC_PTS} point for each one you lock in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
       <p>Your choices are saved on <strong>this computer</strong>. You're almost done for today: <strong>save your Day 1 as a PDF and submit it</strong>, and <strong>back up your work</strong> (both below). Then you can close the exam. Leaving at this point doesn't cost any points.</p>
-      <p><strong>Day 2:</strong> next class, open the <strong>Day 2</strong> page your teacher gives you on this same computer and browser. Day 2 is the graded questions. Your life choices can't be changed once Day 2 starts.</p>`;
+`;
     if (S.day2) return;
     // a Day 1 printout, in case the student misses Day 2
     card.insertAdjacentHTML("beforeend", `<div class="d1-submit" style="margin:14px 0;padding:12px 16px;border-radius:10px;background:#fff7ed;border:2px solid #ea580c">
@@ -1883,13 +1894,13 @@
       <div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button></div></div>`);
     // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
     card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (do this now)"}</h3>
-      <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one on Day 2, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Canvas comment), or download it.</p>
+      <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one next time, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Canvas comment), or download it.</p>
       <p class="small save-what">ℹ️ <strong>What is a save code?</strong> It's all of your work on the final (your answers, life choices and student ID) packed into one long line of letters and numbers. <strong>Copy my code</strong> copies that line so you can paste it somewhere safe, like an email to yourself. It does <strong>not</strong> send anything to your teacher and does <strong>not</strong> turn in your exam. If your work ever goes missing, or you switch computers, paste the code back in (<strong>I have a save code</strong> on the start page, or <strong>Load my work</strong>) and everything comes back. Keep it private, like a password: anyone with your code can see your answers.</p>
       <textarea id="d1Code" readonly rows="3">Making your code…</textarea>
       <div class="actions"><button id="d1Copy" class="btn primary" type="button">📋 Copy my code</button><button id="d1Dl" class="btn" type="button">⬇️ Download it</button><span id="d1Msg" class="muted small"></span></div>
-      <label class="backup-ok"><input type="checkbox" id="d1Saved"${S.backupSaved ? " checked" : ""}> I saved my code somewhere I can find it on Day 2.</label>
+      <label class="backup-ok"><input type="checkbox" id="d1Saved"${S.backupSaved ? " checked" : ""}> I saved my code somewhere I can find it next time.</label>
       ${S.backupSaved ? "" : `<p class="msg error">Don't close the exam until you've saved your code and checked the box.</p>`}
-      <p class="small">On Day 2, if your work isn't there, click <strong>I have a save code</strong> on the start page and paste your code.</p></div>`);
+      <p class="small">Next time, if your work isn't there, click <strong>I have a save code</strong> on the start page and paste your code.</p></div>`);
     makeCode().then((c) => { if ($("d1Code")) $("d1Code").value = c; }).catch(() => {});
     // Day 1 payoff: a Retirement Day preview from the life choices, then the multimillionaire calculator to play with
     const fq = Q.find((q) => q.finale);
@@ -2016,10 +2027,8 @@
   });
   function renderBar() {
     renderRoad();
-    const n = Q.filter(answered).length;
-    $("answeredCount").textContent = `${n} / ${Q.length}`;
+    // Day 1 counts only Day 1 work (the budget and the life choices); Day 2 is kept completely separate
     renderEF();
-    $("meterFill").style.width = `${(n / Q.length) * 100}%`;
     renderLeaveNote();
     tick();
   }
@@ -2041,8 +2050,8 @@
     if (!started && $("stepNav")) $("stepNav").hidden = true; // the step menu shows only once the exam has begun
     $("bar").hidden = !started;
     $("exam").hidden = !started;
-    $("submitCard").hidden = !started || S.locked;
-    $("barSubmit").hidden = !!S.locked;
+    $("submitCard").hidden = !started || S.locked || PAGE_DAY === 1; // Day 1 is never submitted here: it ends at the Day 1 printout
+    $("barSubmit").hidden = !!S.locked || PAGE_DAY === 1;
     $("doneCard").hidden = !S.locked;
     $("formulaBtn").hidden = !CFG.showFormulaSheet;
     const DEFS = Q.length ? Q : QDEFS;
@@ -2846,6 +2855,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const openModal = (id) => { $(id).hidden = false; };
   const closeModal = (id) => { $(id).hidden = true; };
   function askSubmit() {
+    if (PAGE_DAY === 1) return; // Day 1 can't submit the exam (that would open Day 2 and its answers)
     if (stepMode() && STEPS.some((x) => x.kind === "q" && x.q.type === "budget") && budMinMiss()) return budGateStop();
     const blank = (TWO_DAYS ? d2Qs() : Q).filter((q) => !answered(q)), openLc = lcCards().filter((c) => !lcDone(c));
     $("submitInfo").innerHTML = (blank.length
