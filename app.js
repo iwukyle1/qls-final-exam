@@ -2267,7 +2267,7 @@ ${d1Rows}
           <p class="muted small">Same plan, same savings: only the luck of which years you get, and when, changes. Bad years right before you retire hurt the most, which is why many people move some money into bonds as retirement gets close.${hh ? " These numbers are your half." : ""}</p></div>`;
       }
       // history check: your investing years through the best and worst real stretches since 1928
-      const HR = invRD > 0 ? historyRange(L8) : null;
+      const HR = PAGE_DAY === 1 && invRD > 0 ? historyRange(L8) : null; // Day 1 only
       if (HR && HR.tooLong) h += `<div class="finale-history"><p class="finale-pkg-h">📜 Your investing years vs. history</p><p>You invest for <strong>${HR.N} years</strong>. That's longer than the ${HIST_TB.length} years of stock market records we have (1928–2025), so there's no real stretch that long to compare.</p></div>`;
       else if (HR && HR.best) {
         const st = styleOf();
