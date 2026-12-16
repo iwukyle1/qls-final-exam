@@ -2160,6 +2160,31 @@ ${d1Rows}
     out.sort((a, b) => a - b);
     return { bad: out[100], mid: out[500], good: out[900], below: out.filter((x) => x < 1).length / 10, base401: L.base };
   }
+  // history check: replay the student's own plan (what they put in each year, from the age they start investing to
+  // retirement) through every real stretch of the same number of years from 1928 to 2025, and find the best and worst.
+  // Yearly returns (with dividends/interest): S&P 500, 3-month T-bills and 10-year Treasury bonds, from Aswath
+  // Damodaran, NYU Stern (histretSP, 1928–2025). Each expert's mix, minus fees: Orman 100% S&P 500 − 0.05%;
+  // Buffett 90% S&P 500 + 10% T-bills − 0.05%; Ramsey all stock funds (counted as the S&P 500) − 0.65%;
+  // Edelman 75% S&P 500 (crypto counted as stocks, as everywhere in this exam) + 25% 10-year bonds − 0.25%.
+  const HIST_TB = [3.08,3.16,4.55,2.31,1.07,0.96,0.28,0.17,0.17,0.28,0.07,0.05,0.04,0.13,0.34,0.38,0.38,0.38,0.38,0.6,1.05,1.12,1.2,1.52,1.72,1.89,0.94,1.72,2.62,3.22,1.77,3.39,2.87,2.35,2.77,3.16,3.55,3.95,4.86,4.29,5.34,6.67,6.39,4.33,4.06,7.04,7.85,5.79,4.98,5.26,7.18,10.05,11.39,14.04,11.09,8.95,9.92,7.72,6.15,5.96,6.89,8.39,7.75,5.54,3.51,3.07,4.37,5.66,5.15,5.2,4.91,4.78,6,3.48,1.64,1.03,1.4,3.22,4.85,4.48,1.4,0.15,0.14,0.05,0.09,0.06,0.03,0.05,0.32,0.95,1.97,2.11,0.36,0.04,2.09,5.28,5.18,4.21]; // 1928–2025, %
+  const HIST_BD = [0.84,4.2,4.54,-2.56,8.79,1.86,7.96,4.47,5.02,1.38,4.21,4.41,5.4,-2.02,2.29,2.49,2.58,3.8,3.13,0.92,1.95,4.66,0.43,-0.3,2.27,4.14,3.29,-1.34,-2.26,6.8,-2.1,-2.65,11.64,2.06,5.69,1.68,3.73,0.72,2.91,-1.58,3.27,-5.01,16.75,9.79,2.82,3.66,1.99,3.61,15.98,1.29,-0.78,0.67,-2.99,8.2,32.81,3.2,13.73,25.71,24.28,-4.96,8.22,17.69,6.24,15,9.36,14.21,-8.04,23.48,1.43,9.94,14.92,-8.25,16.66,5.57,15.12,0.38,4.49,2.87,1.96,10.21,20.1,-11.12,8.46,16.04,2.97,-9.1,10.75,1.28,0.69,2.8,-0.02,9.64,11.33,-4.42,-17.83,3.88,-1.64,7.8]; // 1928–2025, %
+  function historyRange(L) {
+    const RT = window.EXAM_RETIRE || {}, spo = RT.sp || {}, y0 = 1928, sp = Object.keys(spo).map(Number).sort((a, b) => a - b).map((y) => spo[y] / 100);
+    if (!L || sp.length !== HIST_TB.length) return null;
+    const k = (styleOf() || {}).key;
+    const ret = sp.map((s, j) => { const tb = HIST_TB[j] / 100, bd = HIST_BD[j] / 100;
+      return k === "buffett" ? 0.9 * s + 0.1 * tb - 0.0005 : k === "ramsey" ? s - 0.0065 : k === "edelman" ? 0.75 * s + 0.25 * bd - 0.0025 : k === "orman" ? s - 0.0005 : s; });
+    const yrs = []; for (let a = Math.floor(L.start); a < L.R; a++) { let c = 0; for (let m = 0; m < 12; m++) c += L.Mat(a + m / 12); yrs.push(c); }
+    const N = yrs.length; if (!N || N > ret.length) return { N, tooLong: N > ret.length };
+    const g = Math.pow(1 + L.i, 12) - 1;
+    const fv = (rs) => yrs.reduce((b, c, j) => b * (1 + rs[j]) + c * Math.sqrt(Math.max(0, 1 + rs[j])), 0); // money added through the year earns about half the year
+    const base = fv(yrs.map(() => g)); if (!(base > 0)) return null;
+    let best = null, worst = null, n = 0;
+    for (let s = 0; s + N <= ret.length; s++) { const v = fv(ret.slice(s, s + N)) / base; n++;
+      if (!best || v > best.x) best = { x: v, from: y0 + s, to: y0 + s + N - 1 };
+      if (!worst || v < worst.x) worst = { x: v, from: y0 + s, to: y0 + s + N - 1 }; }
+    return { N, start: Math.floor(L.start), R: L.R, best, worst, n };
+  }
   // your spouse's half of the household on Retirement Day. After the wedding everything is shared 50/50: both paychecks
   // (your spouse earns about what you earn and brings the national average student loans and credit card debt), and
   // every shared cost and life choice. So your spouse's half equals your half, minus what you invested on your own
@@ -2172,6 +2197,7 @@ ${d1Rows}
     const i = styleRate() / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
+    let invRD = null; // your 401(k) and other investments on Retirement Day
     const div = LR && LR.L.divorced && ["mediate", "court"].includes((S.choices || {}).lc_divorce);
     const hh = LR && LR.L.fam.married && !div;
     if (LR) { // your budget from question 7 is your plan for life
@@ -2198,6 +2224,7 @@ ${d1Rows}
       if (cards > 0.5) owe.push(["💳 Credit card still owed", cards]);
       const sumOwn = own.reduce((t, x) => t + x[1], 0), sumOwe = owe.reduce((t, x) => t + x[1], 0);
       let inv = FV - sumOwn + sumOwe;
+      invRD = Math.max(0, inv);
       if (inv < 0) { owe.push(["💸 Other money you borrowed to keep up", -inv]); inv = 0; }
       own.unshift([`📈 401(k) and other investments${hh ? " (your half)" : ""}`, inv]);
       const tot = (a) => a.reduce((t, x) => t + x[1], 0), row = (x, neg) => `<tr><td>${x[0]}</td><td class="num">${neg ? "−" : ""}${d0(x[1])}</td></tr>`;
@@ -2238,6 +2265,20 @@ ${d1Rows}
           <tr><td>😐 Typical (the middle)</td><td class="num">${d0(adj(MR.mid))}</td></tr>
           <tr><td>😀 Good luck (1 in 10 turn out better)</td><td class="num">${d0(adj(MR.good))}</td></tr></tbody></table>
           <p class="muted small">Same plan, same savings: only the luck of which years you get, and when, changes. Bad years right before you retire hurt the most, which is why many people move some money into bonds as retirement gets close.${hh ? " These numbers are your half." : ""}</p></div>`;
+      }
+      // history check: your investing years through the best and worst real stretches since 1928
+      const HR = invRD > 0 ? historyRange(L8) : null;
+      if (HR && HR.tooLong) h += `<div class="finale-history"><p class="finale-pkg-h">📜 Your investing years vs. history</p><p>You invest for <strong>${HR.N} years</strong>. That's longer than the ${HIST_TB.length} years of stock market records we have (1928–2025), so there's no real stretch that long to compare.</p></div>`;
+      else if (HR && HR.best) {
+        const st = styleOf();
+        h += `<div class="finale-history"><p class="finale-pkg-h">📜 Your investing years vs. history</p>
+          <p><strong>Years investing</strong> = retirement age − age you start investing = ${HR.R} − ${HR.start} = <strong>${HR.N} years</strong>.</p>
+          <p>Your 401(k) and other investments${hh ? " (your half)" : ""} come to <strong>${d0(invRD)}</strong>, growing a steady ${(styleRate() * 100).toFixed(2)}% a year. We replayed your plan, the same money in each year, through every real ${HR.N}-year stretch from 1928 to 2025 (${HR.n} of them) with ${st ? `${esc(st.expert)}'s mix` : "the S&P 500"}:</p>
+          <table class="lc-table"><tbody>
+          <tr><td>😀 <strong>Best</strong> ${HR.N}-year stretch in history: ${HR.best.from}–${HR.best.to}</td><td class="num"><strong>${d0(invRD * HR.best.x)}</strong></td></tr>
+          <tr><td>📈 Your estimate (a steady ${(styleRate() * 100).toFixed(2)}% every year)</td><td class="num">${d0(invRD)}</td></tr>
+          <tr><td>😟 <strong>Worst</strong> ${HR.N}-year stretch in history: ${HR.worst.from}–${HR.worst.to}</td><td class="num"><strong>${d0(invRD * HR.worst.x)}</strong></td></tr></tbody></table>
+          <p class="muted small">Even the worst ${HR.N}-year stretch since 1928 ended with ${HR.worst.x >= 1 ? "more than your estimate" : `${Math.round(HR.worst.x * 100)}% of your estimate`}. The longer you stay invested, the closer the best and worst get. Returns: S&P 500, Treasury bills and bonds, 1928–2025 (Damodaran, NYU Stern).${st && st.key === "edelman" ? " Crypto is counted as stocks, since it's only about 17 years old." : st && st.key === "ramsey" ? " International funds are counted as U.S. stocks." : ""}</p></div>`;
       }
     }
     const goal = 2e6, y = f.years;
