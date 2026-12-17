@@ -1781,7 +1781,10 @@ ${d1Rows}
       <p><strong>Retirement Day preview (net worth):</strong> ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</p>`;
     if (LR) { const fq = Q.find((q) => q.finale); if (fq) try { finaleHTML(fq); } catch (e) { /* optional */ } } // fills histCache
     const HC = LR ? histCache : null, d0p = (x) => money(Math.round(x)).replace(/\.00$/, "");
-    if (HC) h += `<h3>📜 Your retirement money vs. history</h3>
+    if (HC && HC.broke) h += `<h3>💡 Your retirement money ran out. Better moves you could have made</h3>
+      ${HC.moves.length ? `<table class="ps-table"><tbody>${HC.moves.map((m) => `<tr><td>${m.emoji} <strong>${esc(m.title)}</strong>: ${esc(m.tip)}</td><td class="ps-pts">cost ${d0p(m.cost)}</td></tr>`).join("")}</tbody></table>` : ""}
+      <p>And the big one: <strong>start investing early, invest 20% every year, and never touch your 401(k) before retirement.</strong></p>`;
+    else     if (HC) h += `<h3>📜 Your retirement money vs. history</h3>
       <p>Years investing = retirement age − age you start investing = ${HC.R} − ${HC.start} = <strong>${HC.N} consecutive years</strong></p>
       <table class="ps-table"><tbody>
         <tr><td>😀 Best ${HC.N} consecutive years in history (${HC.best.from}–${HC.best.to})</td><td class="ps-pts"><strong>${d0p(HC.inv * HC.best.x)}</strong></td></tr>
@@ -2199,6 +2202,38 @@ ${d1Rows}
   // every shared cost and life choice. So your spouse's half equals your half, minus what you invested on your own
   // before the wedding (grown to Retirement Day).
   const spouseHalf = (LR, FV) => Math.max(0, Math.min(FV, FV - ((LR && LR.L.fam && LR.L.fam.preWed) || 0)));
+  // better moves: for a student whose investments are gone by Retirement Day, the choices that cost them the most
+  // and what would have helped (only choices with a clearly better option; kids, marriage and a big emergency fund aren't "mistakes")
+  const BETTER = {
+    lc_carfix: ["fund", "Pay for surprises from an emergency fund instead of a 24% credit card or your 401(k)."],
+    lc_bill: ["fund", "Pay for surprises from an emergency fund instead of a 24% credit card or your 401(k)."],
+    lc_layoff: ["fund", "Live on your emergency fund during a layoff instead of credit cards or cashing out your 401(k)."],
+    lc_layoff55: ["fund", "Live on your emergency fund instead of cashing out your 401(k) (taxes plus a 10% penalty)."],
+    lc_creep: ["keep", "Keep your budget when you get raises and invest the extra."],
+    lc_raise: ["all", "Invest your promotion money instead of spending it."],
+    lc_bonus: ["invest", "Invest bonuses instead of spending them."],
+    lc_divorce: ["mediate", "Use a mediator instead of a court fight with lawyers."],
+    lc_advisor: ["diy", "Keep fees low: a 1% advisor fee every year adds up to a lot by retirement."],
+    lc_bet: ["skip", "Skip betting apps. The odds always favor the house."],
+    lc_match: ["yes", "Always take your employer's 401(k) match. It's free money."],
+    lc_cards: ["full", "Pay your credit card in full every month so you never pay interest."],
+    lc_insure: ["term", "Cheap term life insurance instead of expensive whole life (or none)."],
+    lc_tip: ["ignore", "Ignore hot tips and stick with your index fund."],
+    lc_crash: ["stay", "Keep investing when the market crashes. Stocks are on sale."],
+    lc_parents: ["invest", "If you live with your parents, invest the rent money you save."],
+    lc_family: ["no", "Help family in ways that don't drain your savings."],
+    lc_pension: ["full", "Keep investing your full plan even with a pension."],
+    lc_payoff: ["avalanche", "Pay more than the minimum on debt. The avalanche (highest rate first) costs the least."],
+    lc_car: ["used", "Buy a reliable used car instead of a new car or a lease."],
+    lc_home: [null, "Pick housing you can afford (share an apartment, or buy a cheaper home), so it never goes on a credit card."],
+    lc_vacation: [null, "Take fewer or cheaper trips (like staycations) so more goes to investing."],
+    lc_marry: ["small", "A smaller wedding leaves more money to invest."],
+    lc_hustle: [null, null] };
+  function betterMoves(LR) {
+    if (!LR) return [];
+    return LR.items.filter((x) => x.opt && !x.auto && x.delta < 0 && BETTER[x.c.id] && BETTER[x.c.id][1] && x.opt.key !== BETTER[x.c.id][0])
+      .sort((p, q) => p.delta - q.delta).slice(0, 4).map((x) => ({ title: x.c.title, emoji: x.c.emoji || "🔀", cost: -x.delta, tip: BETTER[x.c.id][1] }));
+  }
   let histCache = null;
   function finaleHTML(fq) {
     let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
@@ -2208,6 +2243,7 @@ ${d1Rows}
     let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
     let invRD = null; // your 401(k) and other investments on Retirement Day
+    histCache = null;
     const div = LR && LR.L.divorced && ["mediate", "court"].includes((S.choices || {}).lc_divorce);
     const hh = LR && LR.L.fam.married && !div;
     if (LR) { // your budget from question 7 is your plan for life
@@ -2244,6 +2280,13 @@ ${d1Rows}
         <tfoot><tr><td><strong>Your ${hh ? "half of your household's " : ""}net worth</strong></td><td class="num"><strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong></td></tr></tfoot></table>
         <p class="muted small">${L.pension ? "Your TRS pension isn't" : "Social Security isn't"} counted here. It pays you every month in retirement, but it isn't money you own today.</p></div>`;
     }
+    if (PAGE_DAY === 1 && invRD === 0 && LR) {
+        const BM = betterMoves(LR);
+        histCache = { broke: true, moves: BM };
+        h += `<div class="finale-history"><p class="finale-pkg-h">💡 Your retirement money ran out. Here's what could have saved it</p>
+          ${BM.length ? `<p>These choices cost you the most. A better move each time:</p><ul>${BM.map((m) => `<li>${m.emoji} <strong>${esc(m.title)}</strong> (cost about ${d0(m.cost)} by Retirement Day): ${esc(m.tip)}</li>`).join("")}</ul>` : ""}
+          <p>And the big one: <strong>start investing early, invest 20% every year, and never touch your 401(k) before retirement.</strong> Time does most of the work.</p></div>`;
+    }
     if (hh && FV > -1) {
       const sp = spouseHalf(LR, FV), both = FV + sp;
       h += `<div class="finale-pkg"><p class="finale-pkg-h">💍 You and your spouse's final retirement package</p>
@@ -2278,7 +2321,7 @@ ${d1Rows}
       }
       // history check: your investing years through the best and worst real stretches since 1928
       const HR = PAGE_DAY === 1 && invRD > 0 ? historyRange(L8) : null; // Day 1 only
-      histCache = HR && HR.best ? { ...HR, inv: invRD, rate: styleRate() } : null; // also printed on the Day 1 printout
+      if (HR && HR.best) histCache = { ...HR, inv: invRD, rate: styleRate() }; // also printed on the Day 1 printout
       if (HR && HR.tooLong) h += `<div class="finale-history"><p class="finale-pkg-h">📜 Your investing years vs. history</p><p>You invest for <strong>${HR.N} years</strong>. That's longer than the ${HIST_TB.length} years of stock market records we have (1928–2025), so there's no real stretch that long to compare.</p></div>`;
       else if (HR && HR.best) {
         const st = styleOf();
