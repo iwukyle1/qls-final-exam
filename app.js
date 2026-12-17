@@ -1779,6 +1779,15 @@ ${d1Rows}
         <tr><td><strong>Day 1 total</strong></td><td class="ps-pts"><strong>${G.d1 == null ? "—" : ptsTxt(G.d1)}/${G.d1Pts}</strong></td></tr></tbody></table>`;
     if (LR) h += `<h3>Your life choices</h3><table class="ps-table"><tbody>${LR.items.filter((x) => !x.auto).map((x) => `<tr><td>${x.c.emoji || ""} ${esc(x.c.title)}</td><td>${x.opt ? (typeof x.opt.label === "function" ? x.opt.label(LR.L) : x.opt.label) : "<em>not chosen</em>"}</td></tr>`).join("")}</tbody></table>
       <p><strong>Retirement Day preview (net worth):</strong> ${money(Math.round(netWorth(LR).nw)).replace(/\.00$/, "")}</p>`;
+    if (LR) { const fq = Q.find((q) => q.finale); if (fq) try { finaleHTML(fq); } catch (e) { /* optional */ } } // fills histCache
+    const HC = LR ? histCache : null, d0p = (x) => money(Math.round(x)).replace(/\.00$/, "");
+    if (HC) h += `<h3>📜 Your retirement money vs. history</h3>
+      <p>Years investing = retirement age − age you start investing = ${HC.R} − ${HC.start} = <strong>${HC.N} consecutive years</strong></p>
+      <table class="ps-table"><tbody>
+        <tr><td>😀 Best ${HC.N} consecutive years in history (${HC.best.from}–${HC.best.to})</td><td class="ps-pts"><strong>${d0p(HC.inv * HC.best.x)}</strong></td></tr>
+        <tr><td>📈 Your estimate (a steady ${(HC.rate * 100).toFixed(2)}% a year)</td><td class="ps-pts">${d0p(HC.inv)}</td></tr>
+        <tr><td>😟 Worst ${HC.N} consecutive years in history (${HC.worst.from}–${HC.worst.to})</td><td class="ps-pts"><strong>${d0p(HC.inv * HC.worst.x)}</strong></td></tr></tbody></table>
+      <p class="muted small">Your 401(k) and other investments on Retirement Day, replayed through all ${HC.n} real ${HC.N}-year stretches from 1928 to 2025.</p>`;
     return h;
   }
   // which of the teacher's units each Day 2 question comes from (shown on the Day 2 printout)
@@ -2190,6 +2199,7 @@ ${d1Rows}
   // every shared cost and life choice. So your spouse's half equals your half, minus what you invested on your own
   // before the wedding (grown to Retirement Day).
   const spouseHalf = (LR, FV) => Math.max(0, Math.min(FV, FV - ((LR && LR.L.fam && LR.L.fam.preWed) || 0)));
+  let histCache = null;
   function finaleHTML(fq) {
     let FV = fq.finale.FV != null ? fq.finale.FV : fq.answer;
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
@@ -2268,6 +2278,7 @@ ${d1Rows}
       }
       // history check: your investing years through the best and worst real stretches since 1928
       const HR = PAGE_DAY === 1 && invRD > 0 ? historyRange(L8) : null; // Day 1 only
+      histCache = HR && HR.best ? { ...HR, inv: invRD, rate: styleRate() } : null; // also printed on the Day 1 printout
       if (HR && HR.tooLong) h += `<div class="finale-history"><p class="finale-pkg-h">📜 Your investing years vs. history</p><p>You invest for <strong>${HR.N} years</strong>. That's longer than the ${HIST_TB.length} years of stock market records we have (1928–2025), so there's no real stretch that long to compare.</p></div>`;
       else if (HR && HR.best) {
         const st = styleOf();
@@ -2275,9 +2286,9 @@ ${d1Rows}
           <p><strong>Years investing</strong> = retirement age − age you start investing = ${HR.R} − ${HR.start} = <strong>${HR.N} years</strong>.</p>
           <p>Your 401(k) and other investments${hh ? " (your half)" : ""} come to <strong>${d0(invRD)}</strong>, growing a steady ${(styleRate() * 100).toFixed(2)}% a year. We replayed your plan, the same money in each year, through every real ${HR.N}-year stretch from 1928 to 2025 (${HR.n} of them) with ${st ? `${esc(st.expert)}'s mix` : "the S&P 500"}:</p>
           <table class="lc-table"><tbody>
-          <tr><td>😀 <strong>Best</strong> ${HR.N}-year stretch in history: ${HR.best.from}–${HR.best.to}</td><td class="num"><strong>${d0(invRD * HR.best.x)}</strong></td></tr>
+          <tr><td>😀 <strong>Best</strong> ${HR.N} consecutive years in history: ${HR.best.from}–${HR.best.to}</td><td class="num"><strong>${d0(invRD * HR.best.x)}</strong></td></tr>
           <tr><td>📈 Your estimate (a steady ${(styleRate() * 100).toFixed(2)}% every year)</td><td class="num">${d0(invRD)}</td></tr>
-          <tr><td>😟 <strong>Worst</strong> ${HR.N}-year stretch in history: ${HR.worst.from}–${HR.worst.to}</td><td class="num"><strong>${d0(invRD * HR.worst.x)}</strong></td></tr></tbody></table>
+          <tr><td>😟 <strong>Worst</strong> ${HR.N} consecutive years in history: ${HR.worst.from}–${HR.worst.to}</td><td class="num"><strong>${d0(invRD * HR.worst.x)}</strong></td></tr></tbody></table>
           <p class="muted small">Even the worst ${HR.N}-year stretch since 1928 ended with ${HR.worst.x >= 1 ? "more than your estimate" : `${Math.round(HR.worst.x * 100)}% of your estimate`}. The longer you stay invested, the closer the best and worst get. Returns: S&P 500, Treasury bills and bonds, 1928–2025 (Damodaran, NYU Stern).${st && st.key === "edelman" ? " Crypto is counted as stocks, since it's only about 17 years old." : st && st.key === "ramsey" ? " International funds are counted as U.S. stocks." : ""}</p></div>`;
       }
     }
