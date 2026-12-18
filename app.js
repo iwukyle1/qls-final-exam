@@ -1771,7 +1771,7 @@ ${d1Rows}
   function day1Sheet() {
     const G = computeGrade(), LR = lifeResult(), bq = Q.find(isD1Q);
     const dt = new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div></div>
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div><div><strong>Retirement age:</strong> ${retireAge()}</div></div>
       <h2 style="margin:8px 0">📅 Day 1: Life choices &amp; your budget</h2>
       <table class="ps-table"><tbody>
         <tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (${LC_PTS} point each)</td><td class="ps-pts">${ptsTxt(G.lcPts)}/${G.lcOf}</td></tr>
