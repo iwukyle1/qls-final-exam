@@ -2647,12 +2647,12 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const countedLeaves = () => ((S && S.leaves) || []).filter((l) => !isShort(l));
   const shortLeaves = () => ((S && S.leaves) || []).filter(isShort);
   const deviceKind = () => { const u = navigator.userAgent; return /iPhone|iPod/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android phone" : "Android tablet") : "computer"; };
-  const needFS = () => CFG.requireFullscreen !== false && fsOK() && !devChecked() && !(S && S.fsOff === PAGE_DAY);
-  // Day 1 (life choices) never takes points off: leaving and Esc are only recorded there
+  const needFS = () => PAGE_DAY !== 1 && CFG.requireFullscreen !== false && fsOK() && !devChecked() && !(S && S.fsOff === PAGE_DAY);
+  // Day 1 (life choices, graded for completion): leaving, new tabs, Esc and full screen are not watched at all
   const penaltyEachRaw = () => (S && S.acc && S.acc.noPenalty ? 0 : CFG.leavePenalty || 0);
   const penaltyEach = () => (PAGE_DAY === 1 ? 0 : penaltyEachRaw());
   const leavePts = () => Math.min(CFG.maxLeavePenalty == null ? Infinity : CFG.maxLeavePenalty, countedLeaves().length * penaltyEach());
-  const watching = () => S && S.started && !S.locked && !S.onBreak && !atDay1Stop() && !day2Gate();
+  const watching = () => PAGE_DAY !== 1 && S && S.started && !S.locked && !S.onBreak && !atDay1Stop() && !day2Gate();
   let away = false;
   // time away: each leave records when it started (at) and when the student came back (back)
   const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} sec` : `${s} sec`; };
@@ -2923,7 +2923,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 4 && S.eatOut == null) return "Choose how many times a week you want to eat out.";
     if (n === 4 && S.drinks == null) return "Choose how many drinks a week you'll buy out (coffee, a refresher, and so on).";
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
-    if (n === 5 && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
+    if (n === 5 && $("ackTabs") && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
   }
   $("wizNext").addEventListener("click", () => {
@@ -2952,13 +2952,13 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("tabsYes").addEventListener("click", () => { closeModal("tabsConfirm"); tabsOK = true; $("startBtn").click(); });
   $("tabsNo").addEventListener("click", () => closeModal("tabsConfirm"));
   $("startBtn").addEventListener("click", () => {
-    if (onMobile() && CFG.mobileAirplane !== false) {
+    if (PAGE_DAY !== 1 && onMobile() && CFG.mobileAirplane !== false) { // Day 1 is for completion: no airplane mode needed
       const sm = (t) => { $("startMsg").hidden = false; $("startMsg").textContent = t; if ($("mobileNote")) $("mobileNote").scrollIntoView({ block: "center" }); };
       if (!devChecked()) return sm("Your teacher must put this device in airplane mode and check it before you start. Raise your hand (see the box at the top of the page).");
       if (navigator.onLine) return sm("This device is online. Turn airplane mode back on (and Wi-Fi off) before you start.");
     }
     for (const n of wizList()) { const m = wizCheck(n); if (m) { showWiz(n); return wizMsg(m); } }
-    if (!tabsOK && !window.QLS_ALL_QUESTIONS) return showTabsCheck();
+    if (!tabsOK && !window.QLS_ALL_QUESTIONS && PAGE_DAY !== 1) return showTabsCheck();
     if (day2Gate()) { // back for Day 2: their Day 1 setup is already saved
       if (needFS()) goFS();
       S.period = $("periodIn").value || S.period; S.sid = ($("idIn").value || "").trim() || S.sid;
@@ -3220,7 +3220,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ($("twoDayRule")) $("twoDayRule").hidden = !TWO_DAYS;
     // phones and iPads can't lock the exam in full screen, and a screen lock or a notification counts as leaving
     const mobile = onMobile();
-    if (mobile && $("wizProgress") && !S.locked) { $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg" id="mobileNote"></div>`); renderDevNote(); }
+    if (mobile && PAGE_DAY !== 1 && $("wizProgress") && !S.locked) { $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg" id="mobileNote"></div>`); renderDevNote(); }
     if (onlineNow() && watching()) wentOnline();
     // keep a copy of the exam on this device so it reloads in airplane mode (the newest version is used whenever online)
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
