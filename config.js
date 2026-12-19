@@ -63,6 +63,11 @@ window.EXAM_CONFIG = {
   // lowercase) is stored here. To change it, ask for a new fsOffPinHash.
   fsOffPinHash: "22126e05770839a92a1319886bbefee04254d3254faf28c3fcfde6df250ceafb",
 
+  // Teacher "refresh" code (Day 2): lets the teacher reload a student's page (for example when buttons stop working)
+  // without it counting as leaving the exam. Only a scrambled version (SHA-256 of "qls-rf:" + the code in lowercase)
+  // is stored here. To change it, ask for a new refreshPinHash.
+  refreshPinHash: "5c9702116fefaffbb3cd054a3e654169f1bb551c55f8e2f5dd375b77d31e3656",
+
   // Read-aloud voice for every student. Voices come from each student's device (Chromebook, Windows, Mac).
   // names: exact voice names to try first, in order (the teacher voice panel at the bottom of the page shows them).
   // gender: "male" or "female" — used when none of the names is on a device. rate: speed (1 = normal). pitch: 1 = normal.
