@@ -2500,6 +2500,7 @@ ${d1Rows}
 
   // career picker
   function renderCity() {
+    if ($("retireGrid")) renderRetire(); // a career or city with a legal retirement age limits the ages
     const sel = $("citySel"); if (!sel) return;
     const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
@@ -2616,16 +2617,32 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     const perYrToday = HL.fullSingle + (HL.fullDental || 0) + HL.oop * 12 * K, grow = Math.pow(1 + HL.growth.premium, age - 18);
     return { yrs, perYrToday, perYr: perYrToday * grow, total: perYrToday * grow * yrs };
   }
+  // jobs with a legal retirement age: the latest age the student can pick for that career (null = no limit)
+  // federal law: air traffic controllers 56 (5 U.S.C. 8335/8425), federal law enforcement 57, airline pilots 65 (FAA);
+  // Chicago (the exam's home city): police 65 (raised from 63 in 2024), firefighters 63
+  function retireMax() {
+    if (!S || !S.career || (S.career === "custom" && !(S.custom && S.custom.title && S.custom.title.length > 1))) return null;
+    const c = careerOf(), t = `${c.title || ""} ${(S.career === "custom" && S.custom && S.custom.title) || ""}`, chi = (cityOf().name || "") === "Chicago, IL";
+    if (/air ?traffic/i.test(t)) return { age: 56, why: "Air traffic controllers must retire at 56 (federal law)." };
+    if (/\bfbi\b|federal (agent|law enforcement|officer|police)|secret service|border patrol|customs and border|\bdea\b|\batf\b|\bu\.?s\.? marshal|air marshal|\bice agent/i.test(t)) return { age: 57, why: "Federal law enforcement officers must retire at 57 (federal law)." };
+    if (/airline|\bpilot/i.test(t) && !/drone/i.test(t)) return { age: 65, why: "Airline pilots can't fly passenger flights after 65 (federal law)." };
+    if (chi && isPolice(c)) return { age: 65, why: "Chicago police officers must retire at 65." };
+    if (chi && /fire ?fight/i.test(t)) return { age: 63, why: "Chicago firefighters must retire at 63." };
+    return null;
+  }
   function renderRetire() {
+    const M = retireMax();
+    if (M && !S.started && S.retireAge > M.age) { S.retireAge = M.age; save(); } // picked before the career: move it down to the limit
     const pick = S.retireAge;
-    $("retireGrid").innerHTML = Array.from({ length: 17 }, (_, k) => 55 + k).map((a) => `<button type="button" class="retire-age${pick === a ? " picked" : ""}" data-retire="${a}">${a}</button>`).join("");
+    $("retireGrid").innerHTML = Array.from({ length: 17 }, (_, k) => 55 + k).map((a) => { const off = M && a > M.age; return `<button type="button" class="retire-age${pick === a ? " picked" : ""}" data-retire="${a}"${off ? ` disabled title="${esc(M.why)}"` : ""}>${a}</button>`; }).join("");
     $("retireNote").innerHTML = pick ? `You'll retire at <strong>${pick}</strong> — that's ${pick - 18} years after you graduate. ${pick < 67 ? "Retiring early is a great goal, but it means fewer years of saving and compounding." : pick > 67 ? "Working longer gives compounding more time to grow your money." : "67 is the full retirement age for Social Security."}` : "Pick an age. You can retire as early as 55 or as late as 71.";
+    if (M) $("retireNote").innerHTML = `<span class="retire-max">⏳ <strong>${esc(M.why)}</strong> You can pick any age up to ${M.age}.</span> ` + $("retireNote").innerHTML;
     const MG = pick ? medicareGap(pick) : null;
     if (MG) $("retireNote").innerHTML += `<span class="medicare-warn">⚠️ <strong>Medicare doesn't start until 65.</strong> If you retire at ${pick}, you'll have to buy your own health and dental insurance for <strong>${MG.yrs} year${MG.yrs === 1 ? "" : "s"}</strong>. Today that costs about ${money0(Math.round(MG.perYrToday / 12))} a month (${money0(Math.round(MG.perYrToday))} a year for health insurance, a dental plan, and copays). With insurance prices rising about ${Math.round(window.EXAM_HEALTH.growth.premium * 100)}% a year, by age ${pick} it will be about <strong>${money0(Math.round(MG.perYr))} a year</strong>, or <strong>${money0(Math.round(MG.total))} in all</strong> until you turn 65. It comes out of your retirement savings on Retirement Day.</span>`;
   }
   $("retireGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-retire]");
-    if (!b || S.started) return;
+    if (!b || S.started || b.disabled) return;
     S.retireAge = Number(b.dataset.retire); save(); renderRetire();
   });
 
