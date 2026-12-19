@@ -133,6 +133,7 @@
         <span id="leaveNote" class="leave-note" hidden></span>
         <button id="textBtn" class="btn small-btn" type="button" aria-pressed="false">A+ Bigger text</button>
         <button id="breakBtn" class="btn small-btn" type="button" hidden>⏸ Break</button>
+        <button id="rfBtn" class="btn small-btn" type="button" hidden title="For Mr. Stern: refresh this page with the teacher code, without losing points">🔄 Refresh (teacher)</button>
         <button id="fsOffBtn" class="btn small-btn" type="button" hidden title="For Mr. Stern: exit full screen with the teacher code">🔓 Exit full screen (teacher)</button>
         <span id="savedNote" class="saved-note" title="Your work is saved in this browser automatically.">✓ Saved</span>
         <button id="saveCodeBtn" class="btn small-btn" type="button">💾 Save code</button>
@@ -312,6 +313,15 @@
   </div>
 </footer>
   <!-- shown when a student leaves the exam (new tab, new window, other app, or full screen exit) -->
+  <div id="rfOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="rfTitle">
+      <h2 id="rfTitle">🔄 Refresh this page (teacher only)</h2>
+      <p>If buttons or boxes stop working, Mr. Stern can enter the teacher code to reload the page. Answers are saved, and it doesn't count as leaving the exam. Students: tap <strong>Cancel</strong> to go back to your exam.</p>
+      <input id="rfPin" type="password" autocomplete="off" translate="no" placeholder="Teacher code" aria-label="Teacher code" style="font:inherit;padding:8px;border-radius:8px;border:1px solid #94a3b8;width:100%;max-width:260px">
+      <p id="rfMsg" class="msg error" hidden></p>
+      <div class="actions" style="margin-top:10px"><button id="rfGo" class="btn primary" type="button">Refresh the page</button> <button id="rfCancel" class="btn" type="button">Cancel</button></div>
+    </div>
+  </div>
   <div id="fsOffOverlay" class="leave-overlay no-print" hidden>
     <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="fsOffTitle">
       <h2 id="fsOffTitle">🔓 Exit full screen (teacher only)</h2>
@@ -347,13 +357,13 @@
     </div>
   </div>
 <script>window.QLS_DAY = 2; // this page is Day 2</script>
-<script src="config.js?v=25"></script>
+<script src="config.js?v=26"></script>
 <script src="data.js?v=2"></script>
 <script src="ooh.js?v=1"></script>
 <script src="calc.js?v=3"></script>
 <script src="questions.js?v=91"></script>
 <script src="questions-day2.js?v=4"></script>
-<script src="app.js?v=160"></script>
+<script src="app.js?v=161"></script>
 <script src="terms.js?v=1"></script>
 </body>
 </html>
