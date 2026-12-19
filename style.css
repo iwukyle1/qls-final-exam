@@ -591,6 +591,8 @@ html { scroll-padding-top: 190px; }
 .retire-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; margin: 8px 0 4px; max-width: 560px; }
 .retire-age { font: inherit; font-weight: 800; font-size: 1.1rem; padding: 10px 0; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--brand); cursor: pointer; transition: transform .12s; }
 .retire-age:hover { transform: translateY(-2px); border-color: #9fb3da; }
+.retire-age:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+.retire-max { display: block; color: #92400e; margin-bottom: 4px; }
 .retire-age.picked { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 3px rgba(31, 122, 77, .2); }
 .retire-note { margin: 6px 0 0; }
 
