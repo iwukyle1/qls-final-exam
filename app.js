@@ -333,7 +333,11 @@
   function budPlan() {
     const q = Q.find((x) => x.type === "budget"); if (!q) return { take: 0, loan: 0, save: 0, ef: 0, exp: 0 };
     const mins = Object.values(q.mins || {}).reduce((t, x) => t + x, 0), a = S.answers[q.id], v = budVals(a), has = budTotal(v) > 0;
-    const loan = has ? Math.max(v.loan, q.payment) : q.payment, save = has ? Math.max(0, v.save) : q.saveMin, ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
+    const loan = has ? Math.max(v.loan, q.payment) : q.payment;
+    let save = has ? Math.max(0, v.save) : q.saveMin, ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
+    // never plan with money the student doesn't have: a budget over take-home pay is cut from savings first, then the emergency fund
+    const extra = has ? budTotal(v) - Math.max(q.takeHome, budFloor(q)) : 0;
+    if (extra > 0.005) { const cs = Math.min(extra, Math.max(0, save - q.saveMin)); save -= cs; ef = Math.max(q.efMin || 0, ef - (extra - cs)); }
     const exp = Math.max(mins, q.takeHome - loan - save - ef);
     const wants = has ? Math.max(0, v.fun || 0) : Math.max(0, q.takeHome - mins - loan - save - ef);
     return { take: q.takeHome, loan, save, ef, exp, wants, mine: has };
@@ -381,10 +385,12 @@
   const budShort = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100);
   const CARD_APR = 0.24, CARD_LIMIT = 10000; // credit card interest and limit (limit in today's dollars, grows with prices)
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
+    { const over = Math.round((budTotal(budVals(S.answers[q.id])) - Math.max(q.takeHome, budFloor(q))) * 100) / 100; // can't plan to spend money you don't have
+      if (over > 0.005) m.push(`Your budget adds up to ${money(over)} more than ${budShort(q) ? "your minimums" : "you take home"}. Lower a line (savings too) so the total is no more than ${money(Math.max(q.takeHome, budFloor(q)))}.`); }
     if (eatMin() && budVals(S.answers[q.id]).fun < eatMin()) m.push(`${outWhat().replace(/^./, (c) => c.toUpperCase())} cost about ${money0(eatMin())} a month, so your Wants & fun line must be at least ${money0(eatMin())}.`);
     return m.length ? m : null; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
-    return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met first. ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
+    return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met, and you can't plan to spend more than you take home. ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
   // a life choice sent the student here to fix their budget: a button back to that choice
   function budReturnHTML() {
     const c = S.returnTo && CHOICES.find((x) => x.id === S.returnTo);
