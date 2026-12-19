@@ -2713,8 +2713,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ($("leaveReset")) $("leaveReset").hidden = !onMobile(); // phones and iPads: the teacher can reset right here
     $("leaveOverlay").hidden = false;
   }
+  // teacher refresh: from the moment the teacher code is entered until the student is back in full screen after the
+  // reload (at most 3 minutes), leaving isn't counted
+  const freeRefresh = () => S && S.freeRefresh && Date.now() - S.freeRefresh < 180000;
   function leftExam(why) {
-    if (!watching() || away) return;
+    if (!watching() || away || freeRefresh()) return;
     away = true;
     S.leaves = S.leaves || [];
     S.leaves.push({ at: Date.now(), why });
@@ -2790,7 +2793,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (!e.repeat) pressedEsc();
   }, true);
   $("escBack").addEventListener("click", () => { $("escOverlay").hidden = true; if (needFS() && !inFS()) goFS(); });
-  const onFS = () => { fsOffShow(); if (inFS()) { lockEsc(); backOnExam(false); } else if (needFS()) leftExam("fullscreen"); };
+  const onFS = () => { fsOffShow(); if (inFS()) { if (S.freeRefresh) { delete S.freeRefresh; save(); } lockEsc(); backOnExam(false); } else if (needFS()) leftExam("fullscreen"); };
   // teacher opt-out: the teacher types a code to take this computer out of full screen for the rest of today's exam
   function fsOffShow() { const b = $("fsOffBtn"); if (b) b.hidden = !(inFS() && watching()); }
   setInterval(fsOffShow, 1500);
@@ -2805,6 +2808,20 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     try { if (inFS()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ }
     fsOffShow();
   });
+  // teacher refresh (Day 2): reload the page with the teacher code, without it counting as leaving the exam
+  function rfShow() { const b = $("rfBtn"); if (b) b.hidden = !watching(); }
+  if ($("rfBtn")) {
+    setInterval(rfShow, 1500); rfShow();
+    $("rfBtn").addEventListener("click", () => { $("rfMsg").hidden = true; $("rfPin").value = ""; $("rfOverlay").hidden = false; setTimeout(() => $("rfPin").focus(), 50); });
+    $("rfCancel").addEventListener("click", () => { $("rfOverlay").hidden = true; $("rfPin").value = ""; });
+    $("rfPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rfGo").click(); });
+    $("rfGo").addEventListener("click", async () => {
+      const code = $("rfPin").value.trim().toLowerCase(); $("rfPin").value = "";
+      if (!code || !(await codeOK(code, "qls-rf:", CFG.refreshPinHash))) { $("rfMsg").hidden = false; $("rfMsg").textContent = "That code isn't right."; return; }
+      S.freeRefresh = Date.now(); S.teacherRefreshes = (S.teacherRefreshes || 0) + 1; save();
+      location.reload();
+    });
+  }
   document.addEventListener("fullscreenchange", onFS);
   document.addEventListener("webkitfullscreenchange", onFS);
   window.addEventListener("focus", () => setTimeout(() => { markReturn(); backOnExam(false); }, 50));
@@ -3238,6 +3255,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
     if (S.onBreak && !S.locked) $("breakOverlay").hidden = false;
     // came back to an exam in progress (reload): ask for full screen again before continuing
+    if (S.freeRefresh && !(watching() && needFS())) { delete S.freeRefresh; save(); } // teacher refresh is done
     if (watching() && needFS() && !inFS()) showLeave(false);
   }
   init();
