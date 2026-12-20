@@ -469,7 +469,7 @@
     SECTIONS.forEach((sec, si) => {
       const qs = Q.filter((q) => q.section === sec.id);
       const pts = qs.reduce((s, q) => s + q.points, 0);
-      html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1} · Age ${sec.age}</p><h2>${esc(sec.title)}</h2><p class="scene-story">${story(sec.story)}</p></div><span class="sec-pts">${pts} pts</span></div>`;
+      html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1}${PAGE_DAY === 2 ? "" : ` · Age ${sec.age}`}</p><h2>${esc(sec.title)}</h2>${PAGE_DAY === 2 && /\{/.test(sec.story) ? "" : `<p class="scene-story">${story(sec.story)}</p>`}</div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
       html += PAGE_DAY === 1 ? qs.filter(isD1Q).map(renderQ).join("") + d1Order().filter((x) => x.kind === "lc" && x.sec === sec.id).map((x) => choiceCard(x.c)).join("")
         : qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map(choiceCard).join("")).join("");
