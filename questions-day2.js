@@ -388,5 +388,6 @@
             };
   };
   const i8 = window.EXAM_QUESTIONS.find((d) => d.id === "i8");
-  if (i8) { const g0 = i8.gen; i8.gen = (R) => Object.assign(g0(R), i8q(R)); }
+  // Day 2 stands on its own: no Retirement Day box from the student's Day 1 plan on this question
+  if (i8) { const g0 = i8.gen; i8.gen = (R) => { const o = Object.assign(g0(R), i8q(R)); delete o.reveal; delete o.revealLocked; return o; }; }
 })();
