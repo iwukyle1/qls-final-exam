@@ -2155,7 +2155,13 @@ ${d1Rows}
       { let mt = $("multiTop"); if (!mt) { mt = document.createElement("div"); mt.id = "multiTop"; $("doneCard").insertBefore(mt, $("doneCard").firstChild); } mt.innerHTML = multiBanner(); }
       $("finaleKicker").textContent = `🏖️ Age ${retireAge()} · Retirement Day`;
       $("keyNote").hidden = !CFG.showKeyAfterSubmit;
-      renderFuture();
+      if (PAGE_DAY === 2) { // Day 2 stands on its own: no Day 1 story, badges or Retirement Day plan, just the Day 2 grade and printout
+        $("finaleKicker").textContent = "🎓 Day 2 · Graded questions";
+        const h2 = $("doneCard").querySelector("h2"); if (h2) h2.textContent = "Day 2 complete!";
+        $("finaleLine").innerHTML = ""; if ($("multiTop")) $("multiTop").innerHTML = "";
+        $("badges").hidden = true; const bh = $("badges").previousElementSibling; if (bh && bh.tagName === "H3") bh.hidden = true;
+        $("futureWrap").hidden = true;
+      } else renderFuture();
     }
     renderPrintSheet();
   }
@@ -2915,7 +2921,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   let wizStep = 1;
   const WIZ_N = 5;
   const wizMsg = (t) => { $("startMsg").hidden = !t; $("startMsg").textContent = t || ""; };
-  const wizList = () => (day2Gate() ? [1, 2, 5] : [1, 2, 3, 4, 5]); // Day 2 after Day 1: rules, accommodations, get ready
+  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [1, 2, 5] : [1, 2, 3, 4, 5]); // Day 2 stands on its own: rules, accommodations, get ready
   const wizMove = (d) => { const L = wizList(), i = L.indexOf(wizStep); return L[Math.max(0, Math.min(L.length - 1, (i < 0 ? 0 : i) + d))]; };
   function showWiz(n) {
     const L = wizList();
@@ -3006,6 +3012,10 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       build(); save(); render();
       if (!STEPS.some((x) => x.id === S.stepAt)) { S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
       applyAcc(); window.scrollTo({ top: 0 }); return;
+    }
+    if (PAGE_DAY === 2) { // Day 2 doesn't use Day 1's setup (career, retirement age, style): fill in defaults so the questions can be built
+      if (!S.career || (S.career === "custom" && !((S.custom && S.custom.title) || "").trim())) S.career = (window.EXAM_CAREERS || [])[0] ? window.EXAM_CAREERS[0].id : "elec";
+      S.retireAge = S.retireAge || 67; if (!styleOf()) S.style = ((window.EXAM_STYLES || [])[0] || {}).key; if (S.eatOut == null) S.eatOut = 0; if (S.drinks == null) S.drinks = 0;
     }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
     if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (55–71)."; return; }
