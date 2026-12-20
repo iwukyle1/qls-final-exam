@@ -111,7 +111,9 @@
     if (S && S.career === "custom" && S.custom && S.custom.title) return atStart(Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title)), C);
     return atStart(CAREERS.find((c) => c.id === S.career) || CAREERS[0], C);
   }
-  const KEY = "qls-final-exam";
+  // Day 1 and Day 2 keep separate saved work, so one day never blocks or changes the other on a shared computer
+  const KEY1 = "qls-final-exam";
+  const KEY = (window.QLS_DAY || (/[?&]day=2\b/.test(location.search) ? 2 : 1)) === 2 ? "qls-final-exam-day2" : KEY1;
   const LOCKS = "qls-final-exam-locks";
   const CHECKLOG = "qls-final-exam-checks";
   const LEAVELOG = "qls-final-exam-leaves";
@@ -2934,7 +2936,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     $("wizBack").hidden = k === 0;
     $("wizNext").hidden = k === L.length - 1;
     $("startBtn").hidden = k !== L.length - 1;
-    $("startBtn").textContent = day2Gate() ? "Start Day 2 →" : "Start my journey →";
+    $("startBtn").textContent = day2Gate() || PAGE_DAY === 2 ? "Start Day 2 →" : "Start my journey →";
     wizMsg("");
     const card = $("startCard"); if (card && card.scrollIntoView) card.scrollIntoView({ block: "start" });
     const head = document.querySelector(`.wiz-step[data-step="${wizStep}"] h3`); if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
@@ -3242,6 +3244,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     $("courseLine").textContent = CFG.course;
     if ($("minutesText")) $("minutesText").textContent = CFG.examMinutes;
     S = load();
+    if (PAGE_DAY === 2 && !S) { // first time on the Day 2 page in this browser
+      let d1 = null; try { d1 = JSON.parse(localStorage.getItem(KEY1)); } catch (e) { /* ignore */ }
+      if (d1 && d1.v === 1 && (d1.day2Ready || d1.day2)) S = d1; // Day 2 already started here before the days were split: keep going
+      else if (d1 && d1.v === 1) { S = fresh(); ["sid", "period", "acc"].forEach((k) => { if (d1[k] != null) S[k] = d1[k]; }); } // only the student ID, period and IEP/504 settings carry over
+    }
     if (!S || S.v !== 1 || typeof S.seed !== "number") S = fresh();
     S = mergeKnown(S);
     build();
@@ -3276,6 +3283,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
     if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
     if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
+    if (PAGE_DAY === 2 && !S.started) showWiz(1); // Day 2 setup is 3 steps: number them that way from the start
     // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
     { const PR = window.EXAM_PAYROLL || {}, T = window.EXAM_TAX || {}, V = { ss: PR.ss, medicare: PR.medicare, fica: PR.total, ficaDec: PR.dec, std: T.STD ? "$" + T.STD.toLocaleString("en-US") : null, taxYear: T.year };
       document.querySelectorAll("[data-rate]").forEach((el) => { const v = V[el.dataset.rate]; if (v != null) el.textContent = v; }); }
