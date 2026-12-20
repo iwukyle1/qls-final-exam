@@ -1940,7 +1940,7 @@ ${d1Rows}
       : `${multiBanner()}<h2>🏁 End of Day 1: Life choices &amp; your budget</h2>
       ${open.length ? `<p class="msg error">You haven't locked in <strong>${open.length} life choice${open.length === 1 ? "" : "s"}</strong>: ${open.map((c) => esc(c.title)).join(", ")}. Each one is worth ${LC_PTS} point just for answering. Use ← Back or the step menu to finish them.</p>` : `<p class="msg ok">✅ You locked in all ${lcCards().length} life choices.</p>`}
       <p class="msg ok">📅 <strong>Day 1 score: ${(() => { const G = computeGrade(); return G.two && G.d1 != null ? `${ptsTxt(G.d1)} / ${G.d1Pts}` : ""; })()}</strong> (life choices: ${LC_PTS} point for each one you lock in, ${DAY1_PTS - ((Q.find(isD1Q) || {}).points || 0)} points; your budget: ${(Q.find(isD1Q) || {}).points || 0} points, the only graded question on Day 1).</p>
-      <p>Your choices are saved on <strong>this computer</strong>. You're almost done for today: <strong>save your Day 1 as a PDF and submit it</strong>, and <strong>back up your work</strong> (both below). Then you can close the exam. Leaving at this point doesn't cost any points.</p>
+      <p>You're almost done for today: <strong>save your Day 1 as a PDF and submit it</strong> (below). Then you can close the exam. Day 2 works on any computer. Leaving at this point doesn't cost any points.</p>
 `;
     if (S.day2) return;
     // a Day 1 printout, in case the student misses Day 2
@@ -1954,13 +1954,12 @@ ${d1Rows}
       </ol>
       <div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button></div></div>`);
     // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
-    card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (do this now)"}</h3>
-      <p>Your work is saved only in <strong>this browser on this computer</strong>. If the computer is wiped or you use a different one next time, you'll need this code. <strong>Copy it and paste it into an email to yourself</strong> (or a private Canvas comment), or download it.</p>
+    card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (optional)"}</h3>
+      <p>Your work is saved only in <strong>this browser on this computer</strong>. Day 2 doesn't need it: you can take Day 2 on any computer. Save this code only if you might need to come back to your Day 1 work on another computer. <strong>Copy it and paste it into an email to yourself</strong> (or a private Canvas comment), or download it.</p>
       <p class="small save-what">ℹ️ <strong>What is a save code?</strong> It's all of your work on the final (your answers, life choices and student ID) packed into one long line of letters and numbers. <strong>Copy my code</strong> copies that line so you can paste it somewhere safe, like an email to yourself. It does <strong>not</strong> send anything to your teacher and does <strong>not</strong> turn in your exam. If your work ever goes missing, or you switch computers, paste the code back in (<strong>I have a save code</strong> on the start page, or <strong>Load my work</strong>) and everything comes back. Keep it private, like a password: anyone with your code can see your answers.</p>
       <textarea id="d1Code" readonly rows="3">Making your code…</textarea>
       <div class="actions"><button id="d1Copy" class="btn primary" type="button">📋 Copy my code</button><button id="d1Dl" class="btn" type="button">⬇️ Download it</button><span id="d1Msg" class="muted small"></span></div>
       <label class="backup-ok"><input type="checkbox" id="d1Saved"${S.backupSaved ? " checked" : ""}> I saved my code somewhere I can find it next time.</label>
-      ${S.backupSaved ? "" : `<p class="msg error">Don't close the exam until you've saved your code and checked the box.</p>`}
       <p class="small">Next time, if your work isn't there, click <strong>I have a save code</strong> on the start page and paste your code.</p></div>`);
     makeCode().then((c) => { if ($("d1Code")) $("d1Code").value = c; }).catch(() => {});
     // Day 1 payoff: a Retirement Day preview from the life choices, then the multimillionaire calculator to play with
@@ -3273,7 +3272,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     sendResults(); // results that didn't go through last time (offline)
     if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
     if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
-      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> This computer has no Day 1 for you. If you missed Day 1, that's OK: go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade will show as missed. <em>Did Day 1 on a different computer, or your work disappeared? Click <strong>I have a save code</strong> below and paste the code you saved on Day 1.</em></div>`);
+      $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> Day 2 works on any computer, even one you didn't use on Day 1. Go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade comes from the Day 1 PDF you submitted in Canvas.</div>`);
     }
     if (PAGE_DAY === 2 && S.started && !S.locked && !day2Gate() && STEPS.length && !STEPS.some((x) => x.id === S.stepAt)) { S.day2 = S.day2 || Date.now(); S.stepAt = STEPS.some((x) => x.id === S.day2At) ? S.day2At : STEPS[0].id; save(); render(); }
     if (PAGE_DAY === 1 && S.started && !S.locked && S.day2 && S.stepAt !== "day1") { S.day2At = S.stepAt; S.stepAt = "day1"; save(); render(); } // keep the Day 2 spot
