@@ -2128,13 +2128,14 @@ ${d1Rows}
     $("doneCard").hidden = !S.locked;
     $("formulaBtn").hidden = !CFG.showFormulaSheet;
     const DEFS = Q.length ? Q : QDEFS;
-    const checkQs = DEFS.map((d, i) => ({ d, n: i + 1 })).filter((x) => maxChecksOf(x.d) > 0);
+    let dn = 0; // the number each question shows (9a, 9b… for parts; the budget question has no number on two-day exams)
+    const checkQs = DEFS.map((d) => ({ d, n: d.n != null ? d.n : CFG.twoDays !== false && d.type === "budget" ? "💰" : d.part ? (d.part === "a" ? ++dn : dn) + d.part : ++dn })).filter((x) => maxChecksOf(x.d) > 0);
     document.querySelectorAll(".check-note").forEach((el) => (el.hidden = checkQs.length === 0));
     // questions that build on an earlier answer (uses: "<id>") and the questions they build on get a Check button
     const nOf = (id) => DEFS.findIndex((d) => d.id === id) + 1;
     const links = DEFS.map((d, i) => (d.uses ? `question ${i + 1} uses your answer to question ${nOf(d.uses)}` : "")).filter(Boolean);
     const joinAnd = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1]);
-    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `Questions ${joinAnd(checkQs.map((x) => String(x.n)))} have a Check button, because later questions use those answers.`;
+    if ($("checkWhich")) $("checkWhich").textContent = CFG.maxChecks > 0 ? "Each question has a Check button." : `The calculation questions (${joinAnd(checkQs.map((x) => String(x.n)))}) have a Check button.`;
     const twoChecks = Math.max(CFG.maxChecks, ...checkQs.map((x) => maxChecksOf(x.d))) >= 2;
     if (CHECK_PEN_CFG > 0 && cpen() === 0) {
       $("checkRule").innerHTML = `<strong>Your accommodation: wrong checks don't cost you any points.</strong>`;
