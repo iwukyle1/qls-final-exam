@@ -3,6 +3,18 @@
 (function () {
   const near = (v, x, t) => isFinite(x) && Math.abs(v - x) <= (t == null ? 0.011 : t);
   const r2 = (x) => Math.round(x * 100) / 100;
+  // federal brackets and standard deduction for a single filer (2026 from the IRS; later years from data.js), shared by the tax parts
+  const taxOf = (R) => {
+    const STD = window.EXAM_TAX.STD, BR = window.EXAM_TAX.BR;
+    const sal = Math.round(R.fin.salary), ti = Math.max(0, sal - STD);
+    const slices = []; let lo = 0, total = 0;
+    for (const [hi, rate] of BR) { if (ti <= lo) break; const amt = Math.min(ti, hi) - lo; const t = r2(amt * rate / 100); slices.push([lo, Math.min(ti, hi), rate, amt, t]); total += t; lo = hi; }
+    const d0 = (x) => R.money(x).replace(".00", "");
+    const onSal = (x) => { let l = 0, t = 0; for (const [hi, rate] of BR) { if (x <= l) break; t += (Math.min(x, hi) - l) * rate / 100; l = hi; } return t; };
+    const rows = BR.map(([hi, rate], k) => `<tr><td>${rate}%</td><td>${k === 0 ? "$0" : d0(BR[k - 1][0] + 1)} ${hi === Infinity ? "and up" : "to " + d0(hi)}</td></tr>`).join("");
+    const table = `<table class="tax-table"><thead><tr><th>Rate</th><th>Taxable income (single, ${window.EXAM_TAX.year || 2026})</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return { STD, BR, sal, ti, slices, total: r2(total), d0, onSal, table };
+  };
   const Q2 = [
     { id: "b1", section: "job", type: "mc", points: 2, goal: "Budgeting with your take-home pay keeps you from spending money you never actually get, so there's money left to invest.",
       prompt: "Which amount on your pay stub is your <strong>take-home pay</strong>?",
@@ -83,29 +95,67 @@
       ],
       hint: "Think of filling up the first “bucket” at the lowest rate, then the next bucket at the next rate…",
       explain: "Only the dollars inside each bracket are taxed at that bracket's rate. Your coworker should have taken the raise!" },
-    { id: "t3", section: "taxes", type: "num", points: 5, checks: 2, goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Taxable income = salary − standard deduction. Tax each slice at its bracket's rate, then add the slices.",
+    // federal income tax, in four parts so each step can earn points: taxable income, the 10% slice, the top slice, the total
+    { id: "t3a", section: "taxes", type: "num", points: 1, checks: 2, goal: "The standard deduction is money you don't pay federal income tax on, so more of your pay is left to invest.", formulaHelp: "Taxable income = salary − standard deduction",
       gen(R) {
-        // federal brackets and standard deduction for a single filer (2026 from the IRS; later years from data.js)
-        const STD = window.EXAM_TAX.STD, BR = window.EXAM_TAX.BR;
-        const sal = Math.round(R.fin.salary), ti = Math.max(0, sal - STD);
-        const slices = []; let lo = 0, tax = 0;
-        for (const [hi, rate] of BR) { if (ti <= lo) break; const amt = Math.min(ti, hi) - lo; const t = r2(amt * rate / 100); slices.push([lo, Math.min(ti, hi), rate, amt, t]); tax += t; lo = hi; }
-        tax = r2(tax);
-        const d0 = (x) => R.money(x).replace(".00", ""), top = slices.length ? slices[slices.length - 1][2] : 10;
-        const onSal = (x) => { let l = 0, t = 0; for (const [hi, rate] of BR) { if (x <= l) break; t += (Math.min(x, hi) - l) * rate / 100; l = hi; } return t; };
-        const rows = BR.map(([hi, rate], k) => `<tr><td>${rate}%</td><td>${k === 0 ? "$0" : d0(BR[k - 1][0] + 1)} ${hi === Infinity ? "and up" : "to " + d0(hi)}</td></tr>`).join("");
+        const T = taxOf(R);
         return {
-          prompt: `You earn <strong>${d0(sal)} a year</strong>. First subtract the <strong>${d0(STD)} standard deduction</strong>. Then use the table to find your <strong>federal income tax</strong>.
-            <table class="tax-table"><thead><tr><th>Rate</th><th>Taxable income (single, ${window.EXAM_TAX.year || 2026})</th></tr></thead><tbody>${rows}</tbody></table>`,
-          answer: tax, unit: "$", decimals: 0, tol: 1,
-          work: [`Taxable income: ${d0(sal)} − ${d0(STD)} = ${d0(ti)}`].concat(slices.map(([a, b, rate, amt, t]) => `${rate}% of ${d0(amt)} (${d0(a)} to ${d0(b)}) = ${R.money(t)}`), [`Total tax = <strong>${R.money(tax)}</strong>`]),
+          prompt: `<strong>This question and the next three go together</strong>, step by step. You earn <strong>${T.d0(T.sal)} a year</strong>. The <strong>standard deduction</strong> is <strong>${T.d0(T.STD)}</strong>. What is your <strong>taxable income</strong>?`,
+          answer: T.ti, unit: "$", decimals: 0, tol: 1,
+          work: [`Taxable income = salary − standard deduction = ${T.d0(T.sal)} − ${T.d0(T.STD)} = <strong>${T.d0(T.ti)}</strong>`],
           diag(v) {
-            if (near(v, ti * top / 100, 1)) return `Only the part of your income in the ${top}% bracket is taxed at ${top}%. Tax each slice at its own rate.`;
-            if (near(v, sal * top / 100, 1)) return "Subtract the standard deduction first. Then tax each slice at its own rate.";
-            if (near(v, onSal(sal), 1)) return `Subtract the ${d0(STD)} standard deduction first.`;
-            if (near(v, ti * 0.1, 1)) return "Only the first $12,400 is taxed at 10%. The next slices have higher rates.";
-            if (near(v, ti, 1)) return "That's your taxable income. Now find the tax on it, slice by slice.";
-            return `Taxable income = ${d0(sal)} − ${d0(STD)}. Then tax each slice and add.`;
+            if (near(v, T.sal + T.STD, 1)) return "Subtract the standard deduction from your salary. Don't add it.";
+            if (near(v, T.sal, 1)) return "That's your whole salary. Subtract the standard deduction first.";
+            return `Taxable income = ${T.d0(T.sal)} − ${T.d0(T.STD)}.`;
+          },
+        };
+      } },
+    { id: "t3b", section: "taxes", type: "num", points: 1, checks: 2, uses: "t3a", goal: "Every taxpayer's first slice of income is taxed at the lowest rate.", formulaHelp: "Tax on a slice = the dollars in that slice × the bracket's rate (as a decimal)",
+      gen(R) {
+        const T = taxOf(R), s = T.slices[0];
+        return {
+          prompt: `Use your taxable income and the table. How much tax do you pay on the part of your income in the <strong>10% bracket</strong>?${T.table}`,
+          answer: s[4], unit: "$", decimals: 0, tol: 1,
+          work: [`The 10% bracket is ${T.d0(s[0])} to ${T.d0(s[1])}: ${T.d0(s[3])} of your income`, `10% of ${T.d0(s[3])} = 0.10 × ${T.d0(s[3])} = <strong>${R.money(s[4])}</strong>`],
+          diag(v) {
+            if (near(v, T.ti * 0.1, 1)) return `Only the first ${T.d0(s[1])} of your taxable income is in the 10% bracket.`;
+            if (near(v, T.sal * 0.1, 1)) return `Only the first ${T.d0(s[1])} of your taxable income is in the 10% bracket.`;
+            if (near(v, s[3], 1)) return "That's how many dollars are in the 10% bracket. Now take 10% of it.";
+            return `Take 10% of the dollars in the 10% bracket (${T.d0(s[0])} to ${T.d0(s[1])}).`;
+          },
+        };
+      } },
+    { id: "t3c", section: "taxes", type: "num", points: 1, checks: 2, uses: "t3a", goal: "Only the dollars in your highest bracket are taxed at your highest rate.", formulaHelp: "Dollars in your top slice = taxable income − where that bracket starts. Then multiply by the bracket's rate (as a decimal).",
+      gen(R) {
+        const T = taxOf(R), s = T.slices[T.slices.length - 1];
+        return {
+          prompt: `Find the <strong>highest bracket</strong> your taxable income reaches. How much tax do you pay on <strong>just the part of your income in that bracket</strong>?${T.table}`,
+          answer: s[4], unit: "$", decimals: 0, tol: 1,
+          work: [`Your taxable income (${T.d0(T.ti)}) reaches the ${s[2]}% bracket.`, `Dollars in that bracket: ${T.d0(T.ti)} − ${T.d0(s[0])} = ${T.d0(s[3])}`, `${s[2]}% of ${T.d0(s[3])} = ${(s[2] / 100).toFixed(2)} × ${T.d0(s[3])} = <strong>${R.money(s[4])}</strong>`],
+          diag(v) {
+            if (near(v, T.ti * s[2] / 100, 1)) return `Only the dollars above ${T.d0(s[0])} are in the ${s[2]}% bracket. Subtract ${T.d0(s[0])} first.`;
+            if (near(v, s[3], 1)) return `That's how many dollars are in your top bracket. Now multiply by its rate.`;
+            if (near(v, T.total, 1)) return "That's your total tax. This question asks for just the top slice.";
+            for (const o of T.slices) if (o !== s && near(v, o[4], 1)) return `That's the tax on your ${o[2]}% slice. Which bracket is the highest one your income reaches?`;
+            return `Which bracket does ${T.d0(T.ti)} land in? Subtract where that bracket starts, then multiply by its rate.`;
+          },
+        };
+      } },
+    { id: "t3", section: "taxes", type: "num", points: 2, checks: 2, uses: "t3a", goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Tax each slice at its bracket's rate, then add the slices.",
+      gen(R) {
+        const T = taxOf(R), top = T.slices[T.slices.length - 1][2];
+        return {
+          prompt: `Now find your <strong>total federal income tax</strong>: the tax on every slice of your taxable income, added together.${T.table}`,
+          answer: T.total, unit: "$", decimals: 0, tol: 1,
+          work: [`Taxable income: ${T.d0(T.sal)} − ${T.d0(T.STD)} = ${T.d0(T.ti)}`].concat(T.slices.map(([a, b, rate, amt, t]) => `${rate}% of ${T.d0(amt)} (${T.d0(a)} to ${T.d0(b)}) = ${R.money(t)}`), [`Total tax = <strong>${R.money(T.total)}</strong>`]),
+          diag(v) {
+            if (near(v, T.ti * top / 100, 1)) return `Only the part of your income in the ${top}% bracket is taxed at ${top}%. Tax each slice at its own rate.`;
+            if (near(v, T.sal * top / 100, 1)) return "Subtract the standard deduction first. Then tax each slice at its own rate.";
+            if (near(v, T.onSal(T.sal), 1)) return `Subtract the ${T.d0(T.STD)} standard deduction first.`;
+            if (near(v, T.ti * 0.1, 1)) return `Only the first ${T.d0(T.BR[0][0])} is taxed at 10%. The next slices have higher rates.`;
+            if (near(v, T.ti, 1)) return "That's your taxable income. Now find the tax on it, slice by slice.";
+            if (T.slices.length > 1 && near(v, T.slices[0][4] + T.slices[T.slices.length - 1][4], 1)) return "Don't skip the brackets in the middle. Add the tax on every slice.";
+            return `Tax each slice of ${T.d0(T.ti)} at its own rate, then add the slices.`;
           },
         };
       } },
