@@ -910,3 +910,8 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .bud-return .btn { margin-left: 6px; }
 .lc-nw { background: #eef8ee; border: 1px solid #9ccf9c; color: #1d4d1d; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .lc-nw.in-debt { background: #fdeeee; border-color: #e3a1a1; color: #7a1d1d; }
+/* Day 2: the formula sheet button floats just above the calculator button */
+.vocab-btn.formula-fab { position: fixed; right: 14px; top: calc(45% - 54px); transform: none; margin: 0; z-index: 60; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--gold); background: #1f2937; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.vocab-btn.formula-fab:hover { background: #374151; }
+@media (min-width: 1000px) { body.calc-open .vocab-btn.formula-fab { right: 364px; } }
+@media (max-width: 700px), (pointer: coarse) { .vocab-btn.formula-fab { top: auto; bottom: 72px; right: 12px; padding: 10px 16px; } }
