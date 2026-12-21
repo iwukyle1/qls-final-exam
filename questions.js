@@ -320,7 +320,8 @@ window.EXAM_SECTIONS = [
         };
       } },
 
-    { id: "d1", section: "budget", type: "num", points: 5, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "d1a", part: "a", section: "budget", type: "num", points: 2, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "d1", part: "b", section: "budget", type: "num", points: 3, checks: 2, stub: true, uses: "d1a" }, // the question itself loads only on Day 2 (questions-day2.js)
 
     { id: "d2", section: "budget", type: "budget", points: 5,
       buffett: "Pay yourself first. Decide how much you'll save and invest, take it out right away, and spend only what's left. Stay away from high-interest debt like credit cards.",
@@ -392,7 +393,8 @@ window.EXAM_SECTIONS = [
 
     { id: "s6", section: "data", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
 
-    { id: "s7", section: "data", type: "num", points: 5, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "s7a", part: "a", section: "data", type: "num", points: 2, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "s7", part: "b", section: "data", type: "num", points: 3, checks: 2, stub: true, uses: "s7a" }, // the question itself loads only on Day 2 (questions-day2.js)
 
     { id: "s8", section: "data", type: "num", points: 5, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
 
@@ -407,10 +409,12 @@ window.EXAM_SECTIONS = [
 
     { id: "i5", section: "invest", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
     { id: "i6", section: "invest", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
-    { id: "i7", section: "invest", type: "num", points: 5, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "i7a", part: "a", section: "invest", type: "num", points: 2, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "i7", part: "b", section: "invest", type: "num", points: 3, checks: 2, stub: true, uses: "i7a" }, // the question itself loads only on Day 2 (questions-day2.js)
 
     /* ===================== Chapter 7 · Retirement (age the student chose) ===================== */
-    { id: "i8", section: "retire", type: "num", points: 5, goal: "Small amounts invested every month grow into a fortune when compounding has decades to work.", big: true, checks: 2,
+    { id: "i8a", part: "a", section: "retire", type: "num", points: 2, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "i8", part: "b", section: "retire", type: "num", points: 3, goal: "Small amounts invested every month grow into a fortune when compounding has decades to work.", big: true, checks: 2,
       formulaHelp: "Total money invested = amount going in each month × 12 × years<br>Growth from compounding = account value − total money invested",
       gen(R) {
         // builds on question b6 (the 20% for savings & debt). For 10 years it pays the student loans
