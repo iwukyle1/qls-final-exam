@@ -1592,6 +1592,8 @@
     return `<div class="formula-help no-print"><button class="btn small-btn formula-q-btn" type="button" data-formula="${q.id}" aria-expanded="${open}">📐 ${open ? "Hide formula" : "Show formula"}</button><p class="formula-line" id="fm-${q.id}"${open ? "" : " hidden"}>${q.formulaHelp}</p></div>`;
   }
   // reminder of the student's own answer to the earlier question a linked question builds on (uses: "<id>")
+  // Day 2: the floating formula sheet button shows only on questions (like the calculator), not on the start or finished pages
+  function fabShow(on) { const fb = document.querySelector(".formula-fab"); if (fb) fb.style.display = on ? "" : "none"; }
   // the earlier answers a question shows: its uses question, or a list (show: [...]) like 9d showing 9a, 9b and 9c
   const prevIds = (q) => (q.show && q.show.length ? q.show : q.uses ? [q.uses] : []);
   function prevNoteInner(q) {
@@ -1993,6 +1995,7 @@ ${d1Rows}
     if (!stepMode() || !STEPS.length) {
       st.textContent = ""; if (nav) nav.hidden = true;
       if (window.QLSCalc) window.QLSCalc.setAvailable(false);
+      fabShow(false);
       return;
     }
     const i = stepIdx(), s = STEPS[i], first = STEPS.findIndex((x) => x.sec === s.sec && x.day === s.day) === i;
@@ -2024,6 +2027,7 @@ ${d1Rows}
     $("stepLeft").textContent = s.kind === "end" ? (blank.length ? `${blank.length} question${blank.length === 1 ? "" : "s"} still blank: ${blank.map((q) => q.n).join(", ")}` : "Every question is answered.") : "";
     currentSec = s.sec; markCurrent();
     if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && (PAGE_DAY === 2 || isCalcQ(s.q))); // Day 2: the calculator is on every question
+    fabShow(s.kind === "q");
     if (scroll) {
       const top = $("exam").getBoundingClientRect().top + window.scrollY - (($("bar") && $("bar").offsetHeight) || 0) - 10;
       window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
