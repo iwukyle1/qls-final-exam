@@ -63,11 +63,26 @@
       choices: ["Rent", "A streaming service", "Concert tickets", "Name-brand shoes"],
       hint: "Needs are things you must pay for to live and work.",
       explain: "Rent is a need. Streaming, concerts, and name-brand shoes are wants (the 30%)." },
-    { id: "d1", section: "budget", type: "num", points: 5, checks: 2, goal: "Every dollar of interest is a dollar you can't invest. Seeing the total interest shows why paying off debt matters.", formulaHelp: "Total paid = monthly payment × number of payments (10 years = 120 payments)<br>Interest = total paid − amount borrowed",
+    { id: "d1a", part: "a", section: "budget", type: "num", points: 2, checks: 2, goal: "Seeing the total you pay back shows how much a loan really costs.", formulaHelp: "Total paid = monthly payment × number of payments (10 years = 120 payments)",
+      gen(R) {
+        const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100;
+        return {
+          prompt: `Student loans: <strong>${R.money(F.debt).replace(".00", "")}</strong> at <strong>${R.fmt(F.rate, 2)}%</strong>. You pay <strong>${R.money(P)} a month</strong> for <strong>10 years</strong>. Find the <strong>total amount you pay back</strong> over the 10 years.`,
+          answer: total, unit: "$", decimals: 2, tol: 1.0,
+          work: ["10 years × 12 payments = 120 payments", `Total paid: ${R.money(P)} × 120 = <strong>${R.money(total)}</strong>`],
+          diag(v) {
+            if (near(v, P * 10, 1)) return "There are 12 payments a year: 10 years = 120 payments.";
+            if (near(v, P * 12, 1)) return "That's one year of payments. The plan lasts 10 years.";
+            if (near(v, total - F.debt, 1)) return "That's the interest. This part asks for the total you pay back: payment × 120.";
+            return "Multiply the monthly payment by the number of payments (120).";
+          },
+        };
+      } },
+    { id: "d1", part: "b", section: "budget", type: "num", points: 3, checks: 2, uses: "d1a", goal: "Every dollar of interest is a dollar you can't invest. Seeing the total interest shows why paying off debt matters.", formulaHelp: "Interest = total paid − amount borrowed",
       gen(R) {
         const F = R.fin, P = F.payment, total = Math.round(P * 120 * 100) / 100, interest = total - F.debt;
         return {
-          prompt: `Student loans: <strong>${R.money(F.debt).replace(".00", "")}</strong> at <strong>${R.fmt(F.rate, 2)}%</strong>. You pay <strong>${R.money(P)} a month</strong> for <strong>10 years</strong>. Find the total <strong>interest</strong> you pay.`,
+          prompt: `Student loans: <strong>${R.money(F.debt).replace(".00", "")}</strong> at <strong>${R.fmt(F.rate, 2)}%</strong>. You pay <strong>${R.money(P)} a month</strong> for <strong>10 years</strong>. Use the total you pay back to find the total <strong>interest</strong> you pay.`,
           answer: interest, unit: "$", decimals: 2, tol: 1.0,
           work: ["10 years × 12 payments = 120 payments", `Total paid: ${R.money(P)} × 120 = ${R.money(total)}`, `Interest = total paid − amount borrowed = ${R.money(total)} − ${R.money(F.debt)} = <strong>${R.money(interest)}</strong>`,
             "Paying extra each month pays the loan off sooner and cuts the interest."],
@@ -305,14 +320,30 @@
       ],
       hint: "Slope = change in the response variable (y) for each 1-unit increase in the explanatory variable (x). Use the word “predicted.”",
       explain: "The slope 2,150 means the model predicts about $2,150 more salary, on average, for each additional year of experience." },
-    { id: "s7", section: "data", type: "num", points: 5, checks: 2, goal: "Earning less than the model predicts is evidence for asking for a raise, and a raise means more to invest.", formulaHelp: "Residual = actual value − predicted value (ŷ)",
+    { id: "s7a", part: "a", section: "data", type: "num", points: 2, checks: 2, goal: "A regression line predicts what someone like you should earn.", formulaHelp: "Predicted value: plug x into ŷ = 38,000 + 2,150x",
       gen(R) {
         const x = R.int(2, 9);
         const pred = 38000 + 2150 * x;
         let off = R.step(-6000, 6000, 50); if (Math.abs(off) < 1200) off = off < 0 ? -2350 : 2850;
         const actual = pred + off;
         return {
-          prompt: `Use <strong>ŷ = 38,000 + 2,150x</strong>. A coworker with <strong>${x} years</strong> of experience earns <strong>${R.money(actual).replace(".00", "")}</strong>. Find the <strong>residual</strong>.`,
+          _d: { x, pred, off, actual },
+          prompt: `Salaries at a company follow the regression line <strong>ŷ = 38,000 + 2,150x</strong> (x = years of experience). A coworker has <strong>${x} years</strong> of experience and earns <strong>${R.money(actual).replace(".00", "")}</strong>. Find the coworker's <strong>predicted salary ŷ</strong>.`,
+          answer: pred, unit: "$", decimals: 0, tol: 0.51,
+          work: [`Predicted: ŷ = 38,000 + 2,150(${x}) = <strong>${R.money(pred).replace(".00", "")}</strong>`],
+          diag(v) {
+            if (near(v, 2150 * x, 0.51)) return "Don't forget to add the 38,000.";
+            if (near(v, (38000 + 2150) * x, 0.51)) return "Multiply only 2,150 by x, then add 38,000.";
+            if (near(v, actual, 0.51)) return "That's the actual salary. Plug the years into the equation to get the predicted salary.";
+            return `Plug x = ${x} into ŷ = 38,000 + 2,150x.`;
+          },
+        };
+      } },
+    { id: "s7", part: "b", section: "data", type: "num", points: 3, checks: 2, uses: "s7a", goal: "Earning less than the model predicts is evidence for asking for a raise, and a raise means more to invest.", formulaHelp: "Residual = actual value − predicted value (ŷ)",
+      gen(R) {
+        const { x, pred, off, actual } = R.prev.s7a._d;
+        return {
+          prompt: `Same coworker: <strong>${x} years</strong> of experience, earns <strong>${R.money(actual).replace(".00", "")}</strong>, and the line is <strong>ŷ = 38,000 + 2,150x</strong>. Use the predicted salary to find the <strong>residual</strong>.`,
           answer: off, unit: "$", decimals: 2, tol: 0.011,
           work: [`Predicted: ŷ = 38,000 + 2,150(${x}) = ${R.money(pred).replace(".00", "")}`, `Residual = actual − predicted = ${R.money(actual).replace(".00", "")} − ${R.money(pred).replace(".00", "")} = <strong>${R.money(off).replace(".00", "")}</strong>`,
             off < 0 ? "Negative residual: this coworker earns LESS than the model predicts — time to ask for a raise!" : "Positive residual: this coworker earns MORE than the model predicts."],
@@ -392,14 +423,31 @@
       ],
       hint: "Would anyone pay full price for your 3% bond when they can buy a new one that pays 5%?",
       explain: "Bond prices and interest rates move in opposite directions. When rates rise, older bonds that pay less are worth less, so their prices fall. When rates fall, older bonds are worth more." },
-    { id: "i7", section: "invest", type: "num", points: 5, checks: 2, goal: "ROI tells you whether a decision is growing your wealth or losing money.", formulaHelp: "ROI = (current value − amount paid) ÷ amount paid × 100",
+    { id: "i7a", part: "a", section: "invest", type: "num", points: 2, checks: 2, goal: "The gain or loss in dollars is the first step to judging an investment.", formulaHelp: "Gain or loss = current value − amount paid (a loss is negative)",
       gen(R) {
         const C = R.pick([1200, 1500, 1850, 2000, 2400, 2750, 3000]);
         let pct = R.step(-25, 140, 0.5); if (Math.abs(pct) < 5) pct = 18.5;
         const V = r2(C * (1 + pct / 100) + R.pick([0.17, 0.43, 0.68, 0.91]));
+        const g = r2(V - C);
+        return {
+          _d: { C, V },
+          prompt: `You paid <strong>${R.money(C)}</strong> for a stock. It's now worth <strong>${R.money(V)}</strong>. Find your <strong>gain or loss in dollars</strong>. (A loss is negative.)`,
+          answer: g, unit: "$", decimals: 2, tol: 0.011,
+          work: [`Gain/loss = value today − cost = ${R.money(V)} − ${R.money(C)} = <strong>${R.money(g)}</strong>`],
+          diag(v) {
+            if (near(v, -g)) return g < 0 ? "The stock lost value, so the answer is negative. Do value today − cost." : "Do value today − cost, not cost − value today.";
+            if (near(v, V)) return "That's the value today. Subtract what you paid.";
+            if (near(v, V + C)) return "Subtract what you paid. Don't add it.";
+            return "Gain or loss = value today − what you paid.";
+          },
+        };
+      } },
+    { id: "i7", part: "b", section: "invest", type: "num", points: 3, checks: 2, uses: "i7a", goal: "ROI tells you whether a decision is growing your wealth or losing money.", formulaHelp: "ROI = gain or loss ÷ amount paid × 100",
+      gen(R) {
+        const { C, V } = R.prev.i7a._d;
         const roi = ((V - C) / C) * 100;
         return {
-          prompt: `You paid <strong>${R.money(C)}</strong> for a stock. It's now worth <strong>${R.money(V)}</strong>. Find your <strong>ROI</strong> as a percent.`,
+          prompt: `Same stock: you paid <strong>${R.money(C)}</strong> and it's now worth <strong>${R.money(V)}</strong>. Use your gain or loss to find your <strong>ROI</strong> as a percent.`,
           answer: roi, unit: "%", decimals: 2, tol: 0.0101,
           work: ["ROI = (Value today − Cost) ÷ Cost × 100", `Gain/loss = ${R.money(V)} − ${R.money(C)} = ${R.money(V - C)}`, `ROI = ${R.money(V - C)} ÷ ${R.money(C)} × 100 = <strong>${R.fmt(roi, 2)}%</strong>`],
           diag(v) {
@@ -417,12 +465,35 @@
   window.EXAM_QUESTIONS = window.EXAM_QUESTIONS.map((d) => byId[d.id] || d);
   // question 31 (i8): how much of an account came from compound growth (its own numbers). Its Retirement Day box and the finale
   // (in questions.js) still use the student's own plan.
+  // question 32a: how much money went in. Question 32b (i8) uses the same numbers.
+  const i8data = (R) => {
+    const dep = R.pick([100, 150, 200, 250, 300, 350, 400, 450, 500]), rate = R.pick([6, 7, 8, 9, 10]), yrs = R.pick([20, 25, 30, 35, 40]);
+    const who = R.pick(["Jordan", "Maya", "Luis", "Aaliyah", "Marcus", "Sofia"]), ri = rate / 100 / 12, nt = 12 * yrs;
+    const fv = Math.round(dep * (Math.pow(1 + ri, nt) - 1) / ri);
+    return { dep, rate, yrs, who, fv, dIn: dep * nt };
+  };
+  const i8a = window.EXAM_QUESTIONS.find((d) => d.id === "i8a");
+  if (i8a) Object.assign(i8a, { stub: false, goal: "Knowing how much you actually put in shows how much compounding did for you.", formulaHelp: "Total money put in = amount each month × 12 × years",
+    gen(R) {
+      const D = i8data(R), { dep, rate, yrs, who, fv, dIn } = D;
+      return {
+        _d: D,
+        prompt: `<strong>Compound growth:</strong> ${who} invested <strong>${R.money(dep)}</strong> every month for <strong>${yrs} years</strong> in an S&P 500 index fund that grew about ${rate}% a year. At the end, the account is worth <strong>${R.money(fv)}</strong>. How much money did <strong>${who} put in</strong> over the ${yrs} years?`,
+        answer: dIn, unit: "$", decimals: 0, tol: 1,
+        work: [`Money ${who} put in: ${R.money(dep)} × 12 months × ${yrs} years = <strong>${R.money(dIn)}</strong>`],
+        diag(v) {
+          if (near(v, dep * yrs, 1)) return "Money went in every month, so multiply by 12 months as well as the number of years.";
+          if (near(v, dep * 12, 1)) return "That's one year. Multiply by the number of years too.";
+          if (near(v, fv - dIn, 1)) return "That's the growth. This part asks for the money put in.";
+          return `Money put in = ${R.money(dep)} × 12 × ${yrs}.`;
+        },
+      };
+    } });
   const i8q = (R) => {
-            const dep = R.pick([100, 150, 200, 250, 300, 350, 400, 450, 500]), rate = R.pick([6, 7, 8, 9, 10]), yrs = R.pick([20, 25, 30, 35, 40]);
-            const who = R.pick(["Jordan", "Maya", "Luis", "Aaliyah", "Marcus", "Sofia"]), ri = rate / 100 / 12, nt = 12 * yrs;
-            const fv = Math.round(dep * (Math.pow(1 + ri, nt) - 1) / ri), dIn = dep * nt, growth = fv - dIn;
+            const { dep, rate, yrs, who, fv, dIn } = R.prev.i8a._d, growth = fv - dIn;
             return {
-              prompt: `<strong>Compound growth:</strong> ${who} invested <strong>${R.money(dep)}</strong> every month for <strong>${yrs} years</strong> in an S&P 500 index fund that grew about ${rate}% a year. At the end, the account is worth <strong>${R.money(fv)}</strong>. How much of that money came from <strong>compound growth</strong> (not from the money ${who} put in)?`,
+              prompt: `<strong>Compound growth:</strong> ${who} invested <strong>${R.money(dep)}</strong> every month for <strong>${yrs} years</strong> at about ${rate}% a year, and the account is now worth <strong>${R.money(fv)}</strong>. Use the money ${who} put in to find how much came from <strong>compound growth</strong>.`,
+              formulaHelp: "Growth from compounding = account value − total money put in",
               answer: growth, unit: "$", decimals: 0, tol: 1, tolNote: "Answers within $1 count as correct.",
               work: [`Money ${who} put in: ${R.money(dep)} × 12 months × ${yrs} years = ${R.money(dIn)}`,
                 `Compound growth = account value − money put in`,
@@ -439,5 +510,5 @@
   };
   const i8 = window.EXAM_QUESTIONS.find((d) => d.id === "i8");
   // Day 2 stands on its own: no Retirement Day box from the student's Day 1 plan on this question
-  if (i8) { const g0 = i8.gen; i8.gen = (R) => { const o = Object.assign(g0(R), i8q(R)); delete o.reveal; delete o.revealLocked; return o; }; }
+  if (i8) { i8.uses = "i8a"; const g0 = i8.gen; i8.gen = (R) => { const o = Object.assign(g0(R), i8q(R)); delete o.reveal; delete o.revealLocked; return o; }; }
 })();
