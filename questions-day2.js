@@ -156,7 +156,7 @@
           },
         };
       } },
-    { id: "t3", part: "d", section: "taxes", type: "num", points: 2, checks: 2, uses: "t3a", goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Tax each slice at its bracket's rate, then add the slices.",
+    { id: "t3", part: "d", section: "taxes", type: "num", points: 2, checks: 2, uses: "t3a", show: ["t3a", "t3b", "t3c"], goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Tax each slice at its bracket's rate, then add the slices.",
       gen(R) {
         const T = taxOf(R), top = T.slices[T.slices.length - 1][2];
         return {
