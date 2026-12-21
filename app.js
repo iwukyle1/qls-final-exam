@@ -418,7 +418,16 @@
     // Graded on the answer showing now. A wrong check before getting it right lowers the most it can earn.
     const mult = creditMult(q);
     if (q.type === "budget") return budParts(q, S.answers[q.id]) * mult;
-    return isRight(q, S.answers[q.id]) ? q.points * mult : 0;
+    if (isRight(q, S.answers[q.id])) return q.points * mult;
+    return q.points * partialOf(q, S.answers[q.id]).f * mult;
+  }
+  // partial credit on calculation questions: the right answer rounded too much, or an answer very close to the right one
+  function partialOf(q, a) {
+    if (q.type === "mc" || q.type === "budget" || a == null || a === "" || isRight(q, a)) return { f: 0 };
+    if (roundedTooMuch(q, a)) return { f: CFG.partialRounding != null ? CFG.partialRounding : 0.75, why: "rounded too much" };
+    const v = parseNum(a), pct = CFG.partialClosePct != null ? CFG.partialClosePct : 0.01;
+    if (!isNaN(v) && q.answer && Math.abs(v - q.answer) <= Math.abs(q.answer) * pct + 1e-9) return { f: CFG.partialClose != null ? CFG.partialClose : 0.5, why: `within ${Math.round(pct * 100)}% of the answer` };
+    return { f: 0 };
   }
   // "right" = locked correct, "out" = no more tries, "retry" = wrong once, "open"
   function creditMult(q) {
@@ -464,7 +473,7 @@
     const r = roundTo(q.answer, q.decimals);
     return q.unit === "$" ? (q.decimals ? money(r) : money(r).replace(/\.00$/, "")) : q.unit === "%" ? fmt(r, q.decimals) + "%" : fmt(r, q.decimals);
   }
-  const ptsTxt = (p) => (Number.isInteger(p) ? String(p) : p.toFixed(1));
+  const ptsTxt = (p) => (Number.isInteger(p) ? String(p) : String(Math.round(p * 100) / 100));
 
   function renderExam() {
     let html = "";
@@ -1643,7 +1652,8 @@
     if (S.locked) {
       const e = earned(q);
       if (q.type === "budget") return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
-      return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)} / ${q.points} points</span>`;
+      const pw = e > 0 && e < q.points ? partialOf(q, S.answers[q.id]).why : "";
+      return `<span class="mark ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "◐" : "✗"} ${ptsTxt(e)} / ${q.points} points${pw ? ` (partial credit: ${pw})` : ""}</span>`;
     }
     const wc = wrongChecksOf(q);
     if (CHECK_PEN_CFG > 0 && cpen() === 0) {
@@ -1682,7 +1692,7 @@
         <p><strong>One budget that works:</strong> rent ${money(m.rent)}, food ${money(m.food)}, transportation ${money(m.transport)}, car &amp; renters insurance ${money(m.insurance || 0)}, phone ${money(m.phone)}, health &amp; dental care ${money(m.health || 0)}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, wants ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out and buying drinks less often is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
-    return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])})</span>`) : ""}</p>${work}</div>`;
+    return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])}${partialOf(q, S.answers[q.id]).why ? `: partial credit, ${partialOf(q, S.answers[q.id]).why}` : ""})</span>`) : ""}</p>${work}</div>`;
   }
 
   function computeGrade() {
@@ -1746,7 +1756,7 @@
     const unitRows = () => UNIT_NAMES.map(([k, name]) => {
       const qs = Q.filter((q) => !q.stub && !isD1Q(q) && Q_UNIT[q.id] === k); if (!qs.length) return "";
       const got = qs.reduce((s, q) => s + earned(q), 0), pts = qs.reduce((s, q) => s + q.points, 0), right = qs.filter((q) => earned(q) >= q.points).length;
-      return `<tr><td>${UNIT_EMOJI[k]} ${name} <span class="muted">(question${qs.length === 1 ? "" : "s"} ${qs.map((q) => q.n).join(", ")})</span></td><td class="num">${right} of ${qs.length} fully correct</td><td class="num"><b>${ptsTxt(Math.round(got * 10) / 10)}</b> / ${pts}</td></tr>`;
+      return `<tr><td>${UNIT_EMOJI[k]} ${name} <span class="muted">(question${qs.length === 1 ? "" : "s"} ${qs.map((q) => q.n).join(", ")})</span></td><td class="num">${right} of ${qs.length} fully correct</td><td class="num"><b>${ptsTxt(Math.round(got * 100) / 100)}</b> / ${pts}</td></tr>`;
     }).join("");
     const F = S.final, pen = (n) => (n ? "−" + ptsTxt(Math.round(n * 10) / 10) : "0");
     const leaveTxt = (n) => `⚠️ Left the exam (new tab, window, app, minimized, or left full screen): ${n} time${n === 1 ? "" : "s"}${penaltyEachRaw() ? ` (${ptsTxt(penaltyEachRaw())} off each${CFG.maxLeavePenalty != null ? `, up to ${ptsTxt(CFG.maxLeavePenalty)}` : ""})` : " (no penalty)"}`;
@@ -1825,7 +1835,8 @@ ${d1Rows}
       gr.qs.forEach((q) => { // each day prints only its own work
         const e = earned(q), c = checksOf(q);
         const w = c.filter((x) => !x.ok).length;
-        const tries = c.length ? ` <span class="muted">(checked ${c.length}×${w && cpen() ? `, ${w} wrong: −${penTxt(w * cpen())}` : ""})</span>` : "";
+        const pw = e > 0 && e < q.points ? partialOf(q, S.answers[q.id]).why : "";
+        const tries = (pw ? ` <span class="muted">(partial credit: ${pw})</span>` : "") + (c.length ? ` <span class="muted">(checked ${c.length}×${w && cpen() ? `, ${w} wrong: −${penTxt(w * cpen())}` : ""})</span>` : "");
         h += `<tr><td class="ps-n">${q.n}.</td><td class="ps-q">${stripLong(q.prompt)}<div class="ps-a"><strong>Answer:</strong> ${shownAnswer(q, S.answers[q.id])}${tries}${CFG.printKey && sub && e < q.points ? `<br><strong>Correct:</strong> ${correctShown(q)}` : ""}</div></td><td class="ps-pts ${e === q.points ? "ok" : e > 0 ? "part" : "no"}">${e === q.points ? "✓" : e > 0 ? "½" : "✗"} ${ptsTxt(e)}/${q.points}</td></tr>`;
       });
       h += `</tbody></table>`;
