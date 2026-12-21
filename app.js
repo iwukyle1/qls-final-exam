@@ -1853,7 +1853,7 @@ ${d1Rows}
     if (acc.length || br.length) h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Accommodations:</strong> ${acc.length ? acc.join(", ") : "none"}${br.length ? ` · <strong>Breaks:</strong> ${br.length}, ${fmtDur(br.reduce((t, b) => t + (b.back - b.at), 0))} in all` : ""}</p>`);
     const ex = S.escs || [];
     h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div><p class="ps-leaves"><strong>Pressed the Esc key: ${ex.length} time${ex.length === 1 ? "" : "s"}${ex.length ? ":" : ""}</strong> ${ex.length ? ex.map((t, k) => `${k + 1}) ${new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}`).join(", ") : "never"}</p>`);
-    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div>${deviceLine()}<p class="ps-leaves"><strong>Time on other tabs, windows, or apps: ${fmtDur(awayMs())} in all (left the exam ${lv.length} time${lv.length === 1 ? "" : "s"}${shortLeaves().length ? `; ${shortLeaves().length} short interruption${shortLeaves().length === 1 ? "" : "s"} with no points off` : ""}):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "online" ? "went online (airplane mode off or Wi-Fi on)" : l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}${isShort(l) ? " (short interruption, no points off)" : ""}`).join(" · ")}</p>`);
+    h = h.replace('<div class="grade-box" id="psGrade"></div>', `<div class="grade-box" id="psGrade"></div>${deviceLine()}<p class="ps-leaves"><strong>Time on other tabs, windows, or apps: ${fmtDur(awayMs())} in all (left the exam ${lv.length} time${lv.length === 1 ? "" : "s"}${shortLeaves().length ? `; ${shortLeaves().length} short interruption${shortLeaves().length === 1 ? "" : "s"} with no points off` : ""}):</strong> ${lv.length ? "" : "none"}${lv.map((l, k) => `${k + 1}) ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}, ${l.why === "online" ? "went online (airplane mode off or Wi-Fi on)" : l.why === "fullscreen" ? "left full screen" : l.why === "tab" ? "new tab or minimized" : "new window or app"}, ${l.back ? fmtDur(l.back - l.at) : "did not return"}${isShort(l) ? " (short interruption, no points off)" : ""}${l.forgiven ? " (points restored by teacher)" : ""}`).join(" · ")}</p>`);
     $("printSheet").innerHTML = h;
     renderGradeBox(G, $("psGrade"), sub);
     if (sub) {
@@ -2696,7 +2696,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const devGuided = () => devChecked() && !!S.device.guided; // Guided Access / app pinning: other apps are locked too
   const isShort = (l) => devGuided() && l.why !== "online" && l.back && l.back - l.at < SHORT_LEAVE;
   const lastAway = () => { const L = (S && S.leaves) || []; for (let i = L.length - 1; i >= 0; i--) if (L[i].why !== "online") return L[i]; return null; };
-  const countedLeaves = () => ((S && S.leaves) || []).filter((l) => !isShort(l));
+  const countedLeaves = () => ((S && S.leaves) || []).filter((l) => !isShort(l) && !l.forgiven); // forgiven: points restored by the teacher
   const shortLeaves = () => ((S && S.leaves) || []).filter(isShort);
   const deviceKind = () => { const u = navigator.userAgent; return /iPhone|iPod/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? (/Mobile/.test(u) ? "Android phone" : "Android tablet") : "computer"; };
   const needFS = () => PAGE_DAY !== 1 && CFG.requireFullscreen !== false && fsOK() && !devChecked() && !(S && S.fsOff === PAGE_DAY);
@@ -2861,7 +2861,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     fsOffShow();
   });
   // teacher refresh (Day 2): reload the page with the teacher code, without it counting as leaving the exam
-  function rfShow() { const b = $("rfBtn"); if (b) b.hidden = !watching(); }
+  function rfShow() { const b = $("rfBtn"); if (b) b.hidden = !watching(); const r = $("rsBtn"); if (r) r.hidden = !watching(); }
   if ($("rfBtn")) {
     setInterval(rfShow, 1500); rfShow();
     $("rfBtn").addEventListener("click", () => { $("rfMsg").hidden = true; $("rfPin").value = ""; $("rfOverlay").hidden = false; setTimeout(() => $("rfPin").focus(), 50); });
@@ -2872,6 +2872,25 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       if (!code || !(await codeOK(code, "qls-rf:", CFG.refreshPinHash))) { $("rfMsg").hidden = false; $("rfMsg").textContent = "That code isn't right."; return; }
       S.freeRefresh = Date.now(); S.teacherRefreshes = (S.teacherRefreshes || 0) + 1; save();
       location.reload();
+    });
+  }
+  // teacher restore (Day 2): give back the points from the most recent counted leave (for example, a computer crash)
+  if ($("rsBtn")) {
+    const rsOpen = () => { $("rsMsg").hidden = true; $("rsMsg").className = "msg error"; $("rsPin").value = ""; $("rsOverlay").hidden = false; setTimeout(() => $("rsPin").focus(), 50); };
+    $("rsBtn").addEventListener("click", rsOpen);
+    $("rsCancel").addEventListener("click", () => { $("rsOverlay").hidden = true; $("rsPin").value = ""; });
+    $("rsPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rsGo").click(); });
+    $("rsGo").addEventListener("click", async () => {
+      const code = $("rsPin").value.trim().toLowerCase(); $("rsPin").value = "";
+      const msg = $("rsMsg"); msg.hidden = false;
+      if (!code || !(await codeOK(code, "qls-rs:", CFG.restorePinHash))) { msg.className = "msg error"; msg.textContent = "That code isn't right."; return; }
+      const C = countedLeaves(), l = C[C.length - 1];
+      if (!l || !penaltyEach() || leavePts() === 0) { msg.className = "msg ok"; msg.textContent = "No points have come off for leaving the exam, so there's nothing to restore."; return; }
+      const before = leavePts(); l.forgiven = Date.now(); S.teacherRestores = (S.teacherRestores || 0) + 1; save();
+      const back = before - leavePts();
+      renderLeaveNote();
+      msg.className = "msg ok";
+      msg.textContent = `Restored ${ptsTxt(back)} point${back === 1 ? "" : "s"} (the leave at ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}). Points off for leaving now: ${ptsTxt(leavePts())}. Use the code again to restore another leave.`;
     });
   }
   document.addEventListener("fullscreenchange", onFS);
