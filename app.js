@@ -104,7 +104,8 @@
   const atStart = (c, C) => localize(c.path === "apprentice" ? c : Object.assign({}, c, { startAs: SCHOOL_JOB.startAs, wage: SCHOOL_JOB.wage, inSchool: true }), C);
   function careerOf() {
     if (S && S.career === "custom" && S.custom && S.custom.title) return atStart(Object.assign({ id: "custom", emoji: "⭐", title: S.custom.title }, estimate(S.custom.title))); // an OOH match replaces the title with its singular form
-    return atStart(CAREERS.find((c) => c.id === S.career) || CAREERS[0]);
+    // Day 2 has no career step: each student gets a random career from their exam seed (never shown), so salaries and loans differ
+    return atStart(CAREERS.find((c) => c.id === S.career) || (PAGE_DAY === 2 && S && S.seed != null ? CAREERS[hash("career:" + S.seed) % CAREERS.length] : CAREERS[0]));
   }
   // the same career if the student lived in Chicago (to compare)
   function careerIn(C) {
@@ -2147,7 +2148,7 @@ ${d1Rows}
     } else $("halfNote").textContent = twoChecks ? `If you're wrong, you get one more try for ${Math.round(CFG.secondTryCredit * 100)}% of the points.` : "You get one check per question.";
     document.querySelectorAll(".checkPts").forEach((el) => (el.textContent = penTxt(cpen())));
     document.querySelectorAll(".check-ack").forEach((el) => (el.hidden = !(cpen() > 0 && checkQs.length)));
-    $("studentLine").textContent = started ? `${S.sid ? "ID " + S.sid + " · " : ""}${S.period ? "Period " + S.period + " · " : ""}${careerOf().emoji} ${careerOf().title} · Version ${versionCode()}` : "";
+    $("studentLine").textContent = started ? `${S.sid ? "ID " + S.sid + " · " : ""}${S.period ? "Period " + S.period + " · " : ""}${PAGE_DAY === 2 ? "" : `${careerOf().emoji} ${careerOf().title} · `}Version ${versionCode()}` : "";
     if (Q.length) { if ($("qCount")) $("qCount").textContent = Q.length; if ($("ptsTotal")) $("ptsTotal").textContent = TOTAL(); if ($("mcCount")) $("mcCount").textContent = Q.filter((q) => q.type === "mc").length; }
     renderCareers();
     renderRetire(); renderCity();
@@ -3028,7 +3029,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       applyAcc(); window.scrollTo({ top: 0 }); return;
     }
     if (PAGE_DAY === 2) { // Day 2 doesn't use Day 1's setup (career, retirement age, style): fill in defaults so the questions can be built
-      if (!S.career || (S.career === "custom" && !((S.custom && S.custom.title) || "").trim())) S.career = (window.EXAM_CAREERS || [])[0] ? window.EXAM_CAREERS[0].id : "elec";
+      if (!S.career || (S.career === "custom" && !((S.custom && S.custom.title) || "").trim())) S.career = careerOf().id; // a random career for each student (never shown on Day 2), so salaries and loans differ from student to student
       S.retireAge = S.retireAge || 67; if (!styleOf()) S.style = ((window.EXAM_STYLES || [])[0] || {}).key; if (S.eatOut == null) S.eatOut = 0; if (S.drinks == null) S.drinks = 0;
     }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
