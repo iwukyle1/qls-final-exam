@@ -1973,15 +1973,7 @@ ${d1Rows}
         <li><strong>Submit the PDF in Canvas:</strong> open the Day 1 final exam assignment, tap <strong>Start Assignment</strong> (or <strong>Submit Assignment</strong>), upload your PDF, and tap <strong>Submit</strong>.</li>
       </ol>
       <div class="actions"><button id="d1Print" class="btn primary" type="button">🖨️ Print my Day 1</button></div></div>`);
-    // back up Day 1: the work lives only in this browser, so every student keeps a copy of their save code
-    card.insertAdjacentHTML("beforeend", `<div class="backup-box${S.backupSaved ? " done" : ""}"><h3>💾 Back up your Day 1 work${S.backupSaved ? " ✅" : " (optional)"}</h3>
-      <p>Your work is saved only in <strong>this browser on this computer</strong>. Day 2 doesn't need it: you can take Day 2 on any computer. Save this code only if you might need to come back to your Day 1 work on another computer. <strong>Copy it and paste it into an email to yourself</strong> (or a private Canvas comment), or download it.</p>
-      <p class="small save-what">ℹ️ <strong>What is a save code?</strong> It's all of your work on the final (your answers, life choices and student ID) packed into one long line of letters and numbers. <strong>Copy my code</strong> copies that line so you can paste it somewhere safe, like an email to yourself. It does <strong>not</strong> send anything to your teacher and does <strong>not</strong> turn in your exam. If your work ever goes missing, or you switch computers, paste the code back in (<strong>I have a save code</strong> on the start page, or <strong>Load my work</strong>) and everything comes back. Keep it private, like a password: anyone with your code can see your answers.</p>
-      <textarea id="d1Code" readonly rows="3">Making your code…</textarea>
-      <div class="actions"><button id="d1Copy" class="btn primary" type="button">📋 Copy my code</button><button id="d1Dl" class="btn" type="button">⬇️ Download it</button><span id="d1Msg" class="muted small"></span></div>
-      <label class="backup-ok"><input type="checkbox" id="d1Saved"${S.backupSaved ? " checked" : ""}> I saved my code somewhere I can find it next time.</label>
-      <p class="small">Next time, if your work isn't there, click <strong>I have a save code</strong> on the start page and paste your code.</p></div>`);
-    makeCode().then((c) => { if ($("d1Code")) $("d1Code").value = c; }).catch(() => {});
+    // Day 1 is finished by printing and submitting the PDF; no save code needed at the end
     // Day 1 payoff: a Retirement Day preview from the life choices, then the multimillionaire calculator to play with
     const fq = Q.find((q) => q.finale);
     if (fq) { try { card.insertAdjacentHTML("beforeend", `<div class="finale day1-finale"><p class="finale-kicker">🏖️ Age ${retireAge()} · Your Retirement Day preview</p><div class="finale-line">${finaleHTML(fq)}</div></div>`); } catch (e) { /* preview is optional */ } }
