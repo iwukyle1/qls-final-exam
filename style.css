@@ -391,7 +391,7 @@ html { scroll-padding-top: 120px; }
 .q { padding: 14px 4px 12px; border-bottom: 1px solid var(--line); }
 .q:last-child { border-bottom: none; }
 .q-top { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; }
-.q-num { width: 30px; height: 30px; border-radius: 50%; background: #eef1f5; color: var(--brand); font-weight: 800; display: grid; place-items: center; font-size: .9rem; }
+.q-num { min-width: 30px; height: 30px; padding: 0 5px; box-sizing: border-box; border-radius: 15px; flex-shrink: 0; white-space: nowrap; background: #eef1f5; color: var(--brand); font-weight: 800; display: grid; place-items: center; font-size: .9rem; }
 .q-prompt { padding-top: 3px; }
 .q-pts { font-size: .78rem; font-weight: 700; color: var(--muted); background: #f3f6fb; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
 .q-right .q-num { background: var(--accent); color: #fff; }
