@@ -2565,7 +2565,6 @@ ${d1Rows}
       </ul>
       <table class="cs-table city-table"><thead><tr><th>Each month</th><th>${esc(C.name)}</th>${here ? "<th>Chicago</th>" : ""}</tr></thead><tbody>
         ${inc}
-        <tr><td>⏱️ Minimum wage (your pay while in school)</td><td><strong>${money(C.minWage)} an hour</strong>${C.minWage <= 7.25 ? " (the federal minimum)" : ""}</td>${here ? `<td>${money(CHI.minWage)}</td>` : ""}</tr>
         <tr><td>🏠 Housing (rent &amp; utilities)${upH ? `<br><span class="small">set so your needs come to about half of your take-home pay</span>` : picked0 ? `<br><span class="small">your share of a 2-bedroom (at your pay, needs are more than half of what you take home)</span>` : `<br><span class="small">your share of a 2-bedroom; needs go up with your pay</span>`}</td><td>at least ${r10(hH)}</td>${here ? `<td>${r10(hC)}</td>` : ""}</tr>
         <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
         <tr><td>🚗 Transportation (gas, upkeep, fares)</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
@@ -2586,7 +2585,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   });
   function renderCareers() {
     const cu = S.custom || {};
-    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span><span class="career-pay">💵 <strong>${c.inSchool ? "In school" : "Starting pay"}: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">${c.inSchool ? `minimum wage, up to ${SCHOOL_JOB.maxHours || 20} hours a week` : `as ${esc(aJob(c))}`}</span>` : ""}</span><span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-raise">📈 With raises: ${money0(Math.round(payReal(c, 10) / 100) * 100)} after 10 years, ${money0(Math.round(payReal(c, 25) / 100) * 100)} after 25, in today's dollars (${hasContract(c) ? `contract raises about ${(raiseRate(c) * 100).toFixed(1)}% a year${isTeacher(c) ? " plus salary steps" : ""}` : `raises about ${(raiseRate(c) * 100).toFixed(1)}% a year, no contract`})</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
+    $("careerGrid").innerHTML = CAREERS.map((c) => atStart(c)).map((c) => `<button type="button" class="career${S.career === c.id ? " picked" : ""}" data-career="${c.id}"><span class="career-emoji">${c.emoji}</span><span class="career-title">${esc(c.title)}</span>${c.inSchool ? "" : `<span class="career-pay">💵 <strong>Starting pay: ${money(c.wage)}/hour</strong>${c.startAs ? ` <span class="career-as">as ${esc(aJob(c))}</span>` : ""}</span>`}<span class="career-salary">💼 Once trained in ${esc((c.city || "Chicago, IL").split(", ")[0])}: ${money0(c.salary)}/year${c.district ? ` <span class="career-as">starting pay at ${esc(c.district)}</span>` : ""}</span><span class="career-raise">📈 With raises: ${money0(Math.round(payReal(c, 10) / 100) * 100)} after 10 years, ${money0(Math.round(payReal(c, 25) / 100) * 100)} after 25, in today's dollars (${hasContract(c) ? `contract raises about ${(raiseRate(c) * 100).toFixed(1)}% a year${isTeacher(c) ? " plus salary steps" : ""}` : `raises about ${(raiseRate(c) * 100).toFixed(1)}% a year, no contract`})</span><span class="career-debt">🎓 Typical student debt: <strong>${money0(window.EXAM_FINANCE(c).debt)}</strong></span></button>`).join("") +
       `<button type="button" class="career career-own${S.career === "custom" ? " picked" : ""}" data-career="custom"><span class="career-emoji">✏️</span><span class="career-title">My own career</span><span class="career-pay">any career from the Occupational Outlook Handbook</span></button>`;
     $("customCareer").hidden = S.career !== "custom";
     const pick = S.career && S.career !== "custom" ? CAREERS.find((c) => c.id === S.career) : null;
@@ -2614,7 +2613,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     const F = window.EXAM_FINANCE(c), yr = Math.round(c.wage * 2080 / 100) * 100;
     const src = c.ooh ? `<p class="cs-src">📘 From the U.S. Bureau of Labor Statistics <strong>Occupational Outlook Handbook</strong>: <em>${esc(c.ooh.name)}</em>. ${c.ooh.pay ? `National median pay: <strong>${money0(c.ooh.pay)} a year</strong>.` : c.ooh.hourly ? `BLS lists only an hourly median: <strong>${money(c.ooh.hourly)} an hour</strong>, so the yearly pay assumes full time (2,080 hours). Many people in this career work part time.` : "BLS doesn't publish a median pay for this career, so the pay is a classroom estimate."} Typical entry-level education: ${esc(c.ooh.edu)}.${window.EXAM_OOH && window.EXAM_OOH.asOf ? ` <span class="muted">(${esc(window.EXAM_OOH.asOf)})</span>` : ""}</p>` : est ? `<p class="cs-src muted">This career isn't on the Handbook list, so this is a rougher classroom estimate. Pick a career from the list for Handbook pay.</p>` : "";
     return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p>${src}<table class="cs-table"><tbody>
-      ${c.inSchool ? `<tr><td>💵 While you're in school</td><td><strong>${money(c.wage)}/hour</strong> at a part-time job (the minimum wage in ${esc(stateOf(cityOf()))}), up to ${SCHOOL_JOB.maxHours || 20} hours a week, or a side hustle<br><span class="muted">Your career pay doesn't start until you finish your training at age ${F.startAge}.</span></td></tr>` : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
+      ${c.inSchool ? "" : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
@@ -2853,7 +2852,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     fsOffShow();
   });
   // teacher refresh (Day 2): reload the page with the teacher code, without it counting as leaving the exam
-  function rfShow() { const b = $("rfBtn"); if (b) b.hidden = !watching(); const r = $("rsBtn"); if (r) r.hidden = !watching(); }
+  function rfShow() { const b = $("rfBtn"); if (b) b.hidden = !watching(); const r = $("rsBtn"); if (r) r.hidden = !(PAGE_DAY === 2 && S && S.started && !day2Gate()); } // restore also works after Submit
   if ($("rfBtn")) {
     setInterval(rfShow, 1500); rfShow();
     $("rfBtn").addEventListener("click", () => { $("rfMsg").hidden = true; $("rfPin").value = ""; $("rfOverlay").hidden = false; setTimeout(() => $("rfPin").focus(), 50); });
@@ -2870,6 +2869,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   if ($("rsBtn")) {
     const rsOpen = () => { $("rsMsg").hidden = true; $("rsMsg").className = "msg error"; $("rsPin").value = ""; $("rsOverlay").hidden = false; setTimeout(() => $("rsPin").focus(), 50); };
     $("rsBtn").addEventListener("click", rsOpen);
+    if ($("leaveRestore")) $("leaveRestore").addEventListener("click", rsOpen); // also inside the "Stay on your exam" box, which covers the top bar
     $("rsCancel").addEventListener("click", () => { $("rsOverlay").hidden = true; $("rsPin").value = ""; });
     $("rsPin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rsGo").click(); });
     $("rsGo").addEventListener("click", async () => {
@@ -2880,7 +2880,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       if (!l || !penaltyEach() || leavePts() === 0) { msg.className = "msg ok"; msg.textContent = "No points have come off for leaving the exam, so there's nothing to restore."; return; }
       const before = leavePts(); l.forgiven = Date.now(); S.teacherRestores = (S.teacherRestores || 0) + 1; save();
       const back = before - leavePts();
-      renderLeaveNote();
+      renderLeaveNote(); if (S.locked) { try { render(); } catch (e) {} } // after Submit, redraw the grade
       msg.className = "msg ok";
       msg.textContent = `Restored ${ptsTxt(back)} point${back === 1 ? "" : "s"} (the leave at ${new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}). Points off for leaving now: ${ptsTxt(leavePts())}. Use the code again to restore another leave.`;
     });
