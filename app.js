@@ -1774,7 +1774,7 @@
       <tr class="sub-row"><td><b>Day 1 total</b></td><td class="num"></td><td class="num"><b>${d1Show}</b></td></tr>`;
     el.innerHTML = `<div class="grade-top">${d2only ? "" : `<div class="grade-pts"><span class="label">Day 1 (life choices &amp; budget)</span><b>${d1Show}</b></div>`}
       <div class="grade-pct"><span class="label">Day 2 grade</span><b>${G.pct.toFixed(1)}%</b></div>
-      <div class="grade-notes"><strong>${esc(CFG.title)}</strong>${d2only ? "<br>Day 2 grade (a percent, out of 100)." : `<br>Two separate grades: Day 1 is out of ${G.d1Pts} points. Day 2 is a percent (out of 100).`}${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
+      <div class="grade-notes">${d2only ? "Day 2 grade (a percent, out of 100)." : `<strong>${esc(CFG.title)}</strong>` + `<br>Two separate grades: Day 1 is out of ${G.d1Pts} points. Day 2 is a percent (out of 100).`}${G.blank ? `<br>${G.blank} question${G.blank === 1 ? "" : "s"} left blank` : ""}${submitted && F ? `<br>Submitted ${new Date(F.when).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${F.minutes != null ? ` · ${F.minutes} min` : ""}` : ""}</div></div>
       <table class="grade-table"><tbody>
 ${d1Rows}
       <tr class="sub-row"><td colspan="3"><b>📅 Day 2: Graded questions</b>${S.acc && S.acc.fewer ? " (fewer questions: accommodation)" : ""}</td></tr>
@@ -3305,7 +3305,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     { const PR = window.EXAM_PAYROLL || {}, T = window.EXAM_TAX || {}, V = { ss: PR.ss, medicare: PR.medicare, fica: PR.total, ficaDec: PR.dec, std: T.STD ? "$" + T.STD.toLocaleString("en-US") : null, taxYear: T.year };
       document.querySelectorAll("[data-rate]").forEach((el) => { const v = V[el.dataset.rate]; if (v != null) el.textContent = v; }); }
     sendResults(); // results that didn't go through last time (offline)
-    if (PAGE_DAY) document.title = `${CFG.title} · Day ${PAGE_DAY}`;
+    if (PAGE_DAY) document.title = PAGE_DAY === 2 ? "QLS Final Exam · Day 2" : `${CFG.title} · Day ${PAGE_DAY}`;
     if (PAGE_DAY === 2 && !S.started && $("wizProgress")) { // no Day 1 on this computer: set up here, then go straight to the Day 2 questions
       $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="noDay1Note"><strong>📅 Day 2: Graded questions.</strong> Day 2 works on any computer, even one you didn't use on Day 1. Go through the setup steps below, then you'll go straight to the Day 2 questions. Your Day 1 grade comes from the Day 1 PDF you submitted in Canvas.</div>`);
     }
