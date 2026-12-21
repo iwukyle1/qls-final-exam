@@ -71,6 +71,9 @@ window.EXAM_CONFIG = {
   // without it counting as leaving the exam. Only a scrambled version (SHA-256 of "qls-rf:" + the code in lowercase)
   // is stored here. To change it, ask for a new refreshPinHash.
   refreshPinHash: "5c9702116fefaffbb3cd054a3e654169f1bb551c55f8e2f5dd375b77d31e3656",
+  // Day 2 "Restore points (teacher)" button: each use gives back the points from the student's most recent
+  // counted leave (for example, a computer crash). Only a fingerprint of the code is stored here.
+  restorePinHash: "59be5a1a68450bc6b4ed943d869958a236a126ae6ac52ef01238b3bda0098238",
 
   // Read-aloud voice for every student. Voices come from each student's device (Chromebook, Windows, Mac).
   // names: exact voice names to try first, in order (the teacher voice panel at the bottom of the page shows them).
