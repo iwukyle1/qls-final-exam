@@ -174,7 +174,7 @@
     btn.innerHTML = "🧮 Calculator"; btn.setAttribute("aria-label", "Open the graphing calculator");
     const pn = document.createElement("div");
     pn.id = "calcPanel"; pn.className = "calc-panel no-print"; pn.hidden = true; pn.setAttribute("role", "dialog"); pn.setAttribute("aria-label", "Graphing calculator");
-    pn.innerHTML = `<div class="calc-head"><strong>🧮 Graphing calculator</strong><span class="calc-sub">TI-84 style</span><button type="button" class="calc-x" id="calcClose" aria-label="Close the calculator">✕</button></div>
+    pn.innerHTML = `<div class="calc-head"><strong>🧮 Graphing calculator</strong><span class="calc-sub">TI-84 style</span><button type="button" class="calc-zm" id="calcZoomOut" aria-label="Make the calculator smaller" title="Smaller">A−</button><button type="button" class="calc-zm" id="calcZoomIn" aria-label="Make the calculator bigger" title="Bigger">A+</button><button type="button" class="calc-x" id="calcClose" aria-label="Close the calculator">✕</button></div>
       <div class="calc-tabs" role="tablist"><button type="button" class="on" data-ct="calc">Calc</button><button type="button" data-ct="stat">Stats</button><button type="button" data-ct="graph">Graph</button><button type="button" data-ct="help">Help</button></div>
       <div class="calc-pane" data-cp="calc">
         <div class="calc-screen" id="calcHist" aria-live="polite"></div>
@@ -244,6 +244,17 @@
     document.body.appendChild(btn); document.body.appendChild(pn);
     btn.addEventListener("click", () => open(true));
     $("calcClose").addEventListener("click", () => open(false));
+    // zoom the calculator in or out (saved on this computer), so students can read the numbers on any screen
+    let cz = 1; try { cz = parseFloat(localStorage.getItem("qls-calc-zoom")) || 1; } catch (e) {}
+    const applyZoom = () => {
+      cz = Math.min(2, Math.max(0.7, Math.round(cz * 10) / 10));
+      pn.style.zoom = cz;
+      pn.style.maxHeight = `calc((100vh - 20px) / ${cz})`; pn.style.maxWidth = `calc((100vw - 20px) / ${cz})`;
+      try { localStorage.setItem("qls-calc-zoom", String(cz)); } catch (e) {}
+    };
+    applyZoom();
+    $("calcZoomIn").addEventListener("click", (e) => { e.stopPropagation(); cz += 0.1; applyZoom(); });
+    $("calcZoomOut").addEventListener("click", (e) => { e.stopPropagation(); cz -= 0.1; applyZoom(); });
     pn.querySelectorAll("[data-ct]").forEach((b) => b.addEventListener("click", () => {
       pn.querySelectorAll("[data-ct]").forEach((x) => x.classList.toggle("on", x === b));
       pn.querySelectorAll("[data-cp]").forEach((x) => (x.hidden = x.dataset.cp !== b.dataset.ct));
