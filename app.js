@@ -1813,7 +1813,7 @@ ${d1Rows}
     return h;
   }
   // which of the teacher's units each Day 2 question comes from (shown on the Day 2 printout)
-  const Q_UNIT = { b1: "bud", b5: "bud", b3: "bud", b6: "bud", t5: "tax", t1: "tax", t2: "tax", t3: "tax", t4: "tax",
+  const Q_UNIT = { b1: "bud", b5: "bud", b3: "bud", b6: "bud", t5: "tax", t1: "tax", t2: "tax", t3a: "tax", t3b: "tax", t3c: "tax", t3: "tax", t4: "tax",
     d1: "u4", c1: "u4", c2: "u4", c3: "u4", c5: "u4", c6: "u4", c7: "u4", s1: "u1", s10: "u1", s4: "u2", s8: "u2", s9: "u2", s5: "u3", s6: "u3", s7: "u3",
     i1: "u7", i2: "u7", i3: "u7", i4: "u7", i5: "u7", i6: "u7", i7: "u7", i8: "u7" };
   const UNIT_NAMES = [["u1", "Unit 1: Exploring Data"], ["u2", "Unit 2: Normal Distributions & the Empirical Rule"], ["u3", "Unit 3: Correlation & Regression"],
