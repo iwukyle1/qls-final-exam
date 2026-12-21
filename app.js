@@ -1814,8 +1814,8 @@ ${d1Rows}
   }
   // which of the teacher's units each Day 2 question comes from (shown on the Day 2 printout)
   const Q_UNIT = { b1: "bud", b5: "bud", b3: "bud", b6: "bud", t5: "tax", t1: "tax", t2: "tax", t3a: "tax", t3b: "tax", t3c: "tax", t3: "tax", t4: "tax",
-    d1: "u4", c1: "u4", c2: "u4", c3: "u4", c5: "u4", c6: "u4", c7: "u4", s1: "u1", s10: "u1", s4: "u2", s8: "u2", s9: "u2", s5: "u3", s6: "u3", s7: "u3",
-    i1: "u7", i2: "u7", i3: "u7", i4: "u7", i5: "u7", i6: "u7", i7: "u7", i8: "u7" };
+    d1a: "u4", d1: "u4", c1: "u4", c2: "u4", c3: "u4", c5: "u4", c6: "u4", c7: "u4", s1: "u1", s10: "u1", s4: "u2", s8: "u2", s9: "u2", s5: "u3", s6: "u3", s7a: "u3", s7: "u3",
+    i1: "u7", i2: "u7", i3: "u7", i4: "u7", i5: "u7", i6: "u7", i7a: "u7", i7: "u7", i8a: "u7", i8: "u7" };
   const UNIT_NAMES = [["u1", "Unit 1: Exploring Data"], ["u2", "Unit 2: Normal Distributions & the Empirical Rule"], ["u3", "Unit 3: Correlation & Regression"],
     ["u4", "Unit 4: Credit Basics"], ["bud", "Unit 5: Budgeting Strategies"], ["tax", "Unit 6: Taxes & Fundamentals of Algebra"], ["u7", "Unit 7: Investing & Exponential Functions"]];
   const UNIT_EMOJI = { u1: "📊", u2: "🔔", u3: "📈", u4: "💳", bud: "💰", tax: "🧾", u7: "🌱" };
@@ -2004,7 +2004,7 @@ ${d1Rows}
     $("stepNext").textContent = missMode ? (nextMissingIdx(i) === STEPS.length - 1 ? (PAGE_DAY === 1 ? "Back to the end of Day 1 →" : "Back to review & submit →") : "Next missing →") : STEPS[i + 1] && STEPS[i + 1].kind === "day1" ? "Finish Day 1 →" : i === STEPS.length - 2 ? "Finish →" : "Next →";
     renderMissBox(s);
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
-    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${TWO_DAYS ? d2Qs().length : Q.length} <span class="muted">· Chapter ${si}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering${TWO_DAYS ? ", can't be wrong" : ""}</span>` : `🏁 All done: review or submit`;
+    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${(TWO_DAYS ? d2Qs() : Q).filter((q) => !q.part || q.part === "a").length} <span class="muted">· Chapter ${si}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering${TWO_DAYS ? ", can't be wrong" : ""}</span>` : `🏁 All done: review or submit`;
     const blank = (TWO_DAYS ? d2Qs() : Q).filter((q) => !answered(q));
     // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
     const fin = (S.choices && S.choices.final) || {};
