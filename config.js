@@ -33,6 +33,10 @@ window.EXAM_CONFIG = {
   //   maxChecks: 0  → no check buttons at all (a regular test).
   maxChecks: 0,
   secondTryCredit: 0.5,       // only used when wrongCheckPenalty is 0
+  // Partial credit on Day 2 calculation questions (share of the question's points):
+  partialRounding: 0.75,      // the right answer, rounded to fewer decimal places than asked
+  partialClose: 0.5,          // an answer within partialClosePct of the right answer
+  partialClosePct: 0.01,      // 0.01 = within 1%
   wrongCheckPenalty: 1,       // points taken off the score for each wrong check (a correct check costs nothing)
 
   showFormulaSheet: true,     // 📐 Formula sheet button
