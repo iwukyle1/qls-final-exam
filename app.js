@@ -2023,7 +2023,7 @@ ${d1Rows}
       : groups(null) + optOf(STEPS[STEPS.length - 1]));
     $("stepLeft").textContent = s.kind === "end" ? (blank.length ? `${blank.length} question${blank.length === 1 ? "" : "s"} still blank: ${blank.map((q) => q.n).join(", ")}` : "Every question is answered.") : "";
     currentSec = s.sec; markCurrent();
-    if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && isCalcQ(s.q));
+    if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && (PAGE_DAY === 2 || isCalcQ(s.q))); // Day 2: the calculator is on every question
     if (scroll) {
       const top = $("exam").getBoundingClientRect().top + window.scrollY - (($("bar") && $("bar").offsetHeight) || 0) - 10;
       window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
