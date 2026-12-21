@@ -1666,29 +1666,51 @@
     if (CHECK_PEN_CFG > 0 && cpen() === 0) {
       // accommodation: wrong checks cost nothing
       if (st === "right") return `<span class="mark ok">✓ Correct — ${q.points} of ${q.points} points</span>`;
-      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
+      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> ${outTip(q, c)}<span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
       if (st === "retry") {
-        const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
+        const tip = tipFor(q, c);
         return `<span class="mark no">✗ Not quite.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer and check again. You have ${maxChecksOf(q) - c.length} check${maxChecksOf(q) - c.length === 1 ? "" : "s"} left, and wrong checks don't cost you points.</span>`;
       }
       return "";
     }
     if (cpen() > 0) {
       if (st === "right") return `<span class="mark ok">✓ Correct — ${q.points} of ${q.points} points</span>${wc ? ` <span class="muted small d-block">Your wrong check${wc === 1 ? "" : "s"} took ${penTxt(wc * cpen())} off your score.</span>` : ""}`;
-      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">Your wrong checks took ${penTxt(wc * cpen())} off your score. You can still change your answer — it will be graded when you submit.</span>`;
+      if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> ${outTip(q, c)}<span class="muted small">Your wrong checks took ${penTxt(wc * cpen())} off your score. You can still change your answer — it will be graded when you submit.</span>`;
       if (st === "retry") {
-        const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
+        const tip = tipFor(q, c);
         return `<span class="mark no">✗ Not quite. −${penTxt(cpen())}.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer. You have ${maxChecksOf(q) - c.length} check${maxChecksOf(q) - c.length === 1 ? "" : "s"} left, but another wrong check takes ${penTxt(cpen())} more off your score.</span>`;
       }
       return "";
     }
     if (st === "right") return `<span class="mark ok">✓ Correct${creditMult(q) < 1 ? ` on your 2nd try — ${half} of ${q.points} points` : ` — ${q.points} of ${q.points} points`}</span>`;
-    if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> <span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
+    if (st === "out") return `<span class="mark no">✗ You're out of checks for this question.</span> ${outTip(q, c)}<span class="muted small">You can still change your answer — it will be graded when you submit.</span>`;
     if (st === "retry") {
-      const tip = q.type === "mc" ? q.hint : q.type === "budget" ? budRules(q, c[c.length - 1].val).filter((r) => !r.ok).map((r) => r.miss()).join(" ") : (q.diag(parseNum(c[0].val)) || "");
+      const tip = tipFor(q, c);
       return `<span class="mark no">✗ Not quite.</span> ${tip ? `<span class="tip-text">💡 ${tip}</span>` : ""}<span class="muted small d-block">Fix your answer and check again for ${half} of ${q.points} points.</span>`;
     }
     return "";
+  }
+  // hint for a wrong check, from the student's latest checked answer (Day 2 calculation questions spot common mistakes)
+  function tipFor(q, c) {
+    const last = c && c.length ? c[c.length - 1] : null;
+    if (!last) return "";
+    if (q.type === "mc") return q.hint || "";
+    if (q.type === "budget") return budRules(q, last.val).filter((r) => !r.ok).map((r) => r.miss()).join(" ");
+    const v = parseNum(last.val), a = q.answer;
+    if (typeof a === "number" && !isNaN(v) && a !== 0 && v !== 0) {
+      const near2 = (x, y) => Math.abs(x - y) <= Math.max(Math.abs(y) * 0.006, 0.006);
+      if (roundedTooMuch(q, last.val)) return `So close! Check your rounding: give your answer to ${q.decimals || 0} decimal place${q.decimals === 1 ? "" : "s"}${q.decimals ? "" : " (a whole number)"}.`;
+      if (q.unit === "%" && near2(v, a / 100)) return "That looks like a decimal. The question asks for a percent, so multiply by 100.";
+      if (near2(v, a * 100) || near2(v, a / 100) || near2(v, a * 10) || near2(v, a / 10)) return `Check your decimal point: your answer is about ${near2(v, a * 100) || near2(v, a / 100) ? 100 : 10} times too ${Math.abs(v) > Math.abs(a) ? "big" : "small"}.`;
+    }
+    try { return (q.diag && q.diag(v)) || ""; } catch (e) { return ""; }
+  }
+  // out of checks after a wrong check: still show what probably went wrong, so the student can fix it before submitting
+  function outTip(q, c) {
+    const last = c && c.length ? c[c.length - 1] : null;
+    if (!last || isRight(q, last.val)) return "";
+    const t = tipFor(q, c);
+    return t ? `<span class="tip-text">💡 ${t}</span> ` : "";
   }
   function keyBlock(q) {
     if (q.type === "budget") {
