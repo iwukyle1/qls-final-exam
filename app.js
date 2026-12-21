@@ -1592,8 +1592,12 @@
     return `<div class="formula-help no-print"><button class="btn small-btn formula-q-btn" type="button" data-formula="${q.id}" aria-expanded="${open}">📐 ${open ? "Hide formula" : "Show formula"}</button><p class="formula-line" id="fm-${q.id}"${open ? "" : " hidden"}>${q.formulaHelp}</p></div>`;
   }
   // reminder of the student's own answer to the earlier question a linked question builds on (uses: "<id>")
+  // the earlier answers a question shows: its uses question, or a list (show: [...]) like 9d showing 9a, 9b and 9c
+  const prevIds = (q) => (q.show && q.show.length ? q.show : q.uses ? [q.uses] : []);
   function prevNoteInner(q) {
-    const p = Q.find((x) => x.id === q.uses);
+    return prevIds(q).map((id) => prevLine(Q.find((x) => x.id === id))).filter(Boolean).join("<br>");
+  }
+  function prevLine(p) {
     if (!p) return "";
     const a = S.answers[p.id], has = a != null && String(a).trim() !== "", st = status(p);
     const num = has ? parseNum(a) : NaN;
@@ -1601,7 +1605,7 @@
     const tag = !has ? "you haven't answered it yet" : st === "right" ? "✓ checked and correct" : st === "out" ? "✗ marked incorrect" : st === "retry" ? "✗ not correct yet, so fix it before you use it" : "not checked yet, so check it before you use it";
     return `📎 <strong>Your answer to question ${p.n}:</strong> ${val ? `<span class="prev-val">${val}</span> ` : ""}<span class="prev-tag">(${tag})</span> <a href="#q-${p.id}">Go to question ${p.n}</a>`;
   }
-  const prevNote = (q) => (q.uses ? `<p class="prev-ans no-print" id="prev-${q.id}">${prevNoteInner(q)}</p>` : "");
+  const prevNote = (q) => (prevIds(q).length ? `<p class="prev-ans no-print" id="prev-${q.id}">${prevNoteInner(q)}</p>` : "");
   // a box that opens once the earlier question it builds on is settled (checked right, or out of checks)
   function revealInner(q) {
     const p = Q.find((x) => x.id === q.uses);
@@ -1610,7 +1614,7 @@
   }
   const revealBox = (q) => (q.reveal ? `<div class="rd-box" id="rev-${q.id}">${revealInner(q)}</div>` : "");
   function refreshPrev(id) {
-    Q.filter((x) => x.uses === id).forEach((x) => {
+    Q.filter((x) => prevIds(x).includes(id)).forEach((x) => {
       const el = $("prev-" + x.id); if (el) el.innerHTML = prevNoteInner(x);
       const rv = $("rev-" + x.id); if (rv) rv.innerHTML = revealInner(x);
     });
