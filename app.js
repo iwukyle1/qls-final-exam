@@ -259,7 +259,7 @@
     let num = 0;
     Q = activeDefs().map((d) => {
       const rand = mulberry(S.seed ^ hash(d.id));
-      const q = Object.assign({ n: CFG.twoDays !== false && d.type === "budget" ? "💰" : ++num }, d);
+      const q = Object.assign({ n: CFG.twoDays !== false && d.type === "budget" ? "💰" : d.part ? (d.part === "a" ? ++num : num) + d.part : ++num }, d); // parts of one question: 9a, 9b, 9c…
       if (d.stub) { Object.assign(q, { prompt: "", choices: [], order: [], answer: null }); built[d.id] = q; return q; } // a Day 2 question on the Day 1 page: only its id, chapter and points
       if (d.type === "mc") {
         const order = d.choices.map((_, i) => i);
