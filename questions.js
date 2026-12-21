@@ -357,10 +357,10 @@ window.EXAM_SECTIONS = [
 
     { id: "t2", section: "taxes", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
 
-    { id: "t3a", section: "taxes", type: "num", points: 1, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
-    { id: "t3b", section: "taxes", type: "num", points: 1, checks: 2, stub: true, uses: "t3a" }, // the question itself loads only on Day 2 (questions-day2.js)
-    { id: "t3c", section: "taxes", type: "num", points: 1, checks: 2, stub: true, uses: "t3a" }, // the question itself loads only on Day 2 (questions-day2.js)
-    { id: "t3", section: "taxes", type: "num", points: 2, checks: 2, stub: true, uses: "t3a" }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "t3a", part: "a", section: "taxes", type: "num", points: 1, checks: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "t3b", part: "b", section: "taxes", type: "num", points: 1, checks: 2, stub: true, uses: "t3a" }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "t3c", part: "c", section: "taxes", type: "num", points: 1, checks: 2, stub: true, uses: "t3a" }, // the question itself loads only on Day 2 (questions-day2.js)
+    { id: "t3", part: "d", section: "taxes", type: "num", points: 2, checks: 2, stub: true, uses: "t3a" }, // the question itself loads only on Day 2 (questions-day2.js)
 
     { id: "t4", section: "taxes", type: "mc", points: 2, stub: true }, // the question itself loads only on Day 2 (questions-day2.js)
 
