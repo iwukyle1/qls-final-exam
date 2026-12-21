@@ -318,7 +318,7 @@
       <div class="actions" style="margin-top:10px"><button id="rfGo" class="btn primary" type="button">Refresh the page</button> <button id="rfCancel" class="btn" type="button">Cancel</button></div>
     </div>
   </div>
-  <div id="rsOverlay" class="leave-overlay no-print" hidden>
+  <div id="rsOverlay" class="leave-overlay no-print" hidden style="z-index:10000">
     <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
       <h2 id="rsTitle">↩️ Restore points (teacher only)</h2>
       <p>If a student lost points for leaving the exam because of something they couldn't control, like a computer crash, Mr. Stern can enter the teacher code to give back the points from the most recent leave. Students: tap <strong>Cancel</strong> to go back to your exam.</p>
@@ -355,6 +355,7 @@
       <h2 id="leaveTitle">⚠️ Stay on your exam</h2>
       <p id="leaveText"></p>
       <button id="leaveBack" class="btn primary big-btn" type="button">Return to full screen and keep going</button>
+      <p style="margin:10px 0 0"><button id="leaveRestore" class="btn small-btn" type="button">↩️ Teacher: restore points</button></p>
       <details id="leaveReset" class="leave-reset" hidden><summary>👩‍🏫 Teacher: reset this exam</summary>
         <p class="small">On a phone or iPad, the teacher can erase this exam here so the student can start over on a Chromebook or laptop.</p>
         <input id="leaveResetPin" type="password" placeholder="Reset code" autocomplete="off"> <button id="leaveResetBtn" class="btn small-btn" type="button">Erase exam</button> <span id="leaveResetMsg" class="small"></span>
@@ -368,7 +369,7 @@
 <script src="calc.js?v=4"></script>
 <script src="questions.js?v=94"></script>
 <script src="questions-day2.js?v=9"></script>
-<script src="app.js?v=181"></script>
+<script src="app.js?v=183"></script>
 <script src="terms.js?v=1"></script>
 </body>
 </html>
