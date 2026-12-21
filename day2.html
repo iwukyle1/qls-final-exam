@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QLS Final Exam · Day 2</title>
-<link rel="stylesheet" href="style.css?v=68">
+<link rel="stylesheet" href="style.css?v=69">
 <script src="lang.js?v=2"></script>
 </head>
 <body>
@@ -129,6 +129,7 @@
         <button id="textBtn" class="btn small-btn" type="button" aria-pressed="false">A+ Bigger text</button>
         <button id="breakBtn" class="btn small-btn" type="button" hidden>⏸ Break</button>
         <button id="rfBtn" class="btn small-btn" type="button" hidden title="For Mr. Stern: refresh this page with the teacher code, without losing points">🔄 Refresh (teacher)</button>
+        <button id="rsBtn" class="btn small-btn" type="button" hidden title="For Mr. Stern: give back points lost for leaving the exam (for example, a computer crash)">↩️ Restore points (teacher)</button>
         <button id="fsOffBtn" class="btn small-btn" type="button" hidden title="For Mr. Stern: exit full screen with the teacher code">🔓 Exit full screen (teacher)</button>
         <span id="savedNote" class="saved-note" title="Your work is saved in this browser automatically.">✓ Saved</span>
         <button id="saveCodeBtn" class="btn small-btn" type="button">💾 Save code</button>
@@ -317,6 +318,15 @@
       <div class="actions" style="margin-top:10px"><button id="rfGo" class="btn primary" type="button">Refresh the page</button> <button id="rfCancel" class="btn" type="button">Cancel</button></div>
     </div>
   </div>
+  <div id="rsOverlay" class="leave-overlay no-print" hidden>
+    <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+      <h2 id="rsTitle">↩️ Restore points (teacher only)</h2>
+      <p>If a student lost points for leaving the exam because of something they couldn't control, like a computer crash, Mr. Stern can enter the teacher code to give back the points from the most recent leave. Students: tap <strong>Cancel</strong> to go back to your exam.</p>
+      <input id="rsPin" type="password" autocomplete="off" translate="no" placeholder="Teacher code" aria-label="Teacher code" style="font:inherit;padding:8px;border-radius:8px;border:1px solid #94a3b8;width:100%;max-width:260px">
+      <p id="rsMsg" class="msg error" hidden></p>
+      <div class="actions" style="margin-top:10px"><button id="rsGo" class="btn primary" type="button">Restore points</button> <button id="rsCancel" class="btn" type="button">Close</button></div>
+    </div>
+  </div>
   <div id="fsOffOverlay" class="leave-overlay no-print" hidden>
     <div class="leave-box" role="dialog" aria-modal="true" aria-labelledby="fsOffTitle">
       <h2 id="fsOffTitle">🔓 Exit full screen (teacher only)</h2>
@@ -352,13 +362,13 @@
     </div>
   </div>
 <script>window.QLS_DAY = 2; // this page is Day 2</script>
-<script src="config.js?v=27"></script>
+<script src="config.js?v=28"></script>
 <script src="data.js?v=2"></script>
 <script src="ooh.js?v=1"></script>
-<script src="calc.js?v=3"></script>
+<script src="calc.js?v=4"></script>
 <script src="questions.js?v=94"></script>
 <script src="questions-day2.js?v=9"></script>
-<script src="app.js?v=179"></script>
+<script src="app.js?v=180"></script>
 <script src="terms.js?v=1"></script>
 </body>
 </html>
