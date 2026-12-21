@@ -96,11 +96,11 @@
       hint: "Think of filling up the first “bucket” at the lowest rate, then the next bucket at the next rate…",
       explain: "Only the dollars inside each bracket are taxed at that bracket's rate. Your coworker should have taken the raise!" },
     // federal income tax, in four parts so each step can earn points: taxable income, the 10% slice, the top slice, the total
-    { id: "t3a", section: "taxes", type: "num", points: 1, checks: 2, goal: "The standard deduction is money you don't pay federal income tax on, so more of your pay is left to invest.", formulaHelp: "Taxable income = salary − standard deduction",
+    { id: "t3a", part: "a", section: "taxes", type: "num", points: 1, checks: 2, goal: "The standard deduction is money you don't pay federal income tax on, so more of your pay is left to invest.", formulaHelp: "Taxable income = salary − standard deduction",
       gen(R) {
         const T = taxOf(R);
         return {
-          prompt: `<strong>This question and the next three go together</strong>, step by step. You earn <strong>${T.d0(T.sal)} a year</strong>. The <strong>standard deduction</strong> is <strong>${T.d0(T.STD)}</strong>. What is your <strong>taxable income</strong>?`,
+          prompt: `<strong>Parts a, b, c, and d of this question go together</strong>, step by step. You earn <strong>${T.d0(T.sal)} a year</strong>. The <strong>standard deduction</strong> is <strong>${T.d0(T.STD)}</strong>. What is your <strong>taxable income</strong>?`,
           answer: T.ti, unit: "$", decimals: 0, tol: 1,
           work: [`Taxable income = salary − standard deduction = ${T.d0(T.sal)} − ${T.d0(T.STD)} = <strong>${T.d0(T.ti)}</strong>`],
           diag(v) {
@@ -110,7 +110,7 @@
           },
         };
       } },
-    { id: "t3b", section: "taxes", type: "num", points: 1, checks: 2, uses: "t3a", goal: "Every taxpayer's first slice of income is taxed at the lowest rate.", formulaHelp: "Tax on a slice = the dollars in that slice × the bracket's rate (as a decimal)",
+    { id: "t3b", part: "b", section: "taxes", type: "num", points: 1, checks: 2, uses: "t3a", goal: "Every taxpayer's first slice of income is taxed at the lowest rate.", formulaHelp: "Tax on a slice = the dollars in that slice × the bracket's rate (as a decimal)",
       gen(R) {
         const T = taxOf(R), s = T.slices[0];
         return {
@@ -125,7 +125,7 @@
           },
         };
       } },
-    { id: "t3c", section: "taxes", type: "num", points: 1, checks: 2, uses: "t3a", goal: "Only the dollars in your highest bracket are taxed at your highest rate.", formulaHelp: "Dollars in your top slice = taxable income − where that bracket starts. Then multiply by the bracket's rate (as a decimal).",
+    { id: "t3c", part: "c", section: "taxes", type: "num", points: 1, checks: 2, uses: "t3a", goal: "Only the dollars in your highest bracket are taxed at your highest rate.", formulaHelp: "Dollars in your top slice = taxable income − where that bracket starts. Then multiply by the bracket's rate (as a decimal).",
       gen(R) {
         const T = taxOf(R), s = T.slices[T.slices.length - 1];
         return {
@@ -141,7 +141,7 @@
           },
         };
       } },
-    { id: "t3", section: "taxes", type: "num", points: 2, checks: 2, uses: "t3a", goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Tax each slice at its bracket's rate, then add the slices.",
+    { id: "t3", part: "d", section: "taxes", type: "num", points: 2, checks: 2, uses: "t3a", goal: "Each slice of income is taxed at its own rate, so more pay always means more to invest.", formulaHelp: "Tax each slice at its bracket's rate, then add the slices.",
       gen(R) {
         const T = taxOf(R), top = T.slices[T.slices.length - 1][2];
         return {
