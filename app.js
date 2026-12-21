@@ -2977,7 +2977,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   let wizStep = 1;
   const WIZ_N = 5;
   const wizMsg = (t) => { $("startMsg").hidden = !t; $("startMsg").textContent = t || ""; };
-  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [1, 2, 5] : [1, 2, 3, 4, 5]); // Day 2 stands on its own: rules, accommodations, get ready
+  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [1, 2, 5] : [3, 4, 5]); // Day 2 stands on its own: rules, accommodations, get ready. Day 1 (graded for completion) skips the rules and accommodations steps
   const wizMove = (d) => { const L = wizList(), i = L.indexOf(wizStep); return L[Math.max(0, Math.min(L.length - 1, (i < 0 ? 0 : i) + d))]; };
   function showWiz(n) {
     const L = wizList();
@@ -3080,7 +3080,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
     }
-    if (!$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 1, then check the box to show you understand and accept them."; return; }
+    if (PAGE_DAY !== 1 && !$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 1, then check the box to show you understand and accept them."; return; }
     if (needFS()) goFS();
     S.period = $("periodIn").value;
     S.sid = ($("idIn").value || "").trim();
@@ -3337,7 +3337,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
     if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
     if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
-    if (PAGE_DAY === 2 && !S.started) showWiz(1); // Day 2 setup is 3 steps: number them that way from the start
+    if (!S.started) showWiz(1); // number the setup steps from the start (Day 1: 3 steps, Day 2: 3 steps)
     // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
     { const PR = window.EXAM_PAYROLL || {}, T = window.EXAM_TAX || {}, V = { ss: PR.ss, medicare: PR.medicare, fica: PR.total, ficaDec: PR.dec, std: T.STD ? "$" + T.STD.toLocaleString("en-US") : null, taxYear: T.year };
       document.querySelectorAll("[data-rate]").forEach((el) => { const v = V[el.dataset.rate]; if (v != null) el.textContent = v; }); }
