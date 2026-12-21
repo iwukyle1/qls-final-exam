@@ -915,3 +915,6 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .vocab-btn.formula-fab:hover { background: #374151; }
 @media (min-width: 1000px) { body.calc-open .vocab-btn.formula-fab { right: 364px; } }
 @media (max-width: 700px), (pointer: coarse) { .vocab-btn.formula-fab { top: auto; bottom: 72px; right: 12px; padding: 10px 16px; } }
+/* calculator zoom buttons (A− / A+) */
+.calc-zm { background: #4b5563; border: 0; color: #fff; font: inherit; font-size: .85rem; font-weight: 700; padding: 4px 9px; border-radius: 8px; cursor: pointer; }
+.calc-zm:hover { background: #6b7280; }
