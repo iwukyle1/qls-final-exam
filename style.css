@@ -918,3 +918,7 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 /* calculator zoom buttons (A− / A+) */
 .calc-zm { background: #4b5563; border: 0; color: #fff; font: inherit; font-size: .85rem; font-weight: 700; padding: 4px 9px; border-radius: 8px; cursor: pointer; }
 .calc-zm:hover { background: #6b7280; }
+/* subscriptions picker (Day 1 setup) */
+.subs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin: 6px 0; }
+.subs-pick { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; cursor: pointer; }
+.subs-pick input { width: 18px; height: 18px; }
