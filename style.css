@@ -9,6 +9,9 @@
   --accent-soft: #e6f4ec;
   --bad: #b3261e;
   --bad-soft: #fbe9e7;
+  /* right/wrong colors are blue and red (not green and red) so students with color blindness can tell them apart; every state also has a symbol */
+  --ok: #1d5fa8;
+  --ok-soft: #e8f0fb;
   --gold: #f2b632;
 }
 * { box-sizing: border-box; }
@@ -155,11 +158,11 @@ table.portfolio { width: 100%; border-collapse: collapse; margin: 6px 0 14px; fo
 .ans-wrap { display: inline-flex; align-items: center; gap: 3px; }
 .ans { width: 92px; font: inherit; font-size: .9rem; text-align: right; padding: 5px 7px; border: 2px solid #b8c3d6; border-radius: 7px; background: #fff; }
 .ans:focus { outline: none; border-color: var(--brand); }
-.ans.right { border-color: var(--accent); background: var(--accent-soft); }
-.ans.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.ans.right { border-color: var(--ok); background: var(--ok-soft); }
+.ans.wrong { border-color: var(--bad); border-style: dashed; background: var(--bad-soft); }
 .unit { color: var(--muted); font-size: .85rem; }
 .mark { font-weight: 800; margin-left: 2px; }
-.mark.ok { color: var(--accent); }
+.mark.ok { color: var(--ok); }
 .mark.no { color: var(--bad); }
 .hint { display: block; font-size: .72rem; color: var(--bad); margin-top: 3px; white-space: nowrap; }
 .quiz-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
@@ -394,10 +397,16 @@ html { scroll-padding-top: 120px; }
 .q-num { min-width: 30px; height: 30px; padding: 0 5px; box-sizing: border-box; border-radius: 15px; flex-shrink: 0; white-space: nowrap; background: #eef1f5; color: var(--brand); font-weight: 800; display: grid; place-items: center; font-size: .9rem; }
 .q-prompt { padding-top: 3px; }
 .q-pts { font-size: .78rem; font-weight: 700; color: var(--muted); background: #f3f6fb; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
-.q-right .q-num { background: var(--accent); color: #fff; }
+.q-right .q-num { background: var(--ok); color: #fff; }
 .q-wrong .q-num { background: var(--bad); color: #fff; }
 .q-part .q-num { background: var(--gold); color: var(--ink); }
-.q-retry .q-num { background: #fff4d6; color: #8a5a00; border: 2px solid #e0a400; }
+.q-retry .q-num { background: #fff4d6; color: #8a5a00; border: 2px dashed #e0a400; }
+/* a symbol on the question number, so right and wrong never depend on color alone */
+.q-right .q-num, .q-wrong .q-num, .q-part .q-num, .q-retry .q-num { grid-auto-flow: column; gap: 3px; }
+.q-right .q-num::after { content: "✓"; }
+.q-wrong .q-num::after { content: "✗"; }
+.q-part .q-num::after { content: "◐"; }
+.q-retry .q-num::after { content: "↻"; }
 .q-big { background: #fffbf0; border: 2px solid var(--gold); border-radius: 12px; padding: 14px 12px; margin: 10px 0; }
 
 .choices { display: grid; gap: 6px; margin: 10px 0 0 44px; }
@@ -418,9 +427,9 @@ html { scroll-padding-top: 120px; }
 .num-label { font-weight: 600; }
 .q .ans { width: 170px; font-size: 1.05rem; text-align: left; }
 .q .formula-line { margin: 10px 0 0 44px; display: inline-block; }
-.q-right .ans { border-color: var(--accent); background: var(--accent-soft); }
-.q-wrong .ans { border-color: var(--bad); background: var(--bad-soft); }
-.q-retry .ans { border-color: #e0a400; }
+.q-right .ans { border-color: var(--ok); background: var(--ok-soft); }
+.q-wrong .ans { border-color: var(--bad); border-style: dashed; background: var(--bad-soft); }
+.q-retry .ans { border-color: #e0a400; border-style: dashed; }
 .ans:disabled { color: var(--ink); }
 
 .q-foot { margin: 8px 0 0 44px; display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
@@ -458,7 +467,7 @@ html { scroll-padding-top: 120px; }
 .ps-n { width: 26px; font-weight: 700; }
 .ps-a { margin-top: 2px; }
 .ps-pts { width: 70px; text-align: right; font-weight: 700; white-space: nowrap; }
-.ps-pts.ok { color: var(--accent); } .ps-pts.no { color: var(--bad); } .ps-pts.part { color: #8a5a00; }
+.ps-pts.ok { color: var(--ok); } .ps-pts.no { color: var(--bad); } .ps-pts.part { color: #8a5a00; }
 .ps-table tr { break-inside: avoid; }
 @media print {
   .print-only { display: block !important; }
