@@ -3020,6 +3020,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     $("wizProgress").textContent = `Step ${k + 1} of ${L.length}`;
     document.querySelectorAll(".wiz-step h3").forEach((h) => { const m = h.firstChild; if (m && m.nodeType === 3) m.nodeValue = m.nodeValue.replace(/^Step \d+:/, `Step ${L.indexOf(Number(h.parentNode.dataset.step)) + 1}:`); });
     $("wizHero").hidden = k !== 0;
+    if (wizStep === 4) renderWants();
     $("wizBack").hidden = k === 0;
     $("wizNext").hidden = k === L.length - 1;
     $("startBtn").hidden = k !== L.length - 1;
@@ -3040,6 +3041,23 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const drinkMonthly = () => (S.drinks || 0) * drinkEach() * 52 / 12;
   // what eating out and drinks out add up to, in words, for budget messages
   const outWhat = () => [S.eatOut ? `eating out ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week` : "", S.drinks ? `${S.drinks} drink${S.drinks === 1 ? "" : "s"} out a week` : ""].filter(Boolean).join(" and ");
+  // setup: can the student afford the wants they picked (eating out, drinks, subscriptions, sporting events, concerts)?
+  // What's left of take-home pay after needs, the student loan, and the minimum saving is what they have for wants.
+  function wantsFit() {
+    if (!S || !S.career || S.started) return null;
+    try { build(); } catch (e) { return null; }
+    const q = (Q || []).find((x) => x.type === "budget"); if (!q || !q.takeHome) return null;
+    const fixed = Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + (q.payment || 0) + (q.saveMin || 0) + (q.efMin || 0);
+    const spare = Math.max(0, Math.floor(q.takeHome - fixed)), wants = Math.round((eatMin() + subsMin() + eventsMin()) * 100) / 100;
+    return { spare, wants, over: wants > spare + 0.005 };
+  }
+  const wantsTooMuch = (f) => `💳 <strong>You can't afford all of these.</strong> Your eating out, drinks, subscriptions, and events cost about <strong>${money(f.wants)} a month</strong>, but after your needs, student loan, and saving, your pay leaves only about <strong>${money0(f.spare)} a month</strong> for wants. <strong>You must reduce your choices:</strong> uncheck some subscriptions, or pick less eating out, fewer drinks, or fewer events, until it's ${money0(f.spare)} or less.`;
+  function renderWants() {
+    const el = $("wantsMsg"); if (!el) return;
+    const f = wantsFit();
+    el.hidden = !(f && f.over);
+    if (f && f.over) el.innerHTML = wantsTooMuch(f);
+  }
   function renderDrinks() {
     const el = $("drinksNote"); if (!el) return;
     el.innerHTML = S.drinks == null ? "" : S.drinks === 0 ? "No drinks out. You'll make your coffee at home and keep that money." : `☕ ${S.drinks} drink${S.drinks === 1 ? "" : "s"} a week at about ${money(drinkEach())} each is about <strong>${money0(Math.round(drinkMonthly()))} a month</strong>, or about ${money0(Math.round(drinkMonthly() * 12))} a year. You'll see it in your budget later.`;
@@ -3048,6 +3066,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     renderDrinks();
     const el = $("eatOutNote"); if (!el) return;
     el.innerHTML = S.eatOut == null ? "" : S.eatOut === 0 ? "You'll cook every meal at home. That leaves more of your wants money for other fun." : `🍔 ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week at about ${money(eatMeal())} a meal is about <strong>${money0(Math.round(eatMonthly()))} a month</strong>. You'll see it in your budget later.`;
+    renderWants();
   }
   function wizCheck(n) {
     if (n === 1 && !$("ackLeave").checked) return "Read the rules, then check the box to show you understand and accept them.";
@@ -3059,6 +3078,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 4 && S.drinks == null) return "Choose how many drinks a week you'll buy out (coffee, a refresher, and so on).";
     if (n === 4 && $("sportsIn") && S.sports == null) return "Choose how many sporting events you'd like to go to a year.";
     if (n === 4 && $("concertsIn") && S.concerts == null) return "Choose how many concerts you'd like to go to a year.";
+    if (n === 4 && $("wantsMsg")) { const f = wantsFit(); if (f && f.over) { renderWants(); return `You can't afford all of these: they cost about ${money(f.wants)} a month, and you have only about ${money0(f.spare)} a month for wants. Reduce your choices to go on.`; } }
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && $("ackTabs") && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
@@ -3357,14 +3377,14 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       const show = () => { const n = S[key], c = EVT()[k]; $(note).innerHTML = n == null ? "" : n === 0 ? `No ${word}s. That leaves more of your wants money for other fun.` : `🎟️ ${n} ${word}${n === 1 ? "" : "s"} a year at about ${money0(c)} each is <strong>${money0(n * c)} a year</strong>, or about ${money0(Math.round(n * c / 12))} a month. You'll see it in your budget later.`; };
       if (S[key] != null) sel.value = String(S[key]);
       if (S.started) sel.disabled = true;
-      sel.addEventListener("change", (e) => { S[key] = e.target.value === "" ? null : Number(e.target.value); save(); show(); });
+      sel.addEventListener("change", (e) => { S[key] = e.target.value === "" ? null : Number(e.target.value); save(); show(); renderWants(); });
       show();
     });
     // subscriptions picker: each one checked adds its price to the subscriptions line minimum in the budget
     if ($("subsGrid")) {
       $("subsGrid").innerHTML = (window.EXAM_SUBS || []).map((x) => `<label class="subs-pick"><input type="checkbox" value="${x.id}"${((S.subs || []).includes(x.id)) ? " checked" : ""}${S.started ? " disabled" : ""}> ${esc(x.name)} <span class="muted">${money(x.price)}/month</span></label>`).join("");
       const subsNote = () => { const sm = subsMin(); $("subsNote").textContent = sm ? `That's ${money(sm)} a month, about ${money0(sm * 12)} a year. Your budget's subscriptions line has to cover it.` : "No subscriptions: $0 a month."; };
-      $("subsGrid").addEventListener("change", () => { S.subs = [...$("subsGrid").querySelectorAll("input:checked")].map((i) => i.value); save(); subsNote(); });
+      $("subsGrid").addEventListener("change", () => { S.subs = [...$("subsGrid").querySelectorAll("input:checked")].map((i) => i.value); save(); subsNote(); renderWants(); });
       subsNote();
     }
     renderStyle();
