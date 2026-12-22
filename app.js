@@ -594,6 +594,8 @@
   const RAISE = 0.03; // yearly raise, about the rate of inflation (CPI)
   // live numbers from data.js (updated monthly); K = inflation since the exam was written, applied to fixed dollar amounts
   const DATA = window.EXAM_DATA || {}, K = Number(DATA.cpiFactor) > 0 ? Number(DATA.cpiFactor) : 1;
+  // monthly HOA fee today: Chicago condos average about $375 (Redfin) and $300 to $400 is typical; townhomes have fewer shared costs
+  const HOA_FEE = { condo: 350, town: 250, house: 0 };
   const MORT = { 30: (DATA.mortgage && DATA.mortgage.rate30) || 7.21, 15: (DATA.mortgage && DATA.mortgage.rate15) || 6.5 };
   const CARPAY = { new: (DATA.cars && DATA.cars.newPay) || 765, used: (DATA.cars && DATA.cars.usedPay) || 542, lease: (DATA.cars && DATA.cars.leasePay) || 617 };
   const cityData = (name) => (DATA.homes && DATA.homes.cities && DATA.homes.cities[name]) || {};
@@ -1113,13 +1115,13 @@
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
       const term = ch.mortTerm === "15" ? 15 : 30; H.term = term;
       const loan = priceB * 0.9, r = MORT[term] / 100 / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
-      const maint = { condo: 0.004, town: 0.006, house: 0.01 }[hType], hoa = { condo: 350, town: 250, house: 0 }[hType];
+      const maint = 0.01, hoa = (HOA_FEE[hType] || 0); // condo and townhome HOA fees, in today's dollars (grow with inflation)
       const bal = (k) => (k >= n ? 0 : loan * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1));
       const pmiMonths = term === 15 ? 48 : 108; // about how long until you own 20% of the home
       const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
       const yrs = R - hAge, equity = priceB * Math.pow(1 + RAISE, yrs) - bal(Math.round(yrs * 12));
-      H.pmt = pmt; H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + RAISE, yrs); H.mortLeft = bal(Math.round(yrs * 12)); H.share = sh(R - 0.01); H.buyBudget = baseRent(hAge);
-      H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Upkeep and repairs", priceB * maint / 12]]
+      H.pmt = pmt; H.hoaNow = hoa * up(hAge, 18); H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + RAISE, yrs); H.mortLeft = bal(Math.round(yrs * 12)); H.ownPart = sh(R - 0.01); H.buyBudget = baseRent(hAge);
+      H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Saving for repairs and improvements (1% of the home's value a year: a new furnace, roof, and so on)", priceB * maint / 12]]
         .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
       H.down = priceB * 0.13;
       // once the mortgage is paid off, the payment you used to make gets invested
@@ -1434,7 +1436,7 @@
       const wed = L.fam.married;
       body += `<p class="lc-q"><strong>${wed ? `Once you're married (age ${L.fam.mAge}), when, if ever, will you buy a home? Or will you keep renting an apartment?` : "When, if ever, will you buy a home? If you buy, what kind?"}</strong></p>`;
       if (wed) body += `<p class="lc-note">💍 Married couples need their own place, so no more roommates. You must <strong>buy a home</strong> or <strong>rent your own apartment</strong>.${ch.homeType ? "" : " Choose one below."}</p>`;
-      body += radios("homeType", ch.homeType, [["condo", "A condo."], ["town", "A townhome."], ["house", "A single-family home."], ["rent", wed ? `We'll rent our own 2-bedroom apartment (about ${L.m(H.rent2)} a month at age ${Math.max(L.start, L.fam.mAge)}) and never buy.` : "I'll keep renting and never buy."]]);
+      body += radios("homeType", ch.homeType, [["condo", `A condo (HOA fee about ${L.m(HOA_FEE.condo)} a month today).`], ["town", `A townhome (HOA fee about ${L.m(HOA_FEE.town)} a month today).`], ["house", "A single-family home (no HOA fee)."], ["rent", wed ? `We'll rent our own 2-bedroom apartment (about ${L.m(H.rent2)} a month at age ${Math.max(L.start, L.fam.mAge)}) and never buy.` : "I'll keep renting and never buy."]]);
       if (H.buying) {
         body += `<div class="lc-fields"><label>Age you buy (when?) <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
@@ -1449,6 +1451,8 @@
             <tr class="tot"><td><strong>Total each month</strong></td><td><strong>${L.m(H.monthly)}</strong></td></tr>
             <tr><td>Your housing budget (30% of pay before taxes)</td><td>${L.m(H.buyBudget)}</td></tr>
             <tr><td>Share of your take-home pay</td><td>${Math.round(H.monthly / H.takeHome * 100)}%</td></tr></tbody></table>
+          ${H.type !== "house" ? `<p class="home-hoa">🏢 <strong>${H.type === "condo" ? "Condos" : "Townhomes"} charge a homeowners association (HOA) fee.</strong> It pays for shared things like the roof and outside of the building, hallways, landscaping, and snow removal. Today it's about ${L.m(HOA_FEE[H.type])} a month for a ${nm[H.type]}, and it goes up with prices. At age ${H.age}, yours is about <strong>${L.m(H.hoaNow)} a month</strong>. It's already in your monthly cost above.</p>` : ""}
+          <p class="home-repairs">🔧 <strong>Homeowners must save for repairs.</strong> Every year, you put away 1% of your home's value for repairs and improvements, like a new furnace or a new roof. For your ${nm[H.type]}, that's about <strong>${L.m(H.priceB * 0.01)} a year</strong> (${L.m(H.priceB * 0.01 / 12)} a month), and it goes up as your home's value goes up. It's already in your monthly cost above.</p>
           <p class="${over > 0 ? "home-over" : "home-ok"}">${over > 0 ? `⚠️ That's <strong>${L.m(over)} a month over</strong> your housing budget. That money comes out of what you invest, so it lowers your Retirement Day.` : `✅ That fits your housing budget, so you keep investing your full 20%.`}</p>${H.monthly > 0.43 * H.buyBudget / 0.3 ? `<p class="home-over">🏦 <strong>A bank probably wouldn't approve this mortgage.</strong> Lenders usually want your housing cost under about 43% of your pay before taxes (${L.m(0.43 * H.buyBudget / 0.3)} a month for you). Try a smaller home, a condo or townhome, fewer bedrooms, or buying later.</p>` : ""}${H.gap > 0 ? `<p class="home-over home-cant">💳 <strong>You can't afford this home.</strong> At age ${H.age} it costs ${L.m(H.gap)} a month more than you have left after your budget${L.fam.married && H.age >= L.fam.mAge ? " (your half)" : ""}. If you buy it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to sell the home. This will hurt your retirement. Try a cheaper home, fewer bedrooms, or buying later when you earn more.</p>` : ""}</div>`;
       }
     } else if (c.hustle && L) {
@@ -2338,7 +2342,7 @@ ${d1Rows}
     if (LR) {
       const L = LR.L, H = L.home || {}, own = [], owe = [];
       const homeKept = H.buying && H.value && !(H.card && H.card.sold != null);
-      if (homeKept) { own.push(["🏠 Your home" + (H.share < 1 ? " (your half)" : ""), H.value * H.share]); if (H.mortLeft > 0.5) owe.push(["🏠 Mortgage still owed" + (H.share < 1 ? " (your half)" : ""), H.mortLeft * H.share]); }
+      if (homeKept) { own.push(["🏠 Your home" + (H.ownPart < 1 ? " (your half)" : ""), H.value * H.ownPart]); if (H.mortLeft > 0.5) owe.push(["🏠 Mortgage still owed" + (H.ownPart < 1 ? " (your half)" : ""), H.mortLeft * H.ownPart]); }
       const ef = L.efBal ? L.efBal(R) : 0; if (ef > 0.5) own.push(["🛟 Emergency fund (money market)", ef]);
       const cards = ((L.card && L.card.left) || 0) + ((H.rentCard && H.rentCard.left) || 0) + ((H.card && H.card.left) || 0);
       if (cards > 0.5) owe.push(["💳 Credit card still owed", cards]);
