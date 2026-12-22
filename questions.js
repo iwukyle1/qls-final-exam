@@ -50,15 +50,15 @@ window.EXAM_PATHS = {
 //   salary = estimated yearly pay once fully trained (classroom estimate, used in the budget)
 //   startAs (optional) = the job they start with at 18 while working toward the career
 window.EXAM_CAREERS = [
-  { id: "elec", emoji: "⚡", title: "Electrician apprentice", wage: 20.0, path: "apprentice", salary: 70000 },
-  { id: "carp", emoji: "🪚", title: "Carpenter", startAs: "carpenter apprentice", wage: 21.0, path: "apprentice", salary: 65000 },
-  { id: "hvac", emoji: "🔧", title: "HVAC technician trainee", wage: 19.75, path: "cert", salary: 58000 },
-  { id: "police", emoji: "🚓", title: "Police officer", startAs: "community service officer", wage: 19.5, path: "assoc", salary: 65000 },
-  { id: "teach", emoji: "🍎", title: "Teacher", startAs: "classroom aide", wage: 17.5, path: "bach", salary: 50000 },
-  { id: "med", emoji: "🩺", title: "Medical assistant", wage: 18.5, path: "cert", salary: 42000 },
-  { id: "it", emoji: "💻", title: "IT help desk technician", wage: 19.25, path: "assoc", salary: 52000 },
-  { id: "cosmo", emoji: "💇", title: "Cosmetologist", wage: 17.0, path: "cert", salary: 38000 },
-  { id: "biz", emoji: "🛍️", title: "Retail assistant manager", wage: 18.0, path: "somecc", salary: 45000 },
+  { id: "elec", emoji: "⚡", title: "Electrician apprentice", wage: 20.0, path: "apprentice", salary: 70000, oohName: "Electricians" },
+  { id: "carp", emoji: "🪚", title: "Carpenter", startAs: "carpenter apprentice", wage: 21.0, path: "apprentice", salary: 65000, oohName: "Carpenters" },
+  { id: "hvac", emoji: "🔧", title: "HVAC technician trainee", wage: 19.75, path: "cert", salary: 58000, oohName: "Heating, air conditioning, and refrigeration mechanics and installers" },
+  { id: "police", emoji: "🚓", title: "Police officer", startAs: "community service officer", wage: 19.5, path: "assoc", salary: 65000, oohName: "Police and sheriff's patrol officers" },
+  { id: "teach", emoji: "🍎", title: "Teacher", startAs: "classroom aide", wage: 17.5, path: "bach", salary: 50000, oohName: "Secondary school teachers, except special and career/technical education" },
+  { id: "med", emoji: "🩺", title: "Medical assistant", wage: 18.5, path: "cert", salary: 42000, oohName: "Medical assistants" },
+  { id: "it", emoji: "💻", title: "IT help desk technician", wage: 19.25, path: "assoc", salary: 52000, oohName: "Computer user support specialists" },
+  { id: "cosmo", emoji: "💇", title: "Cosmetologist", wage: 17.0, path: "cert", salary: 38000, oohName: "Hairdressers, hairstylists, and cosmetologists" },
+  { id: "biz", emoji: "🛍️", title: "Retail assistant manager", wage: 18.0, path: "somecc", salary: 45000, oohName: "First-line supervisors of retail sales workers" },
 ];
 // "My own career": students type a career and the site estimates their starting job, pay,
 // training path, and salary from the first rule whose keywords match. Classroom estimates
@@ -261,7 +261,7 @@ window.EXAM_NEEDS = (take, B, room) => {
 //   phone: a phone plan plus a share of home internet
 // These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
 // and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
-window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // health: out-of-pocket care (CMS 2024 average)
+window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
 //   clothes: clothes, shoes, haircuts, toiletries, and laundry. Households under 25 spend about $2,190 a year on apparel and
 //     personal care ($1,541 + $647, BLS Consumer Expenditure Survey 2024), about $180 a month; $120 is a basic amount for one person.
 //   yearly: costs that come once a year, saved a little each month: gifts for family and friends (about $628 a person for
@@ -351,10 +351,10 @@ window.EXAM_SECTIONS = [
       orman: "Needs come before wants. Build an emergency fund big enough to cover about 8 months of living costs, and never carry a credit card balance you can't pay off.", goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
       gen(R) {
         const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
-        const saveMin = Math.ceil(F.takeHome * B0.saveShare), efMin = Math.ceil(F.takeHome * (B0.efShare || 0.05));
+        const saveGoal = Math.ceil(F.takeHome * B0.saveShare), saveMin = 0; const efMin = Math.ceil(F.takeHome * (B0.efShare || 0.05));
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
         const keys = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
-        const room = F.takeHome - F.payment - saveMin - efMin, scale = Math.min(1, room / need0), tight = scale < 1;
+        const room = F.takeHome - F.payment - saveGoal - efMin, scale = Math.min(1, room / need0), tight = scale < 1;
         const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : R.goodsF || 1)) / 10) * 10));
         // needs should come to about half of take-home pay (the 50/30/20 guide): housing makes up the difference,
         // so people who earn more rent a nicer place (their own apartment instead of a shared one)
@@ -366,11 +366,11 @@ window.EXAM_SECTIONS = [
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
               <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation (gas, upkeep, fares) at least ${R.money(B.transport)}, car &amp; renters insurance at least ${R.money(B.insurance)}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}, clothes &amp; personal care (haircuts, toiletries, laundry) at least ${R.money(B.clothes)}, and once-a-year costs saved monthly (gifts &amp; holidays, car registration, a new phone) at least ${R.money(B.yearly)}.${tight ? `<br><span class="bud-warn">⚠️ <strong>You can't afford the real cost of living in ${R.city || "Chicago, IL"} with this job.</strong> Your needs are cut to fit your pay: more roommates, the bus, and no extras.</span>` : nicer ? ` <em>(Real costs in ${R.city || "Chicago, IL"} for your pay: needs come to about half of your take-home pay, the 50/30/20 guide. The more you earn, the nicer the place you can afford.)</em>` : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
-              <li><strong>Save:</strong> savings &amp; investing at least ${R.money(saveMin)} (10%), and your emergency fund at least ${R.money(efMin)} (5%).</li>
+              <li><strong>Save:</strong> your emergency fund at least ${R.money(efMin)} (5%). For savings &amp; investing, aim for at least ${R.money(saveGoal)} (10%). You can save less, even $0, but saving less than 10% means you're living above your means.</li>
             </ol>
             <p class="small">🎉 <strong>Wants:</strong> your eating out &amp; drinks line has to cover the meals and drinks out you picked, and your subscriptions line has to cover the subscriptions you picked. Entertainment &amp; hobbies is up to you.</p>
             <p class="small">🧭 <strong>This budget is your plan for life.</strong> Your loan payment, savings &amp; investing, emergency fund, and living costs (needs + wants) are used in all of your Retirement Day numbers. Paying extra on your loan gets you debt-free sooner. Once your emergency fund is full, that money gets invested.</p>`,
-          takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin, efMin,
+          takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin, saveGoal, efMin,
           mins: { rent: B.rent, food: B.food, transport: B.transport, insurance: B.insurance, phone: B.phone, health: B.health, clothes: B.clothes, yearly: B.yearly },
         };
       } },
