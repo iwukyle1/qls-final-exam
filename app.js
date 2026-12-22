@@ -337,7 +337,7 @@
       { pts: 1, ok: v.loan >= q.payment - 0.005, text: `Student loan payment is at least ${money(q.payment)}`, miss: () => `Your loan payment must be at least ${money(q.payment)}.` },
       { pts: 1, ok: NEED_KEYS.every((k) => v[k] >= (m[k] || 0)), text: "Needs meet the minimums",
         miss: () => "Check your needs: " + NEED_KEYS.map((k) => [k, NEED_NAMES[k]]).filter(([k]) => v[k] < (m[k] || 0)).map(([k, n]) => `${n} needs at least ${money(m[k])}`).join("; ") + "." },
-      { pts: 1, ok: v.save >= q.saveMin - 0.005 && (v.ef || 0) >= (q.efMin || 0) - 0.005, text: `Savings & investing is at least ${money(q.saveMin)}, and the emergency fund is at least ${money(q.efMin || 0)}`, miss: () => (v.ef || 0) < (q.efMin || 0) - 0.005 && v.save >= q.saveMin - 0.005 ? `Build your emergency fund: put at least ${money(q.efMin || 0)} into it.` : `Pay your future self: savings & investing must be at least ${money(q.saveMin)}.` },
+      { pts: 1, ok: v.save >= (q.saveMin || 0) - 0.005 && (v.ef || 0) >= (q.efMin || 0) - 0.005, text: `The emergency fund is at least ${money(q.efMin || 0)}, and savings & investing is $0 or more`, miss: () => (v.ef || 0) < (q.efMin || 0) - 0.005 ? `Build your emergency fund: put at least ${money(q.efMin || 0)} into it.` : `Savings & investing can't be less than $0.` },
     ];
   }
   const budParts = (q, a) => budRules(q, a).reduce((t, r) => t + (r.ok ? r.pts : 0), 0);
@@ -348,10 +348,10 @@
     const q = Q.find((x) => x.type === "budget"); if (!q) return { take: 0, loan: 0, save: 0, ef: 0, exp: 0 };
     const mins = Object.values(q.mins || {}).reduce((t, x) => t + x, 0), a = S.answers[q.id], v = budVals(a), has = budTotal(v) > 0;
     const loan = has ? Math.max(v.loan, q.payment) : q.payment;
-    let save = has ? Math.max(0, v.save) : q.saveMin, ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
+    let save = has ? Math.max(0, v.save) : (q.saveGoal != null ? Math.min(q.saveGoal, Math.max(0, q.takeHome - budFloor(q))) : q.saveMin), ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
     // never plan with money the student doesn't have: a budget over take-home pay is cut from savings first, then the emergency fund
     const extra = has ? budTotal(v) - Math.max(q.takeHome, budFloor(q)) : 0;
-    if (extra > 0.005) { const cs = Math.min(extra, Math.max(0, save - q.saveMin)); save -= cs; ef = Math.max(q.efMin || 0, ef - (extra - cs)); }
+    if (extra > 0.005) { const cs = Math.min(extra, Math.max(0, save - (q.saveMin || 0))); save -= cs; ef = Math.max(q.efMin || 0, ef - (extra - cs)); }
     const exp = Math.max(mins, q.takeHome - loan - save - ef);
     const wants = has ? Math.max(0, WANT_KEYS.reduce((t, k) => t + (v[k] || 0), 0)) : Math.max(0, q.takeHome - mins - loan - save - ef);
     return { take: q.takeHome, loan, save, ef, exp, wants, mine: has };
@@ -425,7 +425,8 @@
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
     const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
-    return budReturnHTML() + budGateHTML() + over + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
+    const lowSave = q.saveGoal && budTotal(v) > 0 && v.save < q.saveGoal - 0.005 ? `<div class="msg bud-lowsave">⚠️ <strong>You're living above your means.</strong> You're saving ${money(Math.max(0, v.save))} a month, less than 10% of your take-home pay (${money(q.saveGoal)}). Saving less now means less money in your 401(k) on Retirement Day. You can still go on.</div>` : "";
+    return budReturnHTML() + budGateHTML() + over + lowSave + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -1670,7 +1671,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}>${budMinOf(q, k) > 0 ? `<span class="bud-min">at least ${money(budMinOf(q, k))}</span>` : ""}</td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${budEatHTML()}`;
+      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}>${k === "save" && q.saveGoal ? `<span class="bud-min">aim for ${money(q.saveGoal)} (10%)</span>` : budMinOf(q, k) > 0 ? `<span class="bud-min">at least ${money(budMinOf(q, k))}</span>` : ""}</td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${budEatHTML()}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
@@ -1746,10 +1747,11 @@
   function keyBlock(q) {
     if (q.type === "budget") {
       const rules = budRules(q, S.answers[q.id]);
-      const m = q.mins, fixed = NEED_KEYS.reduce((t, k) => t + (m[k] || 0), 0) + q.payment + q.saveMin + (q.efMin || 0) + eatMin() + subsMin();
-      const short = budShort(q), fun = short ? eventsMin() : Math.round((q.takeHome - fixed) * 100) / 100;
+      const m = q.mins, base = NEED_KEYS.reduce((t, k) => t + (m[k] || 0), 0) + q.payment + (q.saveMin || 0) + (q.efMin || 0) + eatMin() + subsMin();
+      const short = budShort(q), keySave = short ? (q.saveMin || 0) : Math.round(Math.max(q.saveMin || 0, Math.min(q.saveGoal || 0, q.takeHome - base - eventsMin())) * 100) / 100; // save 10% when it fits
+      const fun = short ? eventsMin() : Math.round((q.takeHome - base - keySave + (q.saveMin || 0)) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> ${NEED_KEYS.map((k) => `${NEED_NAMES[k]} ${money(m[k] || 0)}`).join(", ")}, student loan ${money(q.payment)}, savings &amp; investing ${money(q.saveMin)}, emergency fund ${money(q.efMin || 0)}, eating out &amp; drinks ${money(eatMin())}, subscriptions ${money(subsMin())}, entertainment &amp; hobbies ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out and buying drinks less often is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
+        <p><strong>One budget that works:</strong> ${NEED_KEYS.map((k) => `${NEED_NAMES[k]} ${money(m[k] || 0)}`).join(", ")}, student loan ${money(q.payment)}, savings &amp; investing ${money(keySave)}, emergency fund ${money(q.efMin || 0)}, eating out &amp; drinks ${money(eatMin())}, subscriptions ${money(subsMin())}, entertainment &amp; hobbies ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out and buying drinks less often is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])}${partialOf(q, S.answers[q.id]).why ? `: partial credit, ${partialOf(q, S.answers[q.id]).why}` : ""})</span>`) : ""}</p>${work}</div>`;
@@ -1850,7 +1852,7 @@ ${d1Rows}
   function day1Sheet() {
     const G = computeGrade(), LR = lifeResult(), bq = Q.find(isD1Q);
     const dt = new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}</div><div><strong>Retirement age:</strong> ${retireAge()}</div></div>
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}${outlookShort(careerOf())}</div><div><strong>Retirement age:</strong> ${retireAge()}</div></div>
       <h2 style="margin:8px 0">📅 Day 1: Life choices &amp; your budget</h2>
       <table class="ps-table"><tbody>
         <tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (${LC_PTS} point each)</td><td class="ps-pts">${ptsTxt(G.lcPts)}/${G.lcOf}</td></tr>
@@ -1883,7 +1885,7 @@ ${d1Rows}
     if (PAGE_DAY === 1) { $("printSheet").innerHTML = day1Sheet(); return; } // Day 1 never prints Day 2
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div>${PAGE_DAY !== 2 ? `<div><strong>Career:</strong> ${esc(careerOf().title)}</div>` : ""}${styleOf() && PAGE_DAY !== 2 ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null && PAGE_DAY !== 2 ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}${S.drinks != null && PAGE_DAY !== 2 ? `<div><strong>Drinks out:</strong> ${S.drinks} a week (about ${money0(Math.round(drinkMonthly()))} a month)</div>` : ""}</div>`;
+    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div>${PAGE_DAY !== 2 ? `<div><strong>Career:</strong> ${esc(careerOf().title)}${outlookShort(careerOf())}</div>` : ""}${styleOf() && PAGE_DAY !== 2 ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null && PAGE_DAY !== 2 ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}${S.drinks != null && PAGE_DAY !== 2 ? `<div><strong>Drinks out:</strong> ${S.drinks} a week (about ${money0(Math.round(drinkMonthly()))} a month)</div>` : ""}</div>`;
     const dt = (x) => new Date(x).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
@@ -2663,6 +2665,21 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     $("customEstimate").innerHTML = careerSummaryHTML(c, true);
     renderCity();
   }
+  // job outlook from the BLS Employment Projections (ooh-outlook.js), in the Occupational Outlook Handbook's words
+  // (OOH glossary: much faster than average = 7% or more, faster 5-6%, as fast 3-4%, slower 1-2%, little or no change, decline = -1% or less)
+  function outlookOf(c) {
+    const O = window.EXAM_OOH_OUTLOOK, name = c && ((c.ooh && c.ooh.name) || c.oohName), row = O && name && O.rows[name];
+    if (!row) return null;
+    const [pct, open] = row, r = Math.round(pct);
+    const [label, icon] = r >= 7 ? ["Much faster than average", "🚀"] : r >= 5 ? ["Faster than average", "📈"] : r >= 3 ? ["As fast as average", "➡️"] : r >= 1 ? ["Slower than average", "🐢"] : r > -1 ? ["Little or no change", "⏸️"] : ["Decline", "📉"];
+    return { name, pct, open, label, icon, avg: O.avg };
+  }
+  const outlookRow = (c) => {
+    const o = outlookOf(c); if (!o) return "";
+    const n = Math.round(o.open * 1000), opens = n >= 1000 ? Math.round(n / 100) * 100 : n;
+    return `<tr><td>${o.icon} Job outlook, 2025–35</td><td><strong>${o.label}</strong>: jobs for ${esc(o.name.toLowerCase())} are projected to ${o.pct >= 0 ? "grow" : "shrink"} ${Math.abs(o.pct)}% from 2025 to 2035 (all jobs: ${o.avg}%).<br><span class="muted">About ${opens.toLocaleString("en-US")} job openings a year across the U.S., counting workers who retire or change jobs. Source: BLS Occupational Outlook Handbook.</span></td></tr>`;
+  };
+  const outlookShort = (c) => { const o = outlookOf(c); return o ? ` <span class="muted">(job outlook: ${o.label.toLowerCase()}, ${o.pct >= 0 ? "+" : ""}${o.pct}% by 2035)</span>` : ""; };
   // what a career pays at the start, what training costs, and what it pays once trained
   function careerSummaryHTML(c, est) {
     const F = window.EXAM_FINANCE(c), yr = Math.round(c.wage * 2080 / 100) * 100;
@@ -2670,6 +2687,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     return `<p class="cs-head">${est ? "Estimated for" : "Your career:"} <strong>${esc(c.title || "")}</strong></p>${src}<table class="cs-table"><tbody>
       ${c.inSchool ? "" : `<tr><td>💵 Starting pay at 18</td><td><strong>${money(c.wage)}/hour</strong> as ${esc(aJob(c))}<br><span class="muted">about ${money0(yr)} a year working full time (40 hours × 52 weeks)</span></td></tr>`}
       <tr><td>🎓 Training</td><td>${esc(F.pathLabel)}</td></tr>
+      ${outlookRow(c)}
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
       ${F.taxes ? `<tr><td>🧾 Taxes each month</td><td>Federal income tax ${money0(F.taxes.federal)} · ${F.taxes.trs ? "TRS pension (9%, instead of Social Security) &amp; Medicare" : "Social Security &amp; Medicare"} ${money0(F.taxes.fica)} · ${/, IL$/.test(cityOf().name) ? "Illinois income tax (4.95% after a $2,925 exemption)" : "State &amp; city income tax"} ${F.taxes.state ? money0(F.taxes.state) : "$0 (none here)"}</td></tr>` : ""}
@@ -3049,14 +3067,17 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     const q = (Q || []).find((x) => x.type === "budget"); if (!q || !q.takeHome) return null;
     const fixed = Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + (q.payment || 0) + (q.saveMin || 0) + (q.efMin || 0);
     const spare = Math.max(0, Math.floor(q.takeHome - fixed)), wants = Math.round((eatMin() + subsMin() + eventsMin()) * 100) / 100;
-    return { spare, wants, over: wants > spare + 0.005 };
+    const goal = Math.ceil(q.takeHome * ((window.EXAM_BUDGET_RULES || {}).saveShare || 0.1));
+    return { spare, wants, over: wants > spare + 0.005, goal, low: wants > spare - goal + 0.005 };
   }
-  const wantsTooMuch = (f) => `💳 <strong>You can't afford all of these.</strong> Your eating out, drinks, subscriptions, and events cost about <strong>${money(f.wants)} a month</strong>, but after your needs, student loan, and saving, your pay leaves only about <strong>${money0(f.spare)} a month</strong> for wants. <strong>You must reduce your choices:</strong> uncheck some subscriptions, or pick less eating out, fewer drinks, or fewer events, until it's ${money0(f.spare)} or less.`;
+  const wantsTooMuch = (f) => `💳 <strong>You can't afford all of these.</strong> Your eating out, drinks, subscriptions, and events cost about <strong>${money(f.wants)} a month</strong>, but after your needs, student loan, and emergency fund, your pay leaves only about <strong>${money0(f.spare)} a month</strong> for wants. <strong>You must reduce your choices:</strong> uncheck some subscriptions, or pick less eating out, fewer drinks, or fewer events, until it's ${money0(f.spare)} or less.`;
   function renderWants() {
     const el = $("wantsMsg"); if (!el) return;
     const f = wantsFit();
-    el.hidden = !(f && f.over);
+    el.hidden = !(f && (f.over || f.low));
+    el.className = f && f.over ? "msg error" : "msg";
     if (f && f.over) el.innerHTML = wantsTooMuch(f);
+    else if (f && f.low) el.innerHTML = `⚠️ <strong>You'd be living above your means.</strong> These choices cost about ${money(f.wants)} a month. That leaves less than ${money0(f.goal)} a month (10% of your take-home pay) to save and invest. You can still go on, but you'll save less for Retirement Day.`;
   }
   function renderDrinks() {
     const el = $("drinksNote"); if (!el) return;
