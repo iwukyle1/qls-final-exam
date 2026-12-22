@@ -380,7 +380,7 @@ h3 .th-help { font-size: .8rem; vertical-align: middle; margin-left: 6px; text-t
 .jump { font-size: .9rem; }
 .jump a + a { margin-left: 10px; }
 .jump a { color: var(--brand); font-weight: 600; text-decoration: none; border-bottom: 1px dotted var(--brand); }
-.bar-right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.bar-right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } /* wraps on phones so Submit stays on screen */
 .bar-right .small-btn { margin-left: 0; }
 .warnc { color: #a86b00; }
 html { scroll-padding-top: 120px; }
@@ -477,6 +477,7 @@ html { scroll-padding-top: 120px; }
   .footer { padding: 6px 0; font-size: .8rem; }
 }
 @media (max-width: 640px) {
+  .budget { position: static; } /* phones: the tall top bar scrolls away instead of covering the question */
   .choices, .num-row, .q-foot, .ans-key, .q .formula-line { margin-left: 0; }
   .bar-right { margin-left: 0; }
   .jump { display: none; }
@@ -924,6 +925,10 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .vocab-btn.formula-fab { position: fixed; right: 14px; top: calc(45% - 54px); transform: none; margin: 0; z-index: 60; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--gold); background: #1f2937; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 .vocab-btn.formula-fab:hover { background: #374151; }
 @media (min-width: 1000px) { body.calc-open .vocab-btn.formula-fab { right: 364px; } }
+/* keep the page zoom buttons beside the calculator instead of under it */
+@media (min-width: 1000px) { body.calc-open .zoom-ctl { right: 364px; } }
+@media (max-width: 999px) { body.calc-open .zoom-ctl { display: none; } } /* small screens: the calculator has its own A− / A+ */
+@media (max-width: 700px) { .zoom-ctl { display: none; } } /* phones: pinch to zoom instead, so the control never covers the buttons */
 @media (max-width: 700px), (pointer: coarse) { .vocab-btn.formula-fab { top: auto; bottom: 72px; right: 12px; padding: 10px 16px; } }
 /* calculator zoom buttons (A− / A+) */
 .calc-zm { background: #4b5563; border: 0; color: #fff; font: inherit; font-size: .85rem; font-weight: 700; padding: 4px 9px; border-radius: 8px; cursor: pointer; }
