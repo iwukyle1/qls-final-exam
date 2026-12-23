@@ -3329,6 +3329,9 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     render(); showWiz(1); renderDevNote();
     $("resetPin").value = ""; m.textContent = "Erased. A new version of the exam is ready.";
     window.scrollTo({ top: 0 });
+    // reload so every setup question (subscriptions, eating out, events, more wants...) is cleared and unlocked
+    try { sessionStorage.setItem("qls-reset-done", "1"); } catch (e) { /* ignore */ }
+    setTimeout(() => location.reload(), 300);
     return true;
   }
 
@@ -3401,6 +3404,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
 
   // ---------- go ----------
   function init() {
+    try { if (sessionStorage.getItem("qls-reset-done")) { sessionStorage.removeItem("qls-reset-done"); setTimeout(() => { const d = $("resetMsg"); if (d) { d.textContent = "Erased. A new version of the exam is ready."; const t = d.closest("details"); if (t) t.open = true; } }, 0); } } catch (e) { /* ignore */ }
     document.title = CFG.title;
     $("examTitle").textContent = CFG.title;
     $("courseLine").textContent = CFG.course;
