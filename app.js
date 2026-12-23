@@ -2580,7 +2580,7 @@ ${d1Rows}
     const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     sel.disabled = !!S.started;
-    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, clothes: 120, yearly: 80 };
+    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 150, health: 136, clothes: 120, yearly: 80 };
     const DK = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1, gC = CHI.goods || 107.3, rC = CHI.rent2 || 2011;
     const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, insurance: (BR0.insurance || 0) * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC, clothes: (BR0.clothes || 0) * DK * (X.goods || gC) / gC, yearly: (BR0.yearly || 0) * DK * (X.goods || gC) / gC });
     const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
