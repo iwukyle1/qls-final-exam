@@ -316,9 +316,9 @@
     ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation (gas, upkeep, fares)"], ["insurance", "🛡️ Car & renters insurance"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
     ["clothes", "👕 Clothes & personal care"], ["yearly", "🗓️ Once-a-year costs (gifts, car registration, new phone)"],
     ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["ef", "🛟 Emergency fund"],
-    ["eat", "🍔 Eating out & drinks"], ["subs", "📺 Subscriptions"], ["fun", "🎉 Entertainment & hobbies"],
+    ["eat", "🍔 Eating out, drinks & delivery"], ["subs", "📺 Subscriptions"], ["extra", "🛍️ Shopping, pets & extras"], ["fun", "🎉 Entertainment & hobbies"],
   ];
-  const NEED_KEYS = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], WANT_KEYS = ["eat", "subs", "fun"];
+  const NEED_KEYS = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], WANT_KEYS = ["eat", "subs", "extra", "fun"];
   const NEED_NAMES = { rent: "rent & utilities", food: "food", transport: "transportation", insurance: "car & renters insurance", phone: "phone & internet", health: "health & dental care", clothes: "clothes & personal care", yearly: "once-a-year costs" };
   // subscriptions the student picked in the setup, and what they cost each month (2026 prices)
   const subsList = () => { const L = window.EXAM_SUBS || [], on = (S && S.subs) || []; return L.filter((x) => on.includes(x.id)); };
@@ -384,32 +384,63 @@
   const budAt = () => (CFG.twoDays !== false ? "from Day 1" : `from question ${budN()}`);
   // eating out: the Wants & fun line must cover the meals out the student chose before the exam
   const budEatHTML = () => {
-    const subs = subsList(), sm = subsMin(), sp = (S && S.sports) || 0, co = (S && S.concerts) || 0;
-    const evP = sp || co ? `<p class="bud-eat">🎟️ <strong>Entertainment &amp; hobbies minimum:</strong> ${[sp ? `${sp} sporting event${sp === 1 ? "" : "s"} a year (about ${money0(EVT().sport)} each)` : "", co ? `${co} concert${co === 1 ? "" : "s"} a year (about ${money0(EVT().concert)} each)` : ""].filter(Boolean).join(" + ")} = ${money0(eventsYear())} a year → <strong>${money0(eventsMin())} a month</strong>. Your entertainment &amp; hobbies line must be at least ${money0(eventsMin())}.</p>` : "";
+    const subs = subsList(), sm = subsMin(), sp = (S && S.sports) || 0, co = (S && S.concerts) || 0, P = mwParts();
+    const on = (line) => P.filter((x) => x[0] === line).map((x) => `${x[1]} = ${money0(x[2])}`);
+    // entertainment & hobbies: sporting events and concerts (a year, spread over 12 months) plus games, going out, dates, rides
+    const ev = [sp ? `🏟️ ${sp} sporting event${sp === 1 ? "" : "s"} a year (about ${money0(EVT().sport)} each)` : "", co ? `🎤 ${co} concert${co === 1 ? "" : "s"} a year (about ${money0(EVT().concert)} each)` : ""].filter(Boolean);
+    const evTxt = ev.length ? [`${ev.join(" + ")} = ${money0(eventsYear())} a year, about ${money0(eventsMin())} a month`] : [];
+    const funL = evTxt.concat(on("fun"));
+    const evP = funL.length ? `<p class="bud-eat">🎉 <strong>Entertainment &amp; hobbies minimum:</strong> ${funL.join(" + ")} → <strong>${money0(funMin())} a month</strong>. Your entertainment &amp; hobbies line must be at least ${money0(funMin())}.</p>` : "";
+    const exL = on("extra");
+    const exP = exL.length ? `<p class="bud-eat">🛍️ <strong>Shopping, pets &amp; extras minimum:</strong> ${exL.join(" + ")} → <strong>${money0(extraMin())} a month</strong>. Your shopping, pets &amp; extras line must be at least ${money0(extraMin())}.</p>` : `<p class="bud-eat">🛍️ <strong>Shopping, pets &amp; extras minimum: $0.</strong> No pet, extra shopping, or new phone.</p>`;
     const subsP = subs.length ? `<p class="bud-eat">📺 <strong>Subscriptions minimum:</strong> ${subs.map((x) => `${esc(x.name)} ${money(x.price)}`).join(" + ")} → <strong>${money(sm)} a month</strong>. Your subscriptions line must be at least ${money(sm)}.</p>`
       : `<p class="bud-eat">📺 <strong>Subscriptions minimum: $0.</strong> You didn't pick any subscriptions.</p>`;
-    if (S.eatOut == null && S.drinks == null) return subsP + evP;
     const e = S.eatOut || 0, d = S.drinks || 0, em = Math.round(eatMonthly()), dm = Math.round(drinkMonthly());
-    if (!e && !d) return `<p class="bud-eat">🍔 <strong>Eating out &amp; drinks minimum: $0.</strong> You'll cook and make your drinks at home.</p>` + subsP + evP;
     const parts = [];
-    if (e) parts.push(`🍔 eating out ${e} time${e === 1 ? "" : "s"} a week (about ${money(eatMeal())} a meal)${d ? ` = ${money0(em)}` : ""}`);
-    if (d) parts.push(`☕ drinks out ${d} a week (about ${money(drinkEach())} a drink)${e ? ` = ${money0(dm)}` : ""}`);
-    return `<p class="bud-eat">🍔 <strong>Eating out &amp; drinks minimum:</strong> ${parts.join(" + ")} → <strong>${money0(eatMin())} a month</strong>. Your eating out &amp; drinks line must be at least ${money0(eatMin())}.</p>` + subsP + evP;
+    if (e) parts.push(`🍔 eating out ${e} time${e === 1 ? "" : "s"} a week (about ${money(eatMeal())} a meal) = ${money0(em)}`);
+    if (d) parts.push(`☕ drinks out ${d} a week (about ${money(drinkEach())} a drink) = ${money0(dm)}`);
+    const eatP = (S.eatOut == null && S.drinks == null && !on("eat").length) ? ""
+      : !parts.length && !on("eat").length ? `<p class="bud-eat">🍔 <strong>Eating out, drinks &amp; delivery minimum: $0.</strong> You'll cook and make your drinks at home.</p>`
+      : `<p class="bud-eat">🍔 <strong>Eating out, drinks &amp; delivery minimum:</strong> ${parts.concat(on("eat")).join(" + ")} → <strong>${money0(eatAll())} a month</strong>. Your eating out, drinks &amp; delivery line must be at least ${money0(eatAll())}.</p>`;
+    return eatP + subsP + exP + evP;
   };
   const eatMin = () => (S.eatOut || S.drinks ? Math.round(eatMonthly()) + Math.round(drinkMonthly()) : 0); // eating out + drinks out
+  // more wants picked in the setup (pet, delivery, rideshares, games, shopping, personal care, phone, going out, dates):
+  // [budget line, what it is, monthly cost]. Delivery goes on the eating out line; pet, shopping, care, and phone on
+  // the shopping, pets & extras line; the rest on entertainment & hobbies.
+  const MW_KEYS = ["pet", "delivery", "rides", "games", "shop", "care", "phone", "out", "dates"];
+  const mw = (k) => (S && S.mw && S.mw[k] != null ? S.mw[k] : null), mwN = (k) => Number(mw(k)) || 0;
+  const mwParts = () => {
+    const W = window.EXAM_MORE_WANTS || {}, p = [], pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+    const pet = mw("pet"); if (pet === "cat" || pet === "dog") p.push(["extra", pet === "dog" ? "🐶 a dog" : "🐱 a cat", (W.pet || {})[pet] || 0]);
+    if (mwN("delivery")) p.push(["eat", `🛵 ${pl(mwN("delivery"), "delivery order", "delivery orders")} a month (about ${money(eatMeal() + (W.deliveryFee || 9.3))} each)`, mwN("delivery") * (eatMeal() + (W.deliveryFee || 9.3))]);
+    if (mwN("shop")) p.push(["extra", "👟 shopping beyond the basics", mwN("shop")]);
+    if (mwN("care")) p.push(["extra", "💅 personal care extras", mwN("care")]);
+    if (mw("phone") && (W.phone || {})[mw("phone")]) p.push(["extra", mw("phone") === "one" ? "📱 a new phone every year" : "📱 a new phone every 2 years", W.phone[mw("phone")]]);
+    if (mwN("games")) p.push(["fun", "🎮 video games", mwN("games")]);
+    if (mwN("out")) p.push(["fun", `🎳 going out ${pl(mwN("out"), "time", "times")} a month (about ${money0(W.out || 25)} each)`, mwN("out") * (W.out || 25)]);
+    if (mwN("dates")) p.push(["fun", `❤️ ${pl(mwN("dates"), "date", "dates")} a month (about ${money0(W.date || 60)} each)`, mwN("dates") * (W.date || 60)]);
+    if (mwN("rides")) p.push(["fun", `🚗 ${pl(mwN("rides"), "rideshare", "rideshares")} a month (about ${money0(W.ride || 20)} each)`, mwN("rides") * (W.ride || 20)]);
+    return p.map(([l, t, a]) => [l, t, Math.round(a)]);
+  };
+  const mwOn = (line) => mwParts().filter((x) => x[0] === line).reduce((t, x) => t + x[2], 0);
+  const eatAll = () => eatMin() + mwOn("eat"); // the eating out, drinks & delivery line minimum
+  const funMin = () => eventsMin() + mwOn("fun"); // the entertainment & hobbies line minimum
+  const extraMin = () => mwOn("extra"); // the shopping, pets & extras line minimum
   // the least a student can spend: every minimum in the 4 rules plus eating out. If that's more than take-home pay,
   // they're living beyond their means and the gap goes on a credit card.
   // the minimum for one budget line, shown next to its box (the same minimums the budget checks)
-  const budMinOf = (q, k) => NEED_KEYS.includes(k) ? (q.mins && q.mins[k]) || 0 : k === "loan" ? q.payment || 0 : k === "save" ? q.saveMin || 0 : k === "ef" ? q.efMin || 0 : k === "eat" ? eatMin() : k === "subs" ? subsMin() : k === "fun" ? eventsMin() : 0;
-  const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + eatMin() + subsMin() + eventsMin()) * 100) / 100;
+  const budMinOf = (q, k) => NEED_KEYS.includes(k) ? (q.mins && q.mins[k]) || 0 : k === "loan" ? q.payment || 0 : k === "save" ? q.saveMin || 0 : k === "ef" ? q.efMin || 0 : k === "eat" ? eatAll() : k === "subs" ? subsMin() : k === "fun" ? funMin() : k === "extra" ? extraMin() : 0;
+  const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + eatAll() + subsMin() + funMin() + extraMin()) * 100) / 100;
   const budShort = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100);
   const CARD_APR = 0.24, CARD_LIMIT = 10000; // credit card interest and limit (limit in today's dollars, grows with prices)
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
     { const over = Math.round((budTotal(budVals(S.answers[q.id])) - Math.max(q.takeHome, budFloor(q))) * 100) / 100; // can't plan to spend money you don't have
       if (over < -0.005 && !budShort(q)) m.push(`You still have ${money(-over)} left to give a job. Add it to a line (like savings) so "Left to give a job" is $0.00.`);
       if (over > 0.005) m.push(`Your budget adds up to ${money(over)} more than ${budShort(q) ? "your minimums" : "you take home"}. Lower a line (savings too) so the total is no more than ${money(Math.max(q.takeHome, budFloor(q)))}.`); }
-    if (eatMin() && budVals(S.answers[q.id]).eat < eatMin()) m.push(`${outWhat().replace(/^./, (c) => c.toUpperCase())} cost about ${money0(eatMin())} a month, so your eating out & drinks line must be at least ${money0(eatMin())}.`);
-    if (eventsMin() && budVals(S.answers[q.id]).fun < eventsMin()) m.push(`The sporting events and concerts you picked cost about ${money0(eventsYear())} a year, so your entertainment & hobbies line must be at least ${money0(eventsMin())} a month.`);
+    if (eatAll() && budVals(S.answers[q.id]).eat < eatAll()) m.push(`The eating out, drinks${mwOn("eat") ? ", and delivery" : ""} you picked cost about ${money0(eatAll())} a month, so your eating out, drinks & delivery line must be at least ${money0(eatAll())}.`);
+    if (funMin() && budVals(S.answers[q.id]).fun < funMin()) m.push(`The events and fun you picked cost about ${money0(funMin())} a month, so your entertainment & hobbies line must be at least ${money0(funMin())}.`);
+    if (extraMin() && budVals(S.answers[q.id]).extra < extraMin()) m.push(`Your pet, shopping, personal care, and phone picks cost about ${money0(extraMin())} a month, so your shopping, pets & extras line must be at least ${money0(extraMin())}.`);
     if (subsMin() && budVals(S.answers[q.id]).subs < subsMin() - 0.005) m.push(`The subscriptions you picked cost ${money(subsMin())} a month, so your subscriptions line must be at least ${money(subsMin())}.`);
     return m.length ? m : null; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
@@ -1336,7 +1367,7 @@
   // Retirement Day net worth (your half if married) with the choices as they stand now, cached until something changes
   const dcCache = { key: "", nw: 0 };
   function debtCheck() {
-    const k = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts]);
+    const k = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts, S.mw]);
     if (dcCache.key !== k) { const r = lifeResult(); dcCache.key = k; dcCache.nw = r ? netWorth(r).nw : 0; }
     return dcCache.nw;
   }
@@ -1549,7 +1580,7 @@
   function renderRet() {
     const box = $("retBox"); if (!box) return;
     if (!(S && S.started)) { box.hidden = true; return; }
-    const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts]);
+    const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts, S.mw]);
     let LR = retCache.key === key ? retCache.LR : null;
     if (!LR) { try { LR = lifeResult(); } catch (e) { LR = null; } retCache.key = key; retCache.LR = LR; }
     if (!LR) { box.hidden = true; return; }
@@ -1571,7 +1602,7 @@
   // for anyone who ends up a multimillionaire on Retirement Day
   let multiThrown = false;
   function multiBanner() {
-    const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts]);
+    const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts, S.mw]);
     let LR = retCache.key === key ? retCache.LR : null;
     if (!LR) { try { LR = lifeResult(); } catch (e) { LR = null; } retCache.key = key; retCache.LR = LR; }
     let nw = null, hh = false, both = null;
@@ -1747,11 +1778,11 @@
   function keyBlock(q) {
     if (q.type === "budget") {
       const rules = budRules(q, S.answers[q.id]);
-      const m = q.mins, base = NEED_KEYS.reduce((t, k) => t + (m[k] || 0), 0) + q.payment + (q.saveMin || 0) + (q.efMin || 0) + eatMin() + subsMin();
-      const short = budShort(q), keySave = short ? (q.saveMin || 0) : Math.round(Math.max(q.saveMin || 0, Math.min(q.saveGoal || 0, q.takeHome - base - eventsMin())) * 100) / 100; // save 10% when it fits
-      const fun = short ? eventsMin() : Math.round((q.takeHome - base - keySave + (q.saveMin || 0)) * 100) / 100;
+      const m = q.mins, base = NEED_KEYS.reduce((t, k) => t + (m[k] || 0), 0) + q.payment + (q.saveMin || 0) + (q.efMin || 0) + eatAll() + subsMin() + extraMin();
+      const short = budShort(q), keySave = short ? (q.saveMin || 0) : Math.round(Math.max(q.saveMin || 0, Math.min(q.saveGoal || 0, q.takeHome - base - funMin())) * 100) / 100; // save 10% when it fits
+      const fun = short ? funMin() : Math.round((q.takeHome - base - keySave + (q.saveMin || 0)) * 100) / 100;
       return `<div class="ans-key no-print"><p><strong>Your budget:</strong></p><ul>${rules.map((r) => `<li>${r.ok ? "✓" : "✗"} ${r.text} (${r.pts} pt${r.pts === 1 ? "" : "s"})</li>`).join("")}</ul>
-        <p><strong>One budget that works:</strong> ${NEED_KEYS.map((k) => `${NEED_NAMES[k]} ${money(m[k] || 0)}`).join(", ")}, student loan ${money(q.payment)}, savings &amp; investing ${money(keySave)}, emergency fund ${money(q.efMin || 0)}, eating out &amp; drinks ${money(eatMin())}, subscriptions ${money(subsMin())}, entertainment &amp; hobbies ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out and buying drinks less often is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
+        <p><strong>One budget that works:</strong> ${NEED_KEYS.map((k) => `${NEED_NAMES[k]} ${money(m[k] || 0)}`).join(", ")}, student loan ${money(q.payment)}, savings &amp; investing ${money(keySave)}, emergency fund ${money(q.efMin || 0)}, eating out, drinks &amp; delivery ${money(eatAll())}, subscriptions ${money(subsMin())}, shopping, pets &amp; extras ${money(extraMin())}, entertainment &amp; hobbies ${money(fun)} = ${money(short ? budFloor(q) : q.takeHome)}. ${short ? `That's ${money(short)} more than you take home, so it goes on a credit card. Eating out and buying drinks less often is the fastest way to live within your means.` : "Moving some of the wants money to your loan or your 401k makes you debt-free — and rich — sooner."}</p></div>`;
     }
     const work = q.type === "mc" ? `<p>${q.explain}</p>` : `<ul>${q.work.map((w) => `<li>${w}</li>`).join("")}</ul>`;
     return `<div class="ans-key no-print"><p><strong>Correct answer:</strong> ${correctShown(q)}${earned(q) < q.points ? (isRight(q, S.answers[q.id]) ? ` <span class="muted">(you got it after a wrong check, so it earned ${Math.round(CFG.secondTryCredit * 100)}% credit)</span>` : ` <span class="muted">(you answered ${shownAnswer(q, S.answers[q.id])}${partialOf(q, S.answers[q.id]).why ? `: partial credit, ${partialOf(q, S.answers[q.id]).why}` : ""})</span>`) : ""}</p>${work}</div>`;
@@ -3066,11 +3097,11 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     try { build(); } catch (e) { return null; }
     const q = (Q || []).find((x) => x.type === "budget"); if (!q || !q.takeHome) return null;
     const fixed = Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + (q.payment || 0) + (q.saveMin || 0) + (q.efMin || 0);
-    const spare = Math.max(0, Math.floor(q.takeHome - fixed)), wants = Math.round((eatMin() + subsMin() + eventsMin()) * 100) / 100;
+    const spare = Math.max(0, Math.floor(q.takeHome - fixed)), wants = Math.round((eatAll() + subsMin() + funMin() + extraMin()) * 100) / 100;
     const goal = Math.ceil(q.takeHome * ((window.EXAM_BUDGET_RULES || {}).saveShare || 0.1));
     return { spare, wants, over: wants > spare + 0.005, goal, low: wants > spare - goal + 0.005 };
   }
-  const wantsTooMuch = (f) => `💳 <strong>You can't afford all of these.</strong> Your eating out, drinks, subscriptions, and events cost about <strong>${money(f.wants)} a month</strong>, but after your needs, student loan, and emergency fund, your pay leaves only about <strong>${money0(f.spare)} a month</strong> for wants. <strong>You must reduce your choices:</strong> uncheck some subscriptions, or pick less eating out, fewer drinks, or fewer events, until it's ${money0(f.spare)} or less.`;
+  const wantsTooMuch = (f) => `💳 <strong>You can't afford all of these.</strong> All the wants you picked (eating out, drinks, subscriptions, events, and more wants) cost about <strong>${money(f.wants)} a month</strong>, but after your needs, student loan, and emergency fund, your pay leaves only about <strong>${money0(f.spare)} a month</strong> for wants. <strong>You must reduce your choices:</strong> uncheck some subscriptions, or pick less eating out, fewer drinks, fewer events, or fewer of the more wants, until it's ${money0(f.spare)} or less.`;
   function renderWants() {
     const el = $("wantsMsg"); if (!el) return;
     const f = wantsFit();
@@ -3099,6 +3130,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 4 && S.drinks == null) return "Choose how many drinks a week you'll buy out (coffee, a refresher, and so on).";
     if (n === 4 && $("sportsIn") && S.sports == null) return "Choose how many sporting events you'd like to go to a year.";
     if (n === 4 && $("concertsIn") && S.concerts == null) return "Choose how many concerts you'd like to go to a year.";
+    if (n === 4 && $("mwPet")) { const k = MW_KEYS.find((x) => mw(x) == null); if (k) return { pet: "Choose whether you want a pet.", delivery: "Choose how many times a month you'll order food delivery.", rides: "Choose how many rideshares you'll take a month.", games: "Choose how much you'll spend on video games.", shop: "Choose how much you'll spend on shopping beyond the basics.", care: "Choose how much you'll spend on personal care extras.", phone: "Choose how often you'll get a new phone.", out: "Choose how many times a month you'll go out.", dates: "Choose how many dates a month." }[k]; }
     if (n === 4 && $("wantsMsg")) { const f = wantsFit(); if (f && f.over) { renderWants(); return `You can't afford all of these: they cost about ${money(f.wants)} a month, and you have only about ${money0(f.spare)} a month for wants. Reduce your choices to go on.`; } }
     if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
     if (n === 5 && $("ackTabs") && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
@@ -3147,7 +3179,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     }
     if (PAGE_DAY === 2) { // Day 2 doesn't use Day 1's setup (career, retirement age, style): fill in defaults so the questions can be built
       if (!S.career || (S.career === "custom" && !((S.custom && S.custom.title) || "").trim())) S.career = careerOf().id; // a random career for each student (never shown on Day 2), so salaries and loans differ from student to student
-      S.retireAge = S.retireAge || 67; if (!styleOf()) S.style = ((window.EXAM_STYLES || [])[0] || {}).key; if (S.eatOut == null) S.eatOut = 0; if (S.drinks == null) S.drinks = 0; if (S.sports == null) S.sports = 0; if (S.concerts == null) S.concerts = 0;
+      S.retireAge = S.retireAge || 67; if (!styleOf()) S.style = ((window.EXAM_STYLES || [])[0] || {}).key; if (S.eatOut == null) S.eatOut = 0; if (S.drinks == null) S.drinks = 0; if (S.sports == null) S.sports = 0; if (S.concerts == null) S.concerts = 0; S.mw = Object.assign({ pet: "none", phone: "keep" }, S.mw || {}); MW_KEYS.forEach((k) => { if (S.mw[k] == null) S.mw[k] = 0; });
     }
     if (!S.career) { $("startMsg").hidden = false; $("startMsg").textContent = "Pick the career you want to start your journey with."; return; }
     if (!S.retireAge) { $("startMsg").hidden = false; $("startMsg").textContent = "Choose the age you want to retire (55–71)."; return; }
@@ -3401,6 +3433,16 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       sel.addEventListener("change", (e) => { S[key] = e.target.value === "" ? null : Number(e.target.value); save(); show(); renderWants(); });
       show();
     });
+    // more wants: each answer adds to a budget line minimum (see mwParts)
+    const mwNote = () => { if (!$("mwNote")) return; const p = mwParts(), t = p.reduce((s, x) => s + x[2], 0); $("mwNote").innerHTML = MW_KEYS.some((k) => mw(k) == null) ? "" : t ? `These add about <strong>${money0(t)} a month</strong>: ${p.map((x) => `${x[1]} ${money0(x[2])}`).join(", ")}. You'll see them in your budget later.` : "None of these: $0 a month. That leaves more of your money for other things."; };
+    const MW_IDS = { pet: "mwPet", delivery: "mwDelivery", rides: "mwRides", games: "mwGames", shop: "mwShop", care: "mwCare", phone: "mwPhone", out: "mwOut", dates: "mwDates" };
+    MW_KEYS.forEach((k) => {
+      const sel = $(MW_IDS[k]); if (!sel) return;
+      if (mw(k) != null) sel.value = String(mw(k));
+      if (S.started) sel.disabled = true;
+      sel.addEventListener("change", (e) => { const v = e.target.value; S.mw = Object.assign({}, S.mw || {}); S.mw[k] = v === "" ? null : (k === "pet" || k === "phone" ? v : Number(v)); save(); mwNote(); renderWants(); });
+    });
+    mwNote();
     // subscriptions picker: each one checked adds its price to the subscriptions line minimum in the budget
     if ($("subsGrid")) {
       $("subsGrid").innerHTML = (window.EXAM_SUBS || []).map((x) => `<label class="subs-pick"><input type="checkbox" value="${x.id}"${((S.subs || []).includes(x.id)) ? " checked" : ""}${S.started ? " disabled" : ""}> ${esc(x.name)} <span class="muted">${money(x.price)}/month</span></label>`).join("");
