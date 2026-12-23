@@ -258,10 +258,11 @@ window.EXAM_NEEDS = (take, B, room) => {
 //   insurance: minimum car insurance for a 20-year-old in Illinois (about $130 a month) plus renters insurance
 //     (about $14 a month, the NAIC average via the Insurance Information Institute, 2026), rounded to $145.
 //     Homeowners insurance is part of the cost of owning a home in the housing choice.
-//   phone: a phone plan plus a share of home internet
+//   phone: a phone plan plus home internet, about $150 a month (2026: a single phone line costs about $50 to $90 a month,
+//     J.D. Power; home internet averages about $81 a month, BroadbandNow)
 // These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
 // and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
-window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 100, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
+window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 150, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
 //   clothes: clothes, shoes, haircuts, toiletries, and laundry. Households under 25 spend about $2,190 a year on apparel and
 //     personal care ($1,541 + $647, BLS Consumer Expenditure Survey 2024), about $180 a month; $120 is a basic amount for one person.
 //   yearly: costs that come once a year, saved a little each month: gifts for family and friends (about $628 a person for
