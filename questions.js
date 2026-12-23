@@ -271,6 +271,15 @@ window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 1
 // Live events, cost of one ticket (2026): a concert averages about $136 (Pollstar, North America); a pro sports game is about
 // $100 with parking and food (baseball tickets average about $38, football about $194). Spread over 12 months in the budget.
 window.EXAM_EVENTS = { sport: 100, concert: 136 };
+// More wants students pick in the setup (monthly, 2026). Pets: ASPCA yearly cost after the first year, dog $1,391 and
+// cat $1,149. Delivery: about $9.30 more than picking up the same meal (LendingTree), added to the price of a meal out.
+// Rideshare: about $20 a ride in Chicago (Uber base fare, per-mile and per-minute rates). Going out: a movie, bowling, and
+// so on, about $25 a time. Dates: about $60 each (dinner and an activity). Gen Z spends about $175 a month socializing (Self).
+// A new phone: about $960 paid over 2 years (about $40 a month), or a new one every year (about $80 a month).
+window.EXAM_MORE_WANTS = {
+  pet: { cat: 96, dog: 116 }, deliveryFee: 9.3, ride: 20, out: 25, date: 60,
+  phone: { keep: 0, two: 40, one: 80 },
+};
 window.EXAM_SUBS = [
   { id: "netflix", name: "Netflix (with ads)", price: 8.99 },
   { id: "spotify", name: "Spotify Premium", price: 12.99 },
