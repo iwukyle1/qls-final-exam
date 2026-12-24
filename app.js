@@ -444,7 +444,9 @@
     if (subsMin() && budVals(S.answers[q.id]).subs < subsMin() - 0.005) m.push(`The subscriptions you picked cost ${money(subsMin())} a month, so your subscriptions line must be at least ${money(subsMin())}.`);
     return m.length ? m : null; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
-    return m ? `<div class="msg error bud-gate">🚧 <strong>You can't go on yet.</strong> Every minimum must be met, and every dollar needs a job (\"Left to give a job\" must be $0.00). ${m.map(esc).join(" ")}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
+    return m ? `<div class="msg error bud-gate">${budWhyHTML(m)}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
+  // why the student can't leave the budget page yet, as a list of what to fix
+  const budWhyHTML = (m) => `🚧 <strong>You can't go to the next page yet. Here's why:</strong><ul class="bud-why">${m.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>Every minimum must be met, and every dollar needs a job ("Left to give a job" must be $0.00).`;
   // a life choice sent the student here to fix their budget: a button back to that choice
   function budReturnHTML() {
     const c = S.returnTo && CHOICES.find((x) => x.id === S.returnTo);
@@ -1602,7 +1604,8 @@
     $("retNote").innerHTML = `At age ${L.R}${hh && nw > 0 ? ` · your half · <strong>together: ${money0(Math.round(both))}</strong>` : hh ? " · your half" : ""}${nw < 0 ? " · in debt" : ""}`;
     const top = hh ? both : nw;
     const anyLocked = Object.keys((S.choices && S.choices.final) || {}).length > 0; // cheer only once real choices are in
-    if (PAGE_DAY === 1 && !S.locked && anyLocked) {
+    const atEnd = STEPS.length > 0 && STEPS[stepIdx()] && STEPS[stepIdx()].kind === "day1"; // no congratulations until the last page
+    if (PAGE_DAY === 1 && !S.locked && anyLocked && atEnd) {
       S.cheered = S.cheered || {};
       const who = hh ? "You and your spouse" : "You";
       if (top >= 2e6 && !S.cheered.m2) { S.cheered.m2 = S.cheered.m1 = 1; save(); cheer(`🎉 Congratulations! ${who} became ${hh ? "<strong>multimillionaires</strong>" : "a <strong>multimillionaire</strong>"}: ${money0(Math.round(top))} on Retirement Day!`); }
@@ -2160,7 +2163,7 @@ ${d1Rows}
   function stepRemind() {
     const s = STEPS[stepIdx()]; if (!s) return false;
     let msg = "";
-    if (s.kind === "q" && !answered(s.q)) msg = isD1Q(s.q) ? "⚠️ <strong>Fill in your budget before you move on.</strong> It's the one graded question on Day 1." : "⚠️ <strong>You haven't answered this question yet.</strong> Answer it, then press Next. To skip it for now, press Next again: you can come back to it from the menu.";
+    if (s.kind === "q" && !answered(s.q)) msg = isD1Q(s.q) ? "⚠️ <strong>You can't go to the next page yet: your budget is blank.</strong> Type an amount in each box. Every box shows the least it can be, and \"Left to give a job\" must reach $0.00. It's the one graded question on Day 1." : "⚠️ <strong>You haven't answered this question yet.</strong> Answer it, then press Next. To skip it for now, press Next again: you can come back to it from the menu.";
     else if (s.kind === "lc" && !lcDone(s.c)) msg = document.querySelector(`#lc-${s.id} [data-final]`) ? "⚠️ <strong>Lock in your choice before you move on:</strong> press <strong>🔒 Make this my final choice</strong>. Each life choice you lock in is worth 1 point." : "⚠️ <strong>Make your choice and lock it in before you move on.</strong> Each life choice you lock in is worth 1 point.";
     if (PAGE_DAY === 1) { stepWarn(msg); return !!msg; } // Day 1: no skipping ahead until this step is done (Back still works)
     const key = s.id + "|" + msg; // a new reminder (like "now lock it in") shows even after an earlier one
@@ -2184,6 +2187,7 @@ ${d1Rows}
     if (b >= 0 && S.stepAt !== STEPS[b].id) { S.stepAt = STEPS[b].id; save(); applyStep(true); }
     const q = Q.find((x) => x.type === "budget"), live = q && $("budlive-" + q.id);
     if (live) { live.innerHTML = budgetLive(q); const g = live.querySelector(".bud-gate"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    const m = budMinMiss(); if (m) stepWarn(budWhyHTML(m)); // the same reasons right above the Next button
   }
   document.addEventListener("click", (e) => {
     if (!stepMode()) return;
