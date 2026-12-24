@@ -1584,6 +1584,11 @@
   function renderRet() {
     const box = $("retBox"); if (!box) return;
     if (!(S && S.started)) { box.hidden = true; return; }
+    // until the budget is filled in, we don't know how much the student will invest, so the estimate stays at $0
+    const bq = Q.find((x) => x.type === "budget");
+    if (bq && !S.locked && (!(budTotal(budVals(S.answers[bq.id])) > 0) || budMinMiss())) {
+      box.hidden = false; $("retAmt").textContent = "$0"; $("retNote").textContent = "Finish your budget first"; return;
+    }
     const key = JSON.stringify([S.choices, S.answers, S.career, S.retireAge, S.style, S.city, S.eatOut, S.drinks, S.subs, S.sports, S.concerts, S.mw]);
     let LR = retCache.key === key ? retCache.LR : null;
     if (!LR) { try { LR = lifeResult(); } catch (e) { LR = null; } retCache.key = key; retCache.LR = LR; }
