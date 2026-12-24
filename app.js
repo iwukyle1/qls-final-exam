@@ -2012,7 +2012,9 @@ ${d1Rows}
   // Day 1 goes in order of age: the budget (your plan for life) first, then each life choice at the age it happens.
   // Ages come from the career only (when training ends and the standard 10-year loan payoff), so the order never
   // changes while a student works. Choices whose age the student picks (marriage, kids) use the usual ages.
-  const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_parents", "lc_roth", "lc_match", "lc_efund", "lc_pension", "lc_cards", "lc_bet", "lc_home", "lc_vacation", "lc_payoff", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  // Same-age order tells a life story: your first job and its benefits (union, health plan, pension, 401(k)), then where
+  // you live, then your money habits (credit card, paying off debt, emergency fund), then fun (vacations, betting).
+  const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_home", "lc_cards", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
   function d1Age(c) {
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
     const A = { lc_hustle: 18, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
