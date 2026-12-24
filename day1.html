@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Multimillionaire Journey — QLS Final Exam · Day 1</title>
-<link rel="stylesheet" href="style.css?v=76">
+<link rel="stylesheet" href="style.css?v=77">
 <script src="lang.js?v=2"></script>
 </head>
 <body>
@@ -92,6 +92,8 @@
     <p id="retireNote" class="muted small retire-note"></p>
     <p><strong>Pick your investment style.</strong> Each money expert invests your 401(k) differently. Your pick sets how fast your retirement savings grow for the whole exam, and you can't change it after you start.</p>
     <div id="styleGrid" class="lc-options style-grid" role="radiogroup" aria-label="Investment style"></div>
+    <p><label><strong>At what age do you want your first car of your own?</strong> <select id="carAgeIn"><option value="">Choose…</option></select></label></p>
+    <p id="carNote" class="muted small"></p>
     <p><strong>Which subscriptions will you pay for every month?</strong> Check all that you want. Each one adds to your budget.</p>
     <div id="subsGrid" class="subs-grid"></div>
     <p id="subsNote" class="muted small"></p>
@@ -99,6 +101,13 @@
     <p id="sportsNote" class="muted small"></p>
     <p><label><strong>How many concerts would you like to go to a year?</strong> <select id="concertsIn"><option value="">Choose…</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option></select></label></p>
     <p id="concertsNote" class="muted small"></p>
+    <p><strong>How often do you want to take each kind of vacation?</strong> Your own trips are paid for from the entertainment &amp; hobbies line of your budget.</p>
+    <div class="vac-setup">
+      <label>🏡 Staycation (day trips and eating out near home) <select id="vacStayIn"></select></label>
+      <label>🇺🇸 A week-long trip in the U.S. <select id="vacUSIn"></select></label>
+      <label>🌍 A week-long trip abroad <select id="vacIntlIn"></select></label>
+    </div>
+    <p id="vacNote" class="muted small"></p>
     <p><label><strong>How many times a week do you want to eat out?</strong> (restaurants, fast food, takeout, delivery) <select id="eatOutIn"><option value="">Choose…</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>10</option><option>14</option></select></label></p>
     <p id="eatOutNote" class="muted small"></p>
     <p><label><strong>How many times a week will you buy a coffee, refresher, or other drink?</strong> (Starbucks, Dunkin', McDonald's, 7 Brew, and so on) <select id="drinksIn"><option value="">Choose…</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>10</option><option>14</option></select></label></p>
@@ -357,8 +366,8 @@
 <script src="ooh.js?v=1"></script>
 <script src="ooh-outlook.js?v=1"></script>
 <script src="calc.js?v=4"></script>
-<script src="questions.js?v=106"></script>
-<script src="app.js?v=203"></script>
+<script src="questions.js?v=107"></script>
+<script src="app.js?v=204"></script>
 <script src="terms.js?v=1"></script>
 </body>
 </html>
