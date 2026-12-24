@@ -937,3 +937,19 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .subs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin: 6px 0; }
 .subs-pick { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; cursor: pointer; }
 .subs-pick input { width: 18px; height: 18px; }
+
+/* compact top bar: smaller numbers, buttons, and road map so it takes less of the screen */
+.budget { padding: 8px 18px; }
+.budget .budget-row { gap: 18px; }
+.budget .label { font-size: .68rem; }
+.budget .amt { font-size: 1.15rem; }
+.budget .ef-note { font-size: .7rem; }
+.budget .bar-right .btn { padding: 4px 10px; font-size: .85rem; }
+.budget .road { margin: 4px 0 0; }
+.budget .road::before { top: 14px; }
+.budget .stop .dot { width: 30px; height: 30px; font-size: .9rem; border-width: 2px; }
+.budget .stop.here .dot { transform: scale(1.1); box-shadow: 0 0 0 3px rgba(242, 182, 50, .3); }
+.budget .stop .stop-age { font-size: .64rem; margin-top: 1px; }
+.budget .stop .stop-name { font-size: .64rem; }
+.budget .meter { height: 6px; margin-top: 4px; }
+html { scroll-padding-top: 140px; }
