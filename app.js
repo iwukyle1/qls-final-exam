@@ -315,7 +315,7 @@
   const BUD = [
     ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation (gas, upkeep, fares)"], ["insurance", "🛡️ Car & renters insurance"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
     ["clothes", "👕 Clothes & personal care"], ["yearly", "🗓️ Once-a-year costs (gifts, car registration, new phone)"],
-    ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["ef", "🛟 Emergency fund"],
+    ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["ef", "🛟 Emergency fund"], ["big", "🏡 Saving for a big purchase (house down payment, car)"],
     ["eat", "🍔 Eating out, drinks & delivery"], ["subs", "📺 Subscriptions"], ["extra", "🛍️ Shopping, pets & extras"], ["fun", "🎉 Entertainment & hobbies"],
   ];
   const NEED_KEYS = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], WANT_KEYS = ["eat", "subs", "extra", "fun"];
@@ -348,7 +348,7 @@
     const q = Q.find((x) => x.type === "budget"); if (!q) return { take: 0, loan: 0, save: 0, ef: 0, exp: 0 };
     const mins = Object.values(q.mins || {}).reduce((t, x) => t + x, 0), a = S.answers[q.id], v = budVals(a), has = budTotal(v) > 0;
     const loan = has ? Math.max(v.loan, q.payment) : q.payment;
-    let save = has ? Math.max(0, v.save) : (q.saveGoal != null ? Math.min(q.saveGoal, Math.max(0, q.takeHome - budFloor(q))) : q.saveMin), ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
+    let save = has ? Math.max(0, v.save) + Math.max(0, v.big || 0) : (q.saveGoal != null ? Math.min(q.saveGoal, Math.max(0, q.takeHome - budFloor(q))) : q.saveMin), ef = has ? Math.max(0, v.ef || 0) : q.efMin || 0;
     // never plan with money the student doesn't have: a budget over take-home pay is cut from savings first, then the emergency fund
     const extra = has ? budTotal(v) - Math.max(q.takeHome, budFloor(q)) : 0;
     if (extra > 0.005) { const cs = Math.min(extra, Math.max(0, save - (q.saveMin || 0))); save -= cs; ef = Math.max(q.efMin || 0, ef - (extra - cs)); }
@@ -367,12 +367,12 @@
   const budPct = (q, k) => { const v = budVals(S.answers[q.id]); return v[k] > 0 && q.takeHome > 0 ? `${(v[k] / q.takeHome * 100).toFixed(1)}%` : ""; };
   function budGroups(q) {
     const v = budVals(S.answers[q.id]), T = q.takeHome || 1, p = (x) => (x / T * 100).toFixed(1) + "%";
-    const needs = NEED_KEYS.reduce((t, k) => t + (v[k] || 0), 0), wants = WANT_KEYS.reduce((t, k) => t + (v[k] || 0), 0), save = v.loan + v.save + (v.ef || 0);
+    const needs = NEED_KEYS.reduce((t, k) => t + (v[k] || 0), 0), wants = WANT_KEYS.reduce((t, k) => t + (v[k] || 0), 0), save = v.loan + v.save + (v.ef || 0) + (v.big || 0);
     if (!budTotal(v)) return "";
     return `<table class="bud-groups"><thead><tr><th>Of your take-home pay</th><th>You</th><th>50/30/20 guide</th></tr></thead><tbody>
       <tr><td>🏠 Needs (rent, food, transportation, insurance, phone, health care, clothes, once-a-year costs)</td><td><strong>${p(needs)}</strong></td><td>50%</td></tr>
       <tr><td>🎉 Wants (eating out, subscriptions, entertainment)</td><td><strong>${p(wants)}</strong></td><td>30%</td></tr>
-      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table><p class="muted small">The 50/30/20 split is only a guide. To go on, you only need the minimums in the 4 rules, plus enough for the eating out, drinks, and subscriptions you picked.</p>`;
+      <tr><td>📈 Savings &amp; debt (loan + saving + emergency fund + big purchase)</td><td><strong>${p(save)}</strong></td><td>20%</td></tr></tbody></table><p class="muted small">The 50/30/20 split is only a guide. To go on, you only need the minimums in the 4 rules, plus enough for the eating out, drinks, and subscriptions you picked.</p>`;
   }
   // Question 7 gate: students can't move past the budget question until every minimum is met
   // (each need, the loan payment, savings & investing, the emergency fund, and enough wants to cover eating out)
@@ -456,8 +456,12 @@
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
     const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
-    const lowSave = q.saveGoal && budTotal(v) > 0 && v.save < q.saveGoal - 0.005 ? `<div class="msg bud-lowsave">⚠️ <strong>You're living above your means.</strong> You're saving ${money(Math.max(0, v.save))} a month, less than 10% of your take-home pay (${money(q.saveGoal)}). Saving less now means less money in your 401(k) on Retirement Day. You can still go on.</div>` : "";
-    return budReturnHTML() + budGateHTML() + over + lowSave + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
+    const saveAll = Math.max(0, v.save) + Math.max(0, v.big || 0);
+    // saving for a big purchase: what it grows to in a high-yield savings account (about 3.5% a year)
+    const bigFV = (yrs) => { const r = 0.035 / 12, n = yrs * 12; return v.big * ((Math.pow(1 + r, n) - 1) / r); };
+    const bigP = (v.big || 0) > 0 ? `<p class="bud-eat">🏡 <strong>Saving for a big purchase:</strong> at ${money(v.big)} a month in a high-yield savings account (about 3.5% interest), you'd have about <strong>${money0(Math.round(bigFV(2)))}</strong> in 2 years and <strong>${money0(Math.round(bigFV(5)))}</strong> in 5 years. After 5 years, that covers the down payment and closing costs (about 13%) on a home costing about ${money0(Math.round(bigFV(5) / 0.13 / 1000) * 1000)}, or a good part of a car. It counts toward your 10% savings.</p>` : "";
+    const lowSave = q.saveGoal && budTotal(v) > 0 && saveAll < q.saveGoal - 0.005 ? `<div class="msg bud-lowsave">⚠️ <strong>You're living above your means.</strong> You're saving ${money(saveAll)} a month, less than 10% of your take-home pay (${money(q.saveGoal)}). Saving less now means less money in your 401(k) on Retirement Day. You can still go on.</div>` : "";
+    return budReturnHTML() + budGateHTML() + over + lowSave + bigP + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -1702,7 +1706,7 @@
     let body = "";
     if (q.type === "budget") {
       const v = a || {};
-      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}>${k === "save" && q.saveGoal ? `<span class="bud-min">aim for ${money(q.saveGoal)} (10%)</span>` : budMinOf(q, k) > 0 ? `<span class="bud-min">at least ${money(budMinOf(q, k))}</span>` : ""}</td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${budEatHTML()}`;
+      body = `${expertsHTML(q)}<div class="bud" data-q="${q.id}"><table class="bud-table"><tbody>${BUD.map(([k, n]) => `<tr><th scope="row"><label for="bud-${q.id}-${k}">${n}</label></th><td><span class="unit">$</span><input id="bud-${q.id}-${k}" class="bud-in" data-q="${q.id}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(v[k] == null ? "" : v[k])}" ${lock ? "disabled" : ""}>${k === "big" ? `<span class="bud-min">optional</span>` : k === "save" && q.saveGoal ? `<span class="bud-min">aim for ${money(q.saveGoal)} (10%)</span>` : budMinOf(q, k) > 0 ? `<span class="bud-min">at least ${money(budMinOf(q, k))}</span>` : ""}</td><td class="bud-pct" id="budpct-${q.id}-${k}">${budPct(q, k)}</td></tr>`).join("")}</tbody></table><div class="bud-side" id="budlive-${q.id}">${budgetLive(q)}</div></div>${budEatHTML()}`;
     } else if (q.type === "mc") {
       body = `<div class="choices">${q.order.map((orig, pos) => `<label class="choice${String(a) === String(orig) ? " picked" : ""}"><input type="radio" name="q-${q.id}" value="${orig}" ${String(a) === String(orig) ? "checked" : ""} ${lock ? "disabled" : ""}><span class="letter">${LETTERS[pos]}</span><span>${q.choices[orig]}</span></label>`).join("")}</div>`;
     } else {
