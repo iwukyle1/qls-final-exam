@@ -953,3 +953,5 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 .budget .stop .stop-name { font-size: .64rem; }
 .budget .meter { height: 6px; margin-top: 4px; }
 html { scroll-padding-top: 140px; }
+.bud-why { margin: 6px 0; padding-left: 22px; }
+.bud-why li { margin: 3px 0; }
