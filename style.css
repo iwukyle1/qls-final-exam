@@ -955,3 +955,4 @@ body.zoomed > header, body.zoomed > main, body.zoomed > footer, body.zoomed > .f
 html { scroll-padding-top: 140px; }
 .bud-why { margin: 6px 0; padding-left: 22px; }
 .bud-why li { margin: 3px 0; }
+.tip-warn { display: block; margin-top: 8px; padding: 8px 12px; border-left: 4px solid var(--gold); background: #fff8e6; border-radius: 6px; }
