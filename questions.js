@@ -862,15 +862,15 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman has suggested that if you buy crypto, keep it to a small slice of a diversified portfolio, such as 1%.',
     ramsey: 'Ramsey says not to buy single stocks or crypto, and to stick with diversified mutual funds.',
     orman: 'Orman says only put money into crypto that you can afford to lose, never money you need.',
-    ask: (L) => `At 30, a coworker swears a new crypto coin will be worth 10 times as much in a year. What do you do?`,
-    story: () => `A few hyped coins and stocks soar, but most lose most of their value. This exam assumes the coin loses 80% and never comes back.`,
+    ask: (L) => `At 30, a coworker swears a crypto coin will be worth 10 times as much in a year. What do you do?<br><span class="tip-warn">⚠️ <strong>A hot tip is all luck.</strong> No one, not your coworker, not an expert, can tell you what one coin or stock will do next year. The same bet that doubles your money for one person can wipe out half of it for another, and you only find out after your money is in.</span>`,
+    story: () => `Crypto prices swing wildly: a coin can double in a year or lose most of its value. If you buy, you hold the coin for one year, then move what's left back into your index fund. Your coin follows Bitcoin's real price over a random 12-month stretch since 2014, so you won't know how it turns out until you lock in your choice.`,
     options: [
       { key: "ignore", label: "Ignore it and stick with my index fund.", eff: () => 0,
-        note: "Best choice: your plan keeps growing." },
-      { key: "small", label: (L) => `Put in ${L.m(L.at(500, 30))}, money I can afford to lose.`, eff: (L) => -L.lump(400, 30),
-        note: "A small bet limits the damage, but it still cost you." },
-      { key: "big", label: (L) => `Move ${L.m(L.at(10000, 30))} of my investments into it.`, eff: (L) => -L.lump(8000, 30),
-        note: "Worst choice: going big on a hot tip can wipe out years of saving." },
+        note: (L) => `Your plan keeps growing. ${L.tip.line} ${L.tip.g < 1 ? "You dodged that loss." : "You missed that gain, but you never risked money on a tip."}` },
+      { key: "small", label: (L) => `Put in ${L.m(L.at(500, 30))}, money I can afford to lose.`, eff: (L) => L.tipEff(500),
+        note: (L) => `${L.tip.line} Your ${L.m(L.at(500, 30))} became ${L.m(L.at(500, 30) * L.tip.g)}. ${L.tip.g > 1 ? "You got lucky this time. A small bet limits the damage if you don't." : "A small bet limits the damage, but it still cost you."}` },
+      { key: "big", label: (L) => `Move ${L.m(L.at(10000, 30))} of my investments into it.`, eff: (L) => L.tipEff(10000),
+        note: (L) => `${L.tip.line} Your ${L.m(L.at(10000, 30))} became ${L.m(L.at(10000, 30) * L.tip.g)}. ${L.tip.g > 1 ? "You got lucky this time, but a stretch like this one could just as easily have wiped out years of saving." : "Going big on a hot tip can wipe out years of saving."}` },
     ] },
   // Four experts' portfolios. Expected yearly growth = each part's long-run return × its share − fees.
   // Historical long-run returns used in this exam (with dividends/interest, before inflation):
@@ -983,3 +983,8 @@ window.EXAM_CITIES = [
   const std = "$" + window.EXAM_TAX.STD.toLocaleString("en-US");
   (window.EXAM_QUESTIONS || []).forEach((q) => ["prompt", "explain", "hint"].forEach((k) => { if (typeof q[k] === "string") q[k] = q[k].split("$16,100").join(std); }));
 })();
+
+// Crypto hot tip (life choice "A hot tip"): Bitcoin, the biggest crypto coin, on the 1st of each month from January 2014
+// (officialdata.org, USD). Each student's coin follows Bitcoin for one random 12-month stretch in this history.
+window.EXAM_CRYPTO = { name: "Bitcoin", start: [2014, 1], source: "officialdata.org Bitcoin price history (1st of each month)",
+  px: [754.22, 813.23, 567.47, 479.46, 460.97, 630.71, 638.25, 598.20, 476.25, 383.61, 325.75, 379.24, 314.25, 226.97, 260.20, 247.27, 232.08, 222.93, 258.62, 281.60, 228.12, 237.55, 325.43, 362.49, 434.33, 373.06, 435.12, 417.96, 451.88, 536.92, 676.30, 606.27, 572.30, 613.98, 729.79, 756.77, 998.33, 989.02, 1222.50, 1080.50, 1421.60, 2407.88, 2434.55, 2718.26, 4892.01, 4403.74, 6767.31, 10975.60, 13657.20, 9170.54, 10951, 6844.23, 9119.01, 7541.45, 6385.82, 7624.91, 7193.25, 6589.62, 6377.78, 4214.67, 3843.52, 3487.95, 3859.58, 4158.18, 5402.70, 8564.02, 10583.13, 10399.67, 9757.97, 8343.28, 9261.10, 7424.29, 7200.17, 9392.88, 8562.45, 6606.78, 8864.77, 10167.27, 9228.33, 11759.59, 11970.48, 10619.45, 13737.11, 18803, 29374.15, 33537.18, 49631.24, 59095.81, 57828.05, 36684.93, 33572.12, 39974.89, 48847.03, 48116.94, 61004.41, 57229.83, 47686.81, 38743.27, 44354.64, 46281.64, 38469.09, 29799.08, 19269.37, 23314.20, 20127.14, 19312.10, 20485.27, 16967.13, 16625.08, 23723.77, 23646.55, 28411.04, 28091.57, 26819.97, 30590.08, 29675.73, 25800.72, 27983.75, 35437.25, 38688.75, 44167.33, 43075.77, 62440.63, 69702.15, 58254.01, 67706.94, 62851.98, 65357.50, 57325.49, 60837.01, 69482.47, 97279.79, 94419.76, 100655.91, 86031.91, 85169.17, 96492.34, 105652.10, 105698.28, 113320.09, 109250.59, 118648.93, 110064.02, 86321.57, 88731.98, 76974.45, 65738.10, 68078.55, 78179, 71319.77, 60003.76, 62763.32, 77403.63, 84853.10, 78248.45, 59621.58] };
