@@ -741,6 +741,12 @@
     // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
     L.at = (amt, age) => amt * K * up(age, 18);
     L.lump = (amt, age) => (age < R ? amt * K * up(age, 18) * grow(R - age) : 0);
+    // the crypto hot tip at 30: the coin follows Bitcoin for a random 12-month stretch (this student's luck), held one
+    // year, then what's left goes back into the index fund. The change vs. leaving it in the index fund that year.
+    { const CR = window.EXAM_CRYPTO || { px: [1, 0.2], start: [2014, 1], name: "the coin" }, n = Math.max(1, CR.px.length - 12), k = Math.floor(luck("tip") * n), g = CR.px[k + 12 < CR.px.length ? k + 12 : CR.px.length - 1] / CR.px[k];
+      const mo = (j) => new Date(CR.start[0], CR.start[1] - 1 + j, 1).toLocaleString("en-US", { month: "long", year: "numeric" }), pct = Math.round((g - 1) * 100);
+      L.tip = { g, from: mo(k), to: mo(k + 12), line: `Your coin followed ${CR.name}'s real price from ${mo(k)} to ${mo(k + 12)}: ${pct >= 0 ? "up" : "down"} ${Math.abs(pct)}%.` };
+      L.tipEff = (amt) => (30 < R ? amt * K * up(30, 18) * (g - grow(1)) * grow(R - 31) : 0); }
     L.expAt = (age) => budPlan().exp * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start))); // monthly needs + wants at an age (your budget, up 3% a year)
     // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
     L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
