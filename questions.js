@@ -589,7 +589,7 @@ window.EXAM_CHOICES = [
   { id: "lc_creep", after: "s4", emoji: "🛍️", title: "Upgrade your lifestyle?",
     buffett: 'Buffett still lives in the Omaha house he bought in 1958.',
     ramsey: '“Live like no one else, so later you can live like no one else.”',
-    ask: (L) => `You've been getting raises. Your budget ${L.budAt || "from question " + L.budN} only goes up with prices (about 3% a year), so everything above that goes to investing. Do you keep living on that budget, or upgrade your lifestyle as your pay grows: a nicer apartment, a newer car, more eating out?`,
+    ask: (L) => `You've been getting raises. Your budget ${L.budAt || "from question " + L.budN} only goes up with prices (about 3% a year), so each raise leaves you extra money. How do you plan to spend your raises? Do you keep living on that budget and invest the extra, or upgrade your lifestyle as your pay grows: a nicer apartment, a newer car, more eating out? (Until you answer, your Retirement Day estimate counts your raises as spent.)`,
     story: (L) => `"Lifestyle creep" is when spending rises every time pay does. Each raise above 3% a year is money you could invest; spending it means less invested, less employer match (if you drop below the match), and less growth.`,
     options: [
       { key: "keep", label: "Keep my budget. Invest my raises.", eff: () => 0,
