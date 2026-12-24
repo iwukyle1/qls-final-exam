@@ -1651,7 +1651,7 @@
     box.hidden = false;
     let age = 18;
     if (S.locked) age = L.R;
-    else if (stepMode() && STEPS.length) { const s = STEPS[stepIdx()], sec = SECTIONS.find((x) => x.id === s.sec); age = s.kind === "end" ? L.R : LC_AGE[s.id] || (sec && sec.age) || 18; }
+    else if (stepMode() && STEPS.length) { const s = STEPS[stepIdx()], sec = SECTIONS.find((x) => x.id === s.sec); age = s.kind === "end" || s.kind === "day1" ? L.R : LC_AGE[s.id] || s.age || (sec && sec.age) || 18; } // the end of Day 1 shows Retirement Day
     else age = L.R;
     const bal = L.efBal(age);
     $("efAmt").textContent = money0(Math.round(bal));
