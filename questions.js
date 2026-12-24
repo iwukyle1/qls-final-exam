@@ -262,7 +262,12 @@ window.EXAM_NEEDS = (take, B, room) => {
 //     J.D. Power; home internet averages about $81 a month, BroadbandNow)
 // These grow with inflation (data.js). If a career's take-home pay can't cover them plus the loan payment
 // and 10% savings, the needs are scaled down (more roommates, taking the bus) so the budget can still balance.
-window.EXAM_BUDGET_RULES = { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 150, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
+// Before a student's first car (they pick the age in setup): transportation is public transit and rideshares and
+// insurance is renters insurance only.
+//   noCarTransport: a CTA/Pace 30-day pass ($85 in 2026, up from $75) plus 2 rideshares a month for trips transit can't
+//     cover (about $20 each) = $125
+//   renters: renters insurance, about $15 a month (MoneyGeek 2026 national average; Bankrate/III about $14)
+window.EXAM_BUDGET_RULES = { noCarTransport: 125, renters: 15, rent: 1100, food: 400, transport: 220, insurance: 145, phone: 150, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
 //   clothes: clothes, shoes, haircuts, toiletries, and laundry. Households under 25 spend about $2,190 a year on apparel and
 //     personal care ($1,541 + $647, BLS Consumer Expenditure Survey 2024), about $180 a month; $120 is a basic amount for one person.
 //   yearly: costs that come once a year, saved a little each month: gifts for family and friends (about $628 a person for
@@ -365,20 +370,25 @@ window.EXAM_SECTIONS = [
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
         const keys = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
         const room = F.takeHome - F.payment - saveGoal - efMin, scale = Math.min(1, room / need0), tight = scale < 1;
+        // no car of your own yet (the student picked a later age, or never): transit + rideshares, and renters insurance only
+        const noCar = !!(R.car && R.car.noCar);
         const B = {}; keys.forEach((k) => (B[k] = Math.floor((B0[k] * K * scale * (k === "rent" ? R.rentF || 1 : R.goodsF || 1)) / 10) * 10));
         // needs should come to about half of take-home pay (the 50/30/20 guide): housing makes up the difference,
         // so people who earn more rent a nicer place (their own apartment instead of a shared one)
         const rent0 = B.rent; if (!tight) Object.assign(B, window.EXAM_NEEDS(F.takeHome, B, room));
         const nicer = B.rent > rent0;
+        // no car of your own yet: transit + rideshares and renters insurance only, so the budget really costs less
+        // (rounded to $5 since these lines are small); the other needs stay the same as with a car
+        if (noCar) ["transport", "insurance"].forEach((k) => { const x = (k === "transport" ? B0.noCarTransport || 125 : B0.renters || 15) * K * scale * (R.goodsF || 1); B[k] = Math.round(x / 5) * 5; });
         return {
           prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong> (after taxes and ${R.money(F.health.total)} for health &amp; dental insurance). Follow all 4 rules:
             <ol class="bud-rules">
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
-              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, transportation (gas, upkeep, fares) at least ${R.money(B.transport)}, car &amp; renters insurance at least ${R.money(B.insurance)}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}, clothes &amp; personal care (haircuts, toiletries, laundry) at least ${R.money(B.clothes)}, and once-a-year costs saved monthly (gifts &amp; holidays, car registration, a new phone) at least ${R.money(B.yearly)}.${tight ? `<br><span class="bud-warn">⚠️ <strong>You can't afford the real cost of living in ${R.city || "Chicago, IL"} with this job.</strong> Your needs are cut to fit your pay: more roommates, the bus, and no extras.</span>` : nicer ? ` <em>(Real costs in ${R.city || "Chicago, IL"} for your pay: needs come to about half of your take-home pay, the 50/30/20 guide. The more you earn, the nicer the place you can afford.)</em>` : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}, food at least ${R.money(B.food)}, ${noCar ? `transportation (a public transit pass and rideshares${R.car.never ? ", since you won't own a car" : `, until you get your first car at ${R.car.age}`}) at least ${R.money(B.transport)}, renters insurance at least ${R.money(B.insurance)}` : `transportation (gas, upkeep, fares) at least ${R.money(B.transport)}, car &amp; renters insurance at least ${R.money(B.insurance)}`}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}, clothes &amp; personal care (haircuts, toiletries, laundry) at least ${R.money(B.clothes)}, and once-a-year costs saved monthly (gifts &amp; holidays, car registration, a new phone) at least ${R.money(B.yearly)}.${tight ? `<br><span class="bud-warn">⚠️ <strong>You can't afford the real cost of living in ${R.city || "Chicago, IL"} with this job.</strong> Your needs are cut to fit your pay: more roommates, the bus, and no extras.</span>` : nicer ? ` <em>(Real costs in ${R.city || "Chicago, IL"} for your pay: needs come to about half of your take-home pay, the 50/30/20 guide. The more you earn, the nicer the place you can afford.)</em>` : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
               <li><strong>Save:</strong> your emergency fund at least ${R.money(efMin)} (5%). For savings &amp; investing, aim for at least ${R.money(saveGoal)} (10%). You can save less, even $0, but saving less than 10% means you're living above your means. You can also save for a big purchase, like a house down payment or a car; it counts toward your 10%.</li>
             </ol>
-            <p class="small">🎉 <strong>Wants:</strong> your eating out &amp; drinks line has to cover the meals and drinks out you picked, and your subscriptions line has to cover the subscriptions you picked. Entertainment &amp; hobbies is up to you.</p>
+            <p class="small">🎉 <strong>Wants:</strong> your eating out &amp; drinks line has to cover the meals and drinks out you picked, and your subscriptions line has to cover the subscriptions you picked, and your entertainment &amp; hobbies line has to cover the events and vacations you picked. Beyond that, how much you spend on entertainment &amp; hobbies is up to you.</p>
             <p class="small">🧭 <strong>This budget is your plan for life.</strong> Your loan payment, savings &amp; investing, emergency fund, and living costs (needs + wants) are used in all of your Retirement Day numbers. Paying extra on your loan gets you debt-free sooner. Once your emergency fund is full, that money gets invested.</p>`,
           takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin, saveGoal, efMin,
           mins: { rent: B.rent, food: B.food, transport: B.transport, insurance: B.insurance, phone: B.phone, health: B.health, clothes: B.clothes, yearly: B.yearly },
@@ -556,7 +566,7 @@ window.EXAM_RETIRE = {
     2018: -4.23, 2019: 31.21, 2020: 18.02, 2021: 28.47, 2022: -18.04, 2023: 26.06, 2024: 24.88, 2025: 17.78 },
 };
 window.EXAM_CHOICES = [
-  { id: "lc_vacation", after: "s1", emoji: "🏖️", title: "Vacations", vacation: true,
+  { id: "lc_vacation", after: "s1", emoji: "🏖️", title: "Vacations", vacation: true, setup: true, // asked in setup (before the budget), not as a Day 1 step
     ramsey: 'Ramsey says to pay cash for vacations by saving up for them ahead of time, never with a credit card.',
     orman: 'Orman says never put a trip on a credit card you can\'t pay off right away.',
     ask: (L) => `How often do you want to take each kind of vacation? Every trip costs money for you, your spouse if you marry, and your kids while they live at home. Trips come out of the <strong>wants</strong> in your budget (${L.m(L.bud.wants || 0)} a month now), up to about 5% of your take-home pay. The rest comes out of what you invest, so the more you (and your spouse) earn, the less trips affect your retirement.`,
@@ -663,7 +673,7 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman stresses investing early and steadily, so extra income put to work young has the most time to grow.',
     ramsey: 'Ramsey often tells people to take extra jobs and work hard for a while to get out of debt and build wealth faster.',
     orman: 'Orman encourages earning more and using it to build security first: an emergency fund and retirement savings.',
-    ask: (L) => `Will you earn extra money on the side? You can start now, while you're still in school. After costs and taxes, while you're in school, 90% of what you earn pays for living expenses and fun and 10% goes to <strong>your student loans</strong>. Once you're working, you choose how much goes to your loans. Once you're debt-free, that part gets invested.`,
+    ask: (L) => `Now that you're starting your career at ${L.start}, will you earn extra money on the side? After costs and taxes, you choose how much goes to <strong>your student loans</strong>; the rest pays for living expenses and fun. Once you're debt-free, that part gets invested.`,
     story: () => `Pay is an estimate per hour after expenses like gas or supplies. About 25% goes to self-employment and income taxes, and the rest is invested. Like your pay, side-hustle pay goes up 3% a year.`,
     options: [] },
   { id: "lc_efund", after: "d2", emoji: "🛟", title: "Build an emergency fund",
@@ -770,14 +780,14 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman points out that cars lose value, so keep car costs down and put more money into investments that grow.',
     ramsey: 'Ramsey says to pay cash for a reliable used car, never lease, and avoid car loans.',
     orman: 'Orman says not to lease. Buy a car you can afford and drive it for many years.',
-    ask: (L) => `At age ${L.free} you need a car for work. What will you do every time you need a car until you retire?`,
-    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.free))} a month and is renewed every 3 years (${L.carCount("lease")} leases by age ${L.R}). A new car is a 6-year loan, then 4 years with no payment, and you replace it every 10 years (${L.carCount("new")} cars). A used car is a 5-year loan, then 3 years with no payment, and you replace it every 8 years (${L.carCount("used")} cars). Every car payment comes out of what you invest. Your budget's transportation line pays for gas and upkeep.${L.fam.married ? ` Once you're married, your spouse needs a car too: they follow the same plan starting at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.free) : ""}`,
+    ask: (L) => `At age ${L.carStart} you get your first car of your own. What will you do every time you need a car until you retire?${L.carRun > 0 ? ` (Besides the car payment, gas, upkeep, and car insurance cost about ${L.m(L.carRunAt(L.carStart))} a month more than the transit and rideshares you've been paying for, so that comes out of what you invest.)` : ""}`,
+    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.carStart))} a month and is renewed every 3 years (${L.carCount("lease")} leases by age ${L.R}). A new car is a 6-year loan, then 4 years with no payment, and you replace it every 10 years (${L.carCount("new")} cars). A used car is a 5-year loan, then 3 years with no payment, and you replace it every 8 years (${L.carCount("used")} cars). Every car payment comes out of what you invest. ${L.carRun > 0 ? "Until your first car, your budget paid for transit and rideshares. Gas, upkeep, and car insurance cost more, so the difference comes out of what you invest too (rising 3% a year)." : "Your budget's transportation line pays for gas and upkeep."}${L.fam.married ? ` Once you're married, your spouse needs a car too: they follow the same plan starting at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.carStart) : ""}`,
     options: [
-      { key: "lease", label: (L) => `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.free))} a month to start, and the payments never end).`, eff: (L) => -L.carCost("lease"),
+      { key: "lease", label: (L) => `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.carStart))} a month to start, and the payments never end).`, eff: (L) => -L.carCost("lease"),
         note: "Worst choice: you never stop paying and never own the car." },
-      { key: "new", label: (L) => `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.free))} a month for 6 years on the first one).`, eff: (L) => -L.carCost("new"),
+      { key: "new", label: (L) => `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.carStart))} a month for 6 years on the first one).`, eff: (L) => -L.carCost("new"),
         note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.free))} a month for 5 years on the first one).`, eff: (L) => -L.carCost("used"),
+      { key: "used", label: (L) => `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.carStart))} a month for 5 years on the first one).`, eff: (L) => -L.carCost("used"),
         note: "Best choice: someone else paid for the biggest drop in value, and you own the car. Every car still costs money, but this one costs the least." },
     ] },
   { id: "lc_home", after: "c6", emoji: "🏠", title: "Where will you live?", home: true,
