@@ -1731,7 +1731,7 @@
   const retCache = { key: null, LR: null };
   function renderRet() {
     const box = $("retBox"); if (!box) return;
-    if (!(S && S.started)) { box.hidden = true; return; }
+    if (!(S && S.started) || PAGE_DAY === 2) { box.hidden = true; return; } // Day 2 is graded questions, not the life simulation
     // until the budget is filled in, we don't know how much the student will invest, so the estimate stays at $0
     const bq = Q.find((x) => x.type === "budget");
     if (bq && !S.locked && (!(budTotal(budVals(S.answers[bq.id])) > 0) || budMinMiss())) {
@@ -1781,8 +1781,9 @@
   }
   function renderAnswered() {
     if (!$("answeredCount") || !Q.length) return;
-    const d1Tot = PAGE_DAY === 1 ? Q.filter(isD1Q).length + lcCards().length : Q.length;
-    const n = PAGE_DAY === 1 ? Q.filter((q) => isD1Q(q) && answered(q)).length + lcCards().filter(lcDone).length : Q.filter(answered).length;
+    // Day 2 counts only Day 2's questions (the Day 1 budget isn't on it)
+    const d1Tot = PAGE_DAY === 1 ? Q.filter(isD1Q).length + lcCards().length : PAGE_DAY === 2 ? d2Qs().length : Q.length;
+    const n = PAGE_DAY === 1 ? Q.filter((q) => isD1Q(q) && answered(q)).length + lcCards().filter(lcDone).length : PAGE_DAY === 2 ? d2Qs().filter(answered).length : Q.filter(answered).length;
     $("answeredCount").textContent = `${n} / ${d1Tot}`;
     if ($("meterFill")) $("meterFill").style.width = `${(n / Math.max(1, d1Tot)) * 100}%`;
   }
@@ -1790,6 +1791,7 @@
     renderAnswered();
     renderRet();
     const box = $("efBox"); if (!box) return;
+    if (PAGE_DAY === 2) { box.hidden = true; return; }
     const L = S && S.started ? lifePlan(styleRate()) : null;
     if (!L) { box.hidden = true; return; }
     box.hidden = false;
@@ -2135,7 +2137,11 @@ ${d1Rows}
       const lcs = d1o ? d1o.filter((x) => x.kind === "lc" && x.sec === sec.id) : [];
       if (d1o && !qs.length && !lcs.length && sec.id !== "retire") return ""; // Day 1: only chapters with Day 1 work
       const done = qs.every(answered) && lcs.every((x) => lcDone(x.c));
-      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="Chapter ${i + 1}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : d1o && !qs.length && sec.id !== "retire" ? "🔀" : sec.emoji}</span><span class="stop-age">${sec.age}</span><span class="stop-name">${esc(d1o ? (sec.id === "retire" ? sec.short : qs.length ? sec.short : "Choices") : sec.short)}</span></a>`;
+      // Day 2: under each chapter, the question numbers it holds (Q1–3), not a story age
+      const nums = PAGE_DAY === 2 ? [...new Set(STEPS.filter((x) => x.kind === "q" && x.sec === sec.id).map((x) => parseInt(String(x.q.n), 10)).filter((v) => !isNaN(v)))] : [];
+      if (PAGE_DAY === 2 && !nums.length) return "";
+      const tag = PAGE_DAY === 2 ? `Q${nums[0]}${nums.length > 1 ? `–${nums[nums.length - 1]}` : ""}` : sec.age;
+      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="Chapter ${i + 1}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : d1o && !qs.length && sec.id !== "retire" ? "🔀" : sec.emoji}</span><span class="stop-age">${tag}</span><span class="stop-name">${esc(d1o ? (sec.id === "retire" ? sec.short : qs.length ? sec.short : "Choices") : sec.short)}</span></a>`;
     }).join("");
     markCurrent();
   }
