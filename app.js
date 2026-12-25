@@ -672,10 +672,23 @@
   // vacation frequency: once every N years (0 = never)
   const VAC_FREQ = [[0.5, "Every 6 months"], [1, "Every 12 months"], [2, "Every 2 years"], [3, "Every 3 years"], [4, "Every 4 years"], [5, "Every 5 years"], [6, "Every 6 years"], [7, "Every 7 years"], [8, "Every 8 years"], [9, "Every 9 years"], [10, "Every 10 years"], [0, "Never"]];
   const KID_PAY_OPTS = [["wants", "Cut our wants first (eating out, trips, fun), then invest less if that's not enough."], ["half", "Cut our wants in half, and invest less for the rest."], ["invest", "Keep our wants. Invest less instead."]];
-  // child care for ages 0–4: the 2025 national average ($13,184 a year, Child Care Aware), adjusted for the city's prices
-  const careCost = () => ((window.EXAM_RETIRE || {}).care || 13184) / 12 * ((cityOf().goods || 100) / 100) * K;
+  // child care for ages 0–4: the average price of full-time center care in the student's state (Child Care Aware 2024,
+  // infant, toddler, and 4-year-old averaged); the 2025 national average ($13,184 a year), adjusted for prices, if missing
+  const careCost = () => (cityOf().care || ((window.EXAM_RETIRE || {}).care || 13184) * ((cityOf().goods || 100) / 100)) / 12 * K;
   // a stable number 0–1 for this student (from their ID), for chance events like divorce
   const luck = (salt) => { let h = 2166136261; for (const ch of String((S && S.sid) || "") + salt) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
+  // (9) losing your job: each year from your first job until 50, the chance is your career's unemployment rate (BLS 2025)
+  function layoffPlan() {
+    if (!careerOf()) return { u: 4.3, group: "all", hit: false, age: 40, odds: 0, end: 50 };
+    const c = careerOf(), txt = `${c.title || ""} ${c.oohName || ""} ${c.startAs || ""}`, U = window.EXAM_UNEMP || [];
+    const hit = U.find((x) => x[0].test(txt)), u = hit ? hit[1] : (window.EXAM_UNEMP_ALL || 4.3), group = hit ? hit[2] : "all";
+    const st = (window.EXAM_FINANCE(c).startAge || 18), R = retireAge(), end = Math.min(50, R - 2);
+    let age = null; for (let y = st + 1; y < end; y++) if (luck("lay" + y) < u / 100) { age = y; break; }
+    const yrs = Math.max(0, end - st - 1);
+    return { u, group, hit: age != null, age: age != null ? age : 40, odds: 1 - Math.pow(1 - u / 100, yrs), end };
+  }
+  // (10) the surprise bill comes at a random age, 2 to 8 years after your loans are paid off
+  const billAge = () => (careerOf() ? window.EXAM_FINANCE(careerOf()).startAge || 18 : 18) + 12 + Math.floor(luck("billAge") * 7);
   // college per year at an in-state public 4-year university, today's prices (College Board 2026-27 tuition and fees; 2025-26 housing and food)
   const COLLEGE = { full: 26000 * K, tuition: 12300 * K, loans: 0 };
   const k$ = (x) => money(Math.round(x * K / 100) * 100).replace(/\.00$/, "");
@@ -755,6 +768,10 @@
     // car picked keep the average payments (CARPAY).
     const CARS = window.EXAM_CARS || { list: [], rates: {} }, CL = CARS.list || [], CR8 = CARS.rates || {};
     const chc = (S && S.choices) || {}, mIx = chc.carModel != null && chc.carModel !== "" && CL[Number(chc.carModel)] ? Number(chc.carModel) : null;
+    // (6) your credit score sets your auto loan rate (Experian averages by credit tier); before you pick, the overall average
+    const CRc = (window.EXAM_CREDIT || {})[chc.lc_cards] || null;
+    const APRn = CRc ? CRc.autoNew : CR8.newAPR || 6.36, APRu = CRc ? CRc.autoUsed : CR8.usedAPR || 11.16;
+    L.carAPR = { new: APRn, used: APRu, credit: CRc };
     L.carModels = CL; L.carModelIx = mIx; L.carFin = Number(chc.carFin) === 2 ? "cash" : Number(chc.carFin) === 1 ? "loan" : null; L.carRates = CR8;
     // the household at an age (you, your spouse, kids under 18): your car has to seat everyone
     L.famAt = (age) => 1 + (married && age >= mAge && !(L.divorced && age >= L.divAge) ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
@@ -764,8 +781,8 @@
     const keep = (ix, yrs) => Math.pow(1 - CL[ix].dep5, yrs / 5);
     L.carPrice = (ix, k, age) => CL[ix].price * (k === "used" ? keep(ix, 3) : 1) * K * up(age, 18); // the price when you buy it (3% a year)
     const amort = (P, apr, n) => { const r = apr / 1200; return r ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n; };
-    L.carLease = (ix, age) => { const P = L.carPrice(ix, "new", age), res = P * keep(ix, 3); return (P - res) / 36 + (P + res) * ((CR8.newAPR || 6.36) / 2400); };
-    L.carLoan = (ix, k, age, P) => amort(P != null ? P : L.carPrice(ix, k, age), k === "new" ? CR8.newAPR || 6.36 : CR8.usedAPR || 11.16, k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60);
+    L.carLease = (ix, age) => { const P = L.carPrice(ix, "new", age), res = P * keep(ix, 3); return (P - res) / 36 + (P + res) * (APRn / 2400); };
+    L.carLoan = (ix, k, age, P) => amort(P != null ? P : L.carPrice(ix, k, age), k === "new" ? APRn : APRu, k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60);
     // when you replace a car you own, you trade in the old one: what it's worth lowers what you pay for the next car
     const netPrice = (k, b, fit, first) => { const ix = fit ? L.carFit(mIx, b) : mIx, P = L.carPrice(ix, k, b), cyc = CAR[k].cycle;
       if (first) return { ix, P, net: P, trade: 0 };
@@ -788,16 +805,25 @@
       if (mIx == null || !CL.length) return k === "lease" ? `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.carStart))} a month to start, and the payments never end).` : k === "new" ? `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.carStart))} a month for 6 years on the first one).` : `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.carStart))} a month for 5 years on the first one).`;
       const ix = L.carFit(mIx, L.carStart), m = CL[ix], a = L.carStart, swap = ix !== mIx ? ` (a ${CL[mIx].name} won't fit your family)` : "";
       if (k === "lease") return `Lease a new ${m.name}${swap} and get a new one every 3 years: about ${L.m(L.carLease(ix, a))} a month, and the payments never end. (You can't pay cash for a lease.)`;
-      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? `${L.m(price)} with a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? CR8.newAPR : CR8.usedAPR}% (${L.m(L.carLoan(ix, k, a))} a month, ${L.m(L.carLoan(ix, k, a) * (k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60) - price)} in interest)` : `${L.m(price)} (choose cash or a loan above)`;
+      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? `${L.m(price)} with a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a))} a month, ${L.m(L.carLoan(ix, k, a) * (k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60) - price)} in interest)` : `${L.m(price)} (choose cash or a loan above)`;
       return `Buy a ${k === "used" ? "3-year-old used" : "new"} ${m.name}${swap} every ${years} years: ${how}. Each time you replace it, you trade in the old car, which lowers the price of the next one.`;
     };
     // once you're married, your spouse needs a car too (the same plan as yours, starting at the wedding), and you share
     // the cost of both cars: your half
     const spCarPay = (k, age, m) => { const b = m + Math.floor((age - m) / CAR[k].cycle + 1e-9) * CAR[k].cycle; return payFor(k, age, b, false, b <= m + 1e-9); }; // your spouse's car: the one you picked
+    // (5) car insurance: the budget's insurance line is for a typical car and a driver in their 30s. Younger drivers pay
+    // more and older drivers less (Experian 2026 averages by age), and some cars cost more to insure than others
+    // (ins: compared with a Honda CR-V; a typical car is about 1.21). The difference comes out of what you invest.
+    const INS = window.EXAM_CAR_INS || { age: [] }, BRi = window.EXAM_BUDGET_RULES || {};
+    L.insAgeF = (age) => { const r = (INS.age || []).find(([a, b]) => age >= a && age < b); return r ? r[2] : 1; };
+    L.insCarF = (ix) => (CL[ix] && CL[ix].ins ? CL[ix].ins / 1.21 : 1);
+    L.insBase = ((BRi.insurance || 145) - (BRi.renters || 15)) * K * ((cityOf().goods || 107.3) / (chiOf().goods || 107.3));
+    L.insAt = (age) => L.insBase * up(age, 18) * L.insAgeF(age) * L.insCarF(mIx == null ? -1 : L.carFit(mIx, age)); // car insurance a month at an age
+    L.insExtra = (age) => L.insAt(age) - L.insBase * up(age, 18); // more (or less) than the budget's insurance line
     L.carCost = (k) => { const Fm = L.fam || {}, m = Fm.married ? Fm.mAge : null;
       return gsum((age) => { const own = age >= CS ? carPay(k, age) : 0;
         return m != null && age >= m && !(L.divorced && age >= L.divAge) ? 0.5 * (own + spCarPay(k, age, m)) : own; }, Math.min(CS, m != null ? m : CS), R)
-        + (L.carRun ? gsum((age) => L.carRunAt(age), CS, R) : 0); };
+        + (L.carRun ? gsum((age) => L.carRunAt(age), CS, R) : 0) + (CP.never ? 0 : gsum((age) => L.insExtra(age), CS, R)); };
     L.carCount = (k) => Math.ceil((R - CS) / CAR[k].cycle);
     // your monthly budget at the age you get a car, with each car plan's payment in it (the payment comes out of what you invest)
     L.carBudget = (age) => {
@@ -958,9 +984,10 @@
     L.health = { prem: F.health.total, oop: HL.oop * K, plan: F.health.plan };
     L.health.squeeze = gsum(hc, L.start, R);
     L.health.at = (age) => (F.health.medical * Math.pow(1 + HL.growth.premium, age - L.start) + F.health.dental * Math.pow(1 + RAISE, age - L.start) + HL.oop * K * Math.pow(1 + HL.growth.oop, age - L.start)) * 12;
-    // losing your job at 40: COBRA lets you keep your plan, but you pay the full premium plus 2%
-    L.cobraMo = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, 40 - 18);
-    L.cobra = 4 * L.cobraMo * grow(R - 40);
+    // losing your job (at the layoff age, if it happens): COBRA lets you keep your plan, but you pay the full premium plus 2%
+    { const LP = layoffPlan(); L.lay = LP; L.layA = LP.age; L.layHit = LP.hit; }
+    L.cobraMo = HL.fullSingle / 12 * 1.02 * Math.pow(1 + HL.growth.premium, L.layA - 18);
+    L.cobra = L.layHit ? 4 * L.cobraMo * grow(R - L.layA) : 0;
     // marriage and kids: simulate the household month by month
     const ch = (S && S.choices) || {};
     const married = ch.lc_marry === "big" || ch.lc_marry === "small";
@@ -1154,10 +1181,10 @@
     // while the fund fills, your emergency fund line goes to the money market instead of your 401(k) (you may lose some match)
     L.efund = (m) => { const t = L.efMonths(m) / 12; return L.efAmt(m) * Math.pow(1.04, R - L.start - t) - gsum((age) => { const s = L.Sat(age), s2 = Math.max(0, s - L.efC); return (s + Math.min(s, E * payUp(age))) - (s2 + Math.min(s2, E * payUp(age))); }, L.start, L.start + t); };
     // running balance of the emergency fund in a high-yield money market account (about 4% a year, paid monthly).
-    // It fills from age L.free; if the student lives on it after losing their job at 40, 4 months of living costs
+    // It fills from age L.free; if the student lives on it after losing their job, 4 months of living costs
     // plus COBRA come out of it.
     L.efM = Number(ch.lc_efund) || 0;
-    L.efNeed40 = 4 * (L.expAt(40) + L.cobraMo);
+    L.efNeed40 = L.layHit ? 4 * (L.expAt(L.layA) + L.cobraMo) : 0;
     L.efBal = (age, useLayoff) => {
       if (!L.efM) return 0;
       // the goal keeps up with your living costs (up 3% a year), so you top it up when it falls short, and refill it after using it
@@ -1167,17 +1194,23 @@
         const a = k / 12, tgt = L.efGoal(a);
         bal *= 1 + r;
         if (bal < tgt) bal += Math.min(c * up(a, L.start), tgt - bal);
-        if (k === 40 * 12 && useLayoff !== false && ch.lc_layoff === "fund") bal -= Math.min(bal, L.efNeed40);
+        if (L.layHit && k === Math.round(L.layA * 12) && useLayoff !== false && ch.lc_layoff === "fund") bal -= Math.min(bal, L.efNeed40);
       }
       return bal;
     };
     L.efGoal = (age) => (L.efM ? L.efAmt(L.efM) * up(age, L.start) : 0);
     L.efFull = (age) => L.efM && L.efBal(age) >= L.efGoal(age) - 1;
-    L.efUse40 = L.efM ? Math.min(L.efBal(40, false), L.efNeed40) : 0; // what living on the fund at 40 takes out of it
+    L.efUse40 = L.efM && L.layHit ? Math.min(L.efBal(L.layA, false), L.efNeed40) : 0; // what living on the fund after a layoff takes out of it
     // housing. Until you're married (or until you buy if you never marry): a shared apartment ($1,000 a month today)
     // or your own 1-bedroom. Married couples rent a 2-bedroom until they buy. Then: buy a condo, townhome, or
     // single-family home at the age you choose, or keep renting.
     const city = Object.assign({ value: 360000, tax: 0.012 }, cityOf()); // where the student chose to live on the start page
+    // (8) once you own it, your home's value grows at your state's average since 1991 (FHFA House Price Index); your
+    // property taxes and upkeep grow with it
+    const APPR = city.appr || RAISE;
+    // (6) your credit score (from how you use your first credit card) changes your mortgage and car loan rates
+    const CRD = (window.EXAM_CREDIT || {})[ch.lc_cards] || null; L.credit = CRD;
+    L.mortRate = (t) => MORT[t] + (CRD ? CRD.mort : 0);
     const apt = ch.aptType === "single" ? "single" : "share";
     const hType = ["condo", "town", "house", "rent"].includes(ch.homeType) ? ch.homeType : null;
     const buying = hType && hType !== "rent";
@@ -1235,13 +1268,13 @@
     if (buying) {
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
       const term = ch.mortTerm === "15" ? 15 : 30; H.term = term;
-      const loan = priceB * 0.9, r = MORT[term] / 100 / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
+      const loan = priceB * 0.9, r = L.mortRate(term) / 100 / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
       const maint = 0.01, hoa = (HOA_FEE[hType] || 0); // condo and townhome HOA fees, in today's dollars (grow with inflation)
       const bal = (k) => (k >= n ? 0 : loan * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1));
       const pmiMonths = term === 15 ? 48 : 108; // about how long until you own 20% of the home
-      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + RAISE, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
-      const yrs = R - hAge, equity = priceB * Math.pow(1 + RAISE, yrs) - bal(Math.round(yrs * 12));
-      H.pmt = pmt; H.hoaNow = hoa * up(hAge, 18); H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + RAISE, yrs); H.mortLeft = bal(Math.round(yrs * 12)); H.ownPart = sh(R - 0.01); H.buyBudget = baseRent(hAge);
+      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + APPR, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
+      const yrs = R - hAge, equity = priceB * Math.pow(1 + APPR, yrs) - bal(Math.round(yrs * 12));
+      H.pmt = pmt; H.hoaNow = hoa * up(hAge, 18); H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + APPR, yrs); H.appr = APPR; H.mortLeft = bal(Math.round(yrs * 12)); H.ownPart = sh(R - 0.01); H.buyBudget = baseRent(hAge);
       H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Saving for repairs and improvements (1% of the home's value a year: a new furnace, roof, and so on)", priceB * maint / 12]]
         .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
       H.down = priceB * 0.13;
@@ -1275,7 +1308,7 @@
       H.card = C;
       if (C.sold != null) {
         // forced sale: sell (6% selling costs), pay off the card from what you get, and rent again
-        const s0 = C.sold, ks = Math.round((s0 - hAge) * 12), val = priceB * Math.pow(1 + RAISE, Math.floor(s0 - hAge));
+        const s0 = C.sold, ks = Math.round((s0 - hAge) * 12), val = priceB * Math.pow(1 + APPR, Math.floor(s0 - hAge));
         const net = val * 0.94 - bal(ks);
         H.equity = 0; H.saleNet = net;
         H.buyDelta = (net * sh(s0) - C.left) * grow(R - s0) - priceB * 0.13 * sh(hAge) * grow(yrs) - gsum(overAt, hAge, s0) - C.extra
@@ -1286,6 +1319,10 @@
       H.delta += H.buyDelta;
     }
     L.home = H;
+    // (10) the surprise bill: which one you get is luck. Furnace and water heater bills only come if you own a home then.
+    { const a = Math.min(R - 1, billAge()), own = H.buying && a >= H.age && !(H.card && H.card.sold != null && a >= H.card.sold);
+      const BL = (window.EXAM_BILLS || []).filter((b) => own || !b.home), b = BL.length ? BL[Math.floor(luck("bill") * BL.length)] : { id: "er", amt: 3000, text: "a trip to the emergency room leaves you with a", tail: "bill" };
+      L.billA = a; L.bill = b; L.billAmt = b.amt; }
     // snowball vs. avalanche: what paying the smallest balance first costs you, compared with the highest rate first
     L.snowCost = -Math.max(0, L.snow.budget + L.snow.rent + L.snow.home);
     L.minCost = -Math.max(0, L.mins.budget + L.mins.rent + L.mins.home); // a 24% card always costs more than investing earns
@@ -1571,11 +1608,11 @@
         body += `<div class="lc-fields"><label>Age you buy (when?) <input type="number" min="${L.start}" max="${L.R - 1}" step="1" data-lc="homeAge" value="${H.age}"${dis}></label>
           <label>Bedrooms <select data-lc="homeBeds"${dis}>${[1, 2, 3, 4, 5].map((b) => `<option value="${b}"${H.beds === b ? " selected" : ""}>${b}</option>`).join("")}</select></label>
           <label>Bathrooms <select data-lc="homeBaths"${dis}>${[1, 1.5, 2, 2.5, 3, 3.5].map((b) => `<option value="${b}"${H.baths === b ? " selected" : ""}>${b}</option>`).join("")}</select></label></div>`;
-        body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", `30-year fixed at about ${MORT[30].toFixed(2)}%: a smaller monthly payment, but much more interest.`], ["15", `15-year fixed at about ${MORT[15].toFixed(2)}%: a bigger monthly payment, but the home is paid off in half the time.`]]);
+        body += `<p class="lc-q"><strong>Which mortgage?</strong></p>` + radios("mortTerm", ch.mortTerm || "30", [["30", `30-year fixed at about ${L.mortRate(30).toFixed(2)}%: a smaller monthly payment, but much more interest.`], ["15", `15-year fixed at about ${L.mortRate(15).toFixed(2)}%: a bigger monthly payment, but the home is paid off in half the time.`]]);
         const nm = { condo: "condo", town: "townhome", house: "single-family home" }, over = H.monthly - H.buyBudget;
         body += `<div class="home-box"><p>🏷️ <strong>Median price in ${esc(H.city.name)}</strong> for a ${H.beds}-bed, ${H.baths}-bath home today:</p>
           <table class="cs-table home-prices"><tbody>${["condo", "town", "house"].map((t) => `<tr${t === H.type ? ' class="picked"' : ""}><td>${t === H.type ? "👉 " : ""}${nm[t][0].toUpperCase() + nm[t].slice(1)}</td><td><strong>${L.m(H.prices[t])}</strong></td></tr>`).join("")}</tbody></table>
-          <p>Your ${nm[H.type]} at age ${H.age}: about <strong>${L.m(H.priceB)}</strong> (prices grow about 3% a year). Down payment (10%) and closing costs (3%): <strong>${L.m(H.down)}</strong>, from your savings.</p>
+          <p>Your ${nm[H.type]} at age ${H.age}: about <strong>${L.m(H.priceB)}</strong> (prices grow about 3% a year until you buy). 📈 <strong>Once you own it, your home's value grows about ${(H.city.appr ? H.city.appr * 100 : 3).toFixed(1)}% a year</strong>, the average in ${({ IL: "Illinois", NY: "New York", CA: "California", TX: "Texas", DC: "Washington, D.C.", PA: "Pennsylvania", FL: "Florida", GA: "Georgia", MA: "Massachusetts", AZ: "Arizona", NV: "Nevada", IN: "Indiana", MO: "Missouri" })[H.city.name.split(", ")[1]] || "your state"} since 1991 (FHFA House Price Index). Your property taxes and repair savings grow with it. Past growth isn't a promise: prices fell about 30% nationwide from 2006 to 2012. Down payment (10%) and closing costs (3%): <strong>${L.m(H.down)}</strong>, from your savings.</p>
           <p><strong>Your monthly cost at age ${H.age}:</strong></p>
           <table class="cs-table home-costs"><tbody>${H.parts.map(([t, v]) => `<tr><td>${t}</td><td>${L.m(v)}</td></tr>`).join("")}
             <tr class="tot"><td><strong>Total each month</strong></td><td><strong>${L.m(H.monthly)}</strong></td></tr>
@@ -1638,7 +1675,8 @@
         const need = L.famAt(L.carStart), mi = ch.carModel == null ? "" : String(ch.carModel), fi = ch.carFin == null ? "" : String(ch.carFin);
         body = `<div class="lc-fields car-fields"><label>Which car? <select data-lc="carModel"${dis}><option value=""${mi === "" ? " selected" : ""}>Choose…</option>${L.carModels.map((m, j) => `<option value="${j}"${mi === String(j) ? " selected" : ""}${m.seats < need ? " disabled" : ""}>${esc(m.name)}: ${m.kind}, seats ${m.seats}, about ${L.m(L.carPrice(j, "new", 18))} new or ${L.m(L.carPrice(j, "used", 18))} used today${m.seats < need ? ` (too small for your family of ${need})` : ""}</option>`).join("")}</select></label>
           <label>How will you pay if you buy? <select data-lc="carFin"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>Take out an auto loan</option><option value="2"${fi === "2" ? " selected" : ""}>Pay cash</option></select></label></div>
-          <p class="muted small">🏷️ The list shows <strong>today's prices</strong> (2026 sticker prices). Car prices rise about 3% a year, so by age ${L.carStart} each car costs about ${Math.round((L.up(L.carStart, 18) - 1) * 100)}% more; the choices below show those prices. 👨‍👩‍👧 <strong>Your car has to fit your family.</strong> At ${L.carStart} that's ${need === 1 ? "just you" : `${need} people`}. If your family grows, your next car will be the cheapest one on this list that seats everyone. 💵 <strong>Cash</strong> means no interest, but the whole price comes out of your investments at once. 🏦 <strong>A loan</strong> spreads out the cost, but you pay interest (${L.carRates.newAPR}% on a new car, ${L.carRates.usedAPR}% on a used one: ${L.carRates.source} ${L.carRates.asOf} averages).</p>` + body;
+          <p class="muted small">🏷️ The list shows <strong>today's prices</strong> (2026 sticker prices). Car prices rise about 3% a year, so by age ${L.carStart} each car costs about ${Math.round((L.up(L.carStart, 18) - 1) * 100)}% more; the choices below show those prices. 👨‍👩‍👧 <strong>Your car has to fit your family.</strong> At ${L.carStart} that's ${need === 1 ? "just you" : `${need} people`}. If your family grows, your next car will be the cheapest one on this list that seats everyone. 💵 <strong>Cash</strong> means no interest, but the whole price comes out of your investments at once. 🏦 <strong>A loan</strong> spreads out the cost, but you pay interest: ${L.carAPR.credit ? `with your <strong>${L.carAPR.credit.name} credit score (about ${L.carAPR.credit.score})</strong>, ${L.carAPR.new}% on a new car and ${L.carAPR.used}% on a used one (Experian averages for your credit score). Better credit means lower rates.` : `${L.carAPR.new}% on a new car, ${L.carAPR.used}% on a used one (${L.carRates.source} ${L.carRates.asOf} averages).`}</p>
+          <p class="muted small">🛡️ <strong>Car insurance</strong> depends on your age and your car. Drivers under 25 pay the most, and prices drop as you get older (Experian 2026). ${mi !== "" ? `For a ${esc(L.carModels[L.carFit(Number(mi), L.carStart)].name)}, expect about <strong>${L.m(L.insAt(L.carStart))} a month at age ${L.carStart}</strong>. In today's dollars, that's about ${L.m(L.insAt(L.carStart) / L.up(L.carStart, 18))} a month${L.carStart < 50 ? `, dropping to about ${L.m(L.insAt(50) / L.up(50, 18))} by age 50` : ""}. ` : ""}Electric and luxury cars cost the most to insure (a Tesla Model Y costs about 80% more than a Honda CR-V); family SUVs and minivans cost the least. Anything above the insurance line in your budget comes out of what you invest.</p>` + body;
       }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.fam.married) {
@@ -1676,7 +1714,7 @@
   }
   function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); renderEF(); }
   // running emergency fund tracker in the top bar: the balance at the age of the step the student is on
-  const LC_AGE = { lc_layoff: 40, lc_crash: 45 };
+  const LC_AGE = { lc_crash: 45 }; // lc_layoff: the layoff age (layoffPlan)
   // running retirement tracker in the top bar: Retirement Day net worth with every choice made so far, plus the
   // couple's total while they're married; a one-time congratulations at $1 million and at $2 million
   const retCache = { key: null, LR: null };
@@ -1746,11 +1784,11 @@
     box.hidden = false;
     let age = 18;
     if (S.locked) age = L.R;
-    else if (stepMode() && STEPS.length) { const s = STEPS[stepIdx()], sec = SECTIONS.find((x) => x.id === s.sec); age = s.kind === "end" || s.kind === "day1" ? L.R : LC_AGE[s.id] || s.age || (sec && sec.age) || 18; } // the end of Day 1 shows Retirement Day
+    else if (stepMode() && STEPS.length) { const s = STEPS[stepIdx()], sec = SECTIONS.find((x) => x.id === s.sec); age = s.kind === "end" || s.kind === "day1" ? L.R : (s.id === "lc_layoff" ? layoffPlan().age : LC_AGE[s.id]) || s.age || (sec && sec.age) || 18; } // the end of Day 1 shows Retirement Day
     else age = L.R;
     const bal = L.efBal(age);
     $("efAmt").textContent = money0(Math.round(bal));
-    const goal = L.efGoal(age), used = (S.choices || {}).lc_layoff === "fund" && age > 40;
+    const goal = L.efGoal(age), used = (S.choices || {}).lc_layoff === "fund" && L.layHit && age > L.layA;
     $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.start ? `Starts at age ${L.start}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
@@ -2100,13 +2138,13 @@ ${d1Rows}
   // changes while a student works. Choices whose age the student picks (marriage, kids) use the usual ages.
   // Same-age order tells a life story: your first job and its benefits (union, health plan, pension, 401(k)), then where
   // you live, then your money habits (credit card, paying off debt, emergency fund), then fun (vacations, betting).
-  const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_home", "lc_cards", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_cards", "lc_home", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
   function d1Age(c) {
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
     const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
-      lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: free + 2, lc_marry: 28, lc_kids: 28, lc_insure: 28, lc_tip: 30,
-      lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: 40, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
+      lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: 28, lc_tip: 30,
+      lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
     return A[c.id] != null ? A[c.id] : 30;
   }
   function d1Order() {
