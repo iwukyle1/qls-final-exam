@@ -2109,7 +2109,26 @@ ${d1Rows}
   }
   const stripLong = (html) => html.replace(/<span class="muted">.*?<\/span>/g, "");
 
+  // Day 1's road is a timeline of the student's life: the budget, then each decade of choices (with the ages they
+  // happen), then Retirement Day. Each stop jumps to its first step.
+  const D1_STAGES = [{ id: "budget", emoji: "💰", name: "Budget" }, { id: "20s", emoji: "🎓", name: "Your 20s" }, { id: "30s", emoji: "🏡", name: "Your 30s" },
+    { id: "40s", emoji: "💼", name: "Your 40s" }, { id: "50s", emoji: "🌅", name: "Your 50s+" }, { id: "retire", emoji: "🏖️", name: "Retire" }];
+  const L0age = () => { try { return window.EXAM_FINANCE(careerOf()).startAge || 18; } catch (e) { return 18; } };
+  const stageOf = (age) => (age < 30 ? "20s" : age < 40 ? "30s" : age < 50 ? "40s" : "50s");
+  const stepDone = (x) => (x.kind === "q" ? answered(x.q) : x.kind === "lc" ? lcDone(x.c) : false);
   function renderRoad() {
+    if (PAGE_DAY === 1) {
+      const work = STEPS.filter((x) => x.kind === "q" || x.kind === "lc"), all = work.length && work.every(stepDone);
+      $("road").innerHTML = D1_STAGES.map((g) => {
+        const list = g.id === "retire" ? STEPS.filter((x) => x.kind === "day1") : work.filter((x) => x.stage === g.id);
+        if (!list.length) return "";
+        const ages = list.map((x) => (g.id === "retire" ? retireAge() : g.id === "budget" ? L0age() : Math.floor(x.age))).filter((a) => a != null);
+        const lo = Math.min(...ages), hi = Math.max(...ages), done = g.id === "retire" ? all : list.every(stepDone);
+        return `<a class="stop${done ? " done" : ""}" href="#" data-sec="${g.id}" title="${esc(g.name)}: ${lo === hi ? `age ${lo}` : `ages ${lo} to ${hi}`}"><span class="dot">${done ? "✓" : g.emoji}</span><span class="stop-age">${lo === hi ? lo : `${lo}–${hi}`}</span><span class="stop-name">${esc(g.name)}</span></a>`;
+      }).join("");
+      markCurrent();
+      return;
+    }
     const d1o = PAGE_DAY === 1 ? d1Order() : null;
     $("road").innerHTML = SECTIONS.map((sec, i) => {
       const qs = Q.filter((q) => q.section === sec.id && (PAGE_DAY !== 1 || isD1Q(q)));
@@ -2163,13 +2182,13 @@ ${d1Rows}
     const secAt = (age) => { let k = bi; SECTIONS.forEach((x, j) => { if (j > bi && x.id !== "retire" && x.age <= age) k = j; }); return SECTIONS[k].id; };
     const rank = (c) => { const r = D1_AGES.indexOf(c.id); return r < 0 ? 99 : r; };
     const cards = CHOICES.filter(d1Card).map((c) => ({ c, age: d1Age(c) })).sort((a, b) => a.age - b.age || rank(a.c) - rank(b.c));
-    return [...(bq ? [{ kind: "q", id: bq.id, sec: bq.section, q: bq, day: 1 }] : []), ...cards.map((x) => ({ kind: "lc", id: x.c.id, sec: secAt(x.age), c: x.c, day: 1, age: x.age }))];
+    return [...(bq ? [{ kind: "q", id: bq.id, sec: bq.section, q: bq, day: 1, stage: "budget" }] : []), ...cards.map((x) => ({ kind: "lc", id: x.c.id, sec: secAt(x.age), c: x.c, day: 1, age: x.age, stage: stageOf(x.age) }))];
   }
   function buildSteps() {
     STEPS = [];
     if (PAGE_DAY === 1) {
       d1Order().forEach((x) => STEPS.push(x));
-      STEPS.push({ kind: "day1", id: "day1", sec: SECTIONS[0].id, day: 1 });
+      STEPS.push({ kind: "day1", id: "day1", sec: SECTIONS[0].id, day: 1, stage: "retire" });
       return;
     } else if (PAGE_DAY === 2) {
       SECTIONS.forEach((sec) => d2Qs().filter((q) => q.section === sec.id).forEach((q) => STEPS.push({ kind: "q", id: q.id, sec: sec.id, q, day: 2 })));
@@ -2255,16 +2274,16 @@ ${d1Rows}
     const blank = (TWO_DAYS ? d2Qs() : Q).filter((q) => !answered(q));
     // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
     const fin = (S.choices && S.choices.final) || {};
-    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} ${isD1Q(x.q) ? "💰 Your budget" : `Question ${x.q.n}`}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} 🔀 ${esc(x.c.title)} (${LC_PTS} pt)` : x.kind === "day1" ? "🏁 End of Day 1" : "🏁 Review &amp; submit"}</option>`;
+    const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} ${isD1Q(x.q) ? "💰 Your budget" : `Question ${x.q.n}`}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} ${PAGE_DAY === 1 && x.age != null ? `Age ${Math.floor(x.age)}: ` : "🔀 "}${esc(x.c.title)}${PAGE_DAY === 1 ? "" : ` (${LC_PTS} pt)`}` : x.kind === "day1" ? "🏁 End of Day 1" : "🏁 Review &amp; submit"}</option>`;
     const groups = (day) => SECTIONS.map((sec, k) => {
       const list = STEPS.filter((x) => x.sec === sec.id && (x.kind === "q" || x.kind === "lc") && (day == null || x.day === day));
       return list.length ? `<optgroup label="${day ? `Day ${day} · ` : ""}Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
     }).join("");
     $("stepJump").innerHTML = `<option value="">Go to a step…</option>` + (TWO_DAYS
-      ? (PAGE_DAY === 2 ? groups(2) + optOf(STEPS[STEPS.length - 1]) : groups(1) + optOf(STEPS.find((x) => x.kind === "day1")))
+      ? (PAGE_DAY === 2 ? groups(2) + optOf(STEPS[STEPS.length - 1]) : D1_STAGES.map((g) => { const list = STEPS.filter((x) => x.stage === g.id && (x.kind === "q" || x.kind === "lc")); return list.length ? `<optgroup label="${esc(g.name)}">${list.map(optOf).join("")}</optgroup>` : ""; }).join("") + optOf(STEPS.find((x) => x.kind === "day1")))
       : groups(null) + optOf(STEPS[STEPS.length - 1]));
     $("stepLeft").textContent = s.kind === "end" ? (blank.length ? `${blank.length} question${blank.length === 1 ? "" : "s"} still blank: ${blank.map((q) => q.n).join(", ")}` : "Every question is answered.") : "";
-    currentSec = s.sec; markCurrent();
+    currentSec = PAGE_DAY === 1 ? s.stage : s.sec; markCurrent();
     if (window.QLSCalc) window.QLSCalc.setAvailable(s.kind === "q" && (PAGE_DAY === 2 || isCalcQ(s.q))); // Day 2: the calculator is on every question
     fabShow(s.kind === "q");
     if (scroll) {
@@ -2341,7 +2360,7 @@ ${d1Rows}
     if (e.target.closest("#stepNext")) { if (stepRemind()) return; if (missMode) { const j = nextMissingIdx(stepIdx()); if (j === STEPS.length - 1) missMode = false; return goStep(j); } return goStep(stepIdx() + 1); }
     if (e.target.closest("#stepBack")) return goStep(stepIdx() - 1);
     const stop = e.target.closest("#road .stop");
-    if (stop) { e.preventDefault(); const i = STEPS.findIndex((s) => s.sec === stop.dataset.sec); if (i >= 0) goStep(i); }
+    if (stop) { e.preventDefault(); const i = STEPS.findIndex((s) => (PAGE_DAY === 1 ? s.stage : s.sec) === stop.dataset.sec); if (i >= 0) goStep(i); }
   });
   document.addEventListener("change", (e) => {
     if (e.target.id !== "stepJump" || !stepMode() || !e.target.value) return;
