@@ -542,7 +542,7 @@ window.EXAM_SECTIONS = [
 //   Social Security: 2026 PIA formula, 90% / 32% / 15% with bend points $1,286 and $7,749 of average indexed monthly
 //   earnings (SSA); taxable pay tops out at $184,500. Full benefit at 67; 70% at 62, 124% at 70.
 //   S&P 500 yearly total returns with dividends, 1928–2025 (Aswath Damodaran, NYU Stern, histretSP, January 2026).
-//   Child care: $13,184 a year, the 2025 national average (Child Care Aware of America), adjusted for each city's prices.
+//   Child care: the city's state average for full-time center care (EXAM_CITIES care; Child Care Aware of America 2024).
 //   Vacations, per person, one week: U.S. about $1,991 (Chime, 2025); abroad: the same week with a $1,217 international
 //   round-trip flight instead of a $290 domestic one, about $2,918; a staycation (day trips, eating out) about $500 (estimate).
 //   Layoff at 55: about 28% of stable, longtime workers are laid off between 50 and retirement, and only 1 in 10 of
@@ -732,13 +732,13 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman warns that high-interest credit card debt should be avoided or paid off first.',
     ramsey: 'Ramsey says this is exactly what an emergency fund is for, and to never use credit cards.',
     orman: 'Orman says to pay surprise bills from savings, not credit cards, because card interest keeps you stuck.',
-    ask: (L) => `At age ${L.free + 2}, a trip to the emergency room leaves you with a <strong>${L.m(L.at(3000, L.free + 2))} bill</strong>. How do you pay it?`,
+    ask: (L) => `Life brings surprise bills, and which one you get is luck. 🎲 Yours: at age ${L.billA}, ${L.bill.text} <strong>${L.m(L.at(L.billAmt, L.billA))}${L.bill.tail ? " " + L.bill.tail : ""}</strong>. How do you pay it?<br><span class="muted small">Other students might get an emergency room bill (about ${L.m(L.at(3000, L.billA))}), a parent who needs care (the average family caregiver spends about ${L.m(L.at(11508, L.billA))} a year, AARP 2026), or, if they own a home, a new furnace (up to about ${L.m(L.at(5400, L.billA))}) or water heater (up to about ${L.m(L.at(1800, L.billA))}).</span>`,
     options: [
-      { key: "fund", label: "Use my emergency fund, then refill it.", eff: (L) => -L.lump(3000, L.free + 2),
+      { key: "fund", label: "Use my emergency fund, then refill it.", eff: (L) => -L.lump(L.billAmt, L.billA),
         note: "Best choice: that's what the fund is for. You only lose the bill itself." },
-      { key: "card", label: "Put it on a credit card at 24% and pay it off over 3 years.", eff: (L) => -L.cardCost(L.at(3000, L.free + 2), L.free + 2),
+      { key: "card", label: "Put it on a credit card at 24% and pay it off over 3 years.", eff: (L) => -L.cardCost(L.at(L.billAmt, L.billA), L.billA),
         note: "Interest adds about 40% to the bill, and that money can't be invested." },
-      { key: "cashout", label: "Take the money out of my 401(k) early.", eff: (L) => -L.lump(3000 / L.cashKeep, L.free + 2),
+      { key: "cashout", label: "Take the money out of my 401(k) early.", eff: (L) => -L.lump(L.billAmt / L.cashKeep, L.billA),
         note: "Worst choice: after a 10% penalty and income taxes, you must take out about $1.30 to $1.60 for every $1 you need (it depends on your pay and your state), and it stops growing." },
     ] },
   // credit cards: TransUnion's average card balance per borrower was $6,610 (Q2 2026); the Federal Reserve's average APR
@@ -748,16 +748,16 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman says to pay off high-interest credit card debt before you invest.',
     ramsey: 'Ramsey tells people to cut up their credit cards and pay off debts smallest to largest.',
     orman: 'Orman says to pay your card balance in full, and if you can’t, to pay far more than the minimum.',
-    ask: (L) => `At age ${L.start}, you get a credit card with a big limit. How will you use it?`,
+    ask: (L) => `At age ${L.start}, you get a credit card with a big limit. How will you use it?<br><span class="muted small">💡 How you use your first card sets your <strong>credit score</strong>, and your score sets the interest rate on every car loan and on your mortgage. On a 30-year mortgage, the gap between excellent and poor credit is about 1 percentage point (myFICO), which can add up to tens of thousands of dollars.</span>`,
     options: [
       { key: "full", label: "Pay the full balance every month.", eff: () => 0,
-        note: "Best choice: you never pay interest, and you build a good credit score." },
+        note: "Best choice: you never pay interest, and you build an excellent credit score (about 780), so you get the lowest rates on car loans and a mortgage." },
       { key: "carry", label: (L) => `Carry about ${L.m(L.at(6600, L.start))} (the typical balance) and pay only the interest, about ${L.m(L.at(6600 * 0.22 / 12, L.start))} a month at 22%.`,
         eff: (L) => -L.gstream(6600 * 0.22 / 12 * L.K, L.start, L.R, 18) - L.at(6600, L.R),
-        note: "The interest can't be invested, and you still owe the whole balance on Retirement Day." },
+        note: "The interest can't be invested, you still owe the whole balance on Retirement Day, and carrying a big balance drops your credit score to about 690 (fair), so car loans and a mortgage cost more." },
       { key: "spend", label: (L) => `Spend more than I make until I owe about ${L.m(L.at(25000, L.start + 5))}, then pay only the interest.`,
         eff: (L) => -L.gstream(25000 * 0.22 / 12 / 2 * L.K, L.start, L.start + 5, 18) - L.gstream(25000 * 0.22 / 12 * L.K, L.start + 5, L.R, 18) - L.at(25000, L.R),
-        note: "This is how people end up in debt for life: hundreds of dollars a month go to interest instead of investing, and you still owe it all when you retire." },
+        note: "This is how people end up in debt for life: hundreds of dollars a month go to interest instead of investing, you still owe it all when you retire, and your credit score falls to about 630 (poor), so every car loan and your mortgage cost much more." },
     ] },
   { id: "lc_marry", after: "t3", emoji: "💍", title: "Will you get married?",
     buffett: 'Buffett said the most important decision you will make in life is who you marry.',
@@ -796,7 +796,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey recommends a 15-year fixed mortgage with a payment no more than 25% of your take-home pay, and at least 10% down.',
     orman: 'Orman suggests putting 20% down, buying only what you can easily afford, and having your home paid off by retirement.',
     ask: (L) => `${L && L.atHome ? `After you move out of your parents' house at ${L.homeTo}, where` : "Where"} will you live until you're married or buy a home? And when, if ever, will you buy a home: a condo, townhome, or single-family home?`,
-    story: (L) => `Your housing budget is about 30% of your pay before taxes (two incomes once you're married). Anything you spend above it comes out of what you invest. A shared apartment is about ${L.m(1000 * L.K)} a month for your share today; a 1-bedroom depends on the city${L.data.homes && L.data.homes.rentAsOf ? ` (Zillow, ${L.monthName(L.data.homes.rentAsOf)})` : ""}. Married couples rent a 2-bedroom until they buy. Home prices start from each area's typical home value (Zillow${L.data.homes && L.data.homes.asOf ? `, ${L.monthName(L.data.homes.asOf)}` : ""}) and change with the type and size of home. Buying assumes 10% down plus 3% closing costs, your choice of a 30-year fixed mortgage at ${L.mort[30].toFixed(2)}% or a 15-year fixed at ${L.mort[15].toFixed(2)}% (Freddie Mac${L.data.mortgage && L.data.mortgage.asOf ? `, ${L.monthName(L.data.mortgage.asOf)}` : ""}), property tax for that state, insurance, saving 1% of the home's value every year for repairs and improvements (a new furnace, a new roof, and so on), a monthly homeowners association (HOA) fee for condos (about $350 a month today) and townhomes (about $250), and mortgage insurance until you own 20%. Homes and rents go up 3% a year. When the mortgage is paid off, the payment you used to make gets invested. A home you buy counts toward your net worth on Retirement Day.`,
+    story: (L) => `Your housing budget is about 30% of your pay before taxes (two incomes once you're married). Anything you spend above it comes out of what you invest. A shared apartment is about ${L.m(1000 * L.K)} a month for your share today; a 1-bedroom depends on the city${L.data.homes && L.data.homes.rentAsOf ? ` (Zillow, ${L.monthName(L.data.homes.rentAsOf)})` : ""}. Married couples rent a 2-bedroom until they buy. Home prices start from each area's typical home value (Zillow${L.data.homes && L.data.homes.asOf ? `, ${L.monthName(L.data.homes.asOf)}` : ""}) and change with the type and size of home. Buying assumes 10% down plus 3% closing costs, your choice of a 30-year fixed mortgage at ${L.mortRate(30).toFixed(2)}% or a 15-year fixed at ${L.mortRate(15).toFixed(2)}% (Freddie Mac average${L.credit ? `, adjusted for your ${L.credit.name} credit score (myFICO)` : ""}${L.data.mortgage && L.data.mortgage.asOf ? `, ${L.monthName(L.data.mortgage.asOf)}` : ""}), property tax for that state, insurance, saving 1% of the home's value every year for repairs and improvements (a new furnace, a new roof, and so on), a monthly homeowners association (HOA) fee for condos (about $350 a month today) and townhomes (about $250), and mortgage insurance until you own 20%. Rents go up 3% a year. A home you own grows in value at your state's average since 1991 (FHFA): about 3.5% a year in Illinois, up to about 5% in Florida, Arizona, and D.C. When the mortgage is paid off, the payment you used to make gets invested. A home you buy counts toward your net worth on Retirement Day.`,
     options: [] },
   { id: "lc_payoff", after: "c7", emoji: "❄️", title: "Snowball or avalanche?",
     buffett: 'Buffett has said that if he owed money at 18% interest, the first thing he would do with any money he had is pay it off.',
@@ -822,7 +822,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to save for your kids’ college only after you’re investing 15% for retirement, with a goal of no student loans.',
     orman: 'Orman says not to put college ahead of your own retirement. Your kids can borrow for college, but you can’t borrow for retirement.',
     ask: () => `Will you have kids? If so, how many, and how old will you be?`,
-    story: (L) => `Raising a child costs about ${L.m(16900 * L.K)} a year on average until age 18, about $303,418 in all (LendingTree, 2026): food, clothes, a bigger home, transportation, health care, school costs, and child care. In this exam, each child costs <strong>${L.m(L.kidMo)} a month</strong> where you live until age 18, and that comes out of what you invest; if it's more than you invest, it comes out of your savings. If no parent stays home, child care for ages 0 to 4 costs another <strong>${L.m(L.careMo)} a month per child</strong> where you live (the national average is about $13,184 a year, Child Care Aware 2025, and it costs more in pricier cities). In many cities that's more than rent. These costs go up 3% a year. If your spouse stays home and goes back to work later, they're rehired at the same pay they had when they left, so they miss the raises from those years. If you're married, your kids need health insurance too: the family switches to a family plan until the kids turn 18, which costs more than two single plans, and premiums rise about 6% a year.`,
+    story: (L) => `Raising a child costs about ${L.m(16900 * L.K)} a year on average until age 18, about $303,418 in all (LendingTree, 2026): food, clothes, a bigger home, transportation, health care, school costs, and child care. In this exam, each child costs <strong>${L.m(L.kidMo)} a month</strong> where you live until age 18, and that comes out of what you invest; if it's more than you invest, it comes out of your savings. If no parent stays home, child care for ages 0 to 4 costs another <strong>${L.m(L.careMo)} a month per child</strong> where you live: the average price of full-time care at a child care center in your state (Child Care Aware 2024). It ranges from about $10,400 a year in Georgia to about $23,800 in Massachusetts and Washington, D.C. In many cities that's more than rent. These costs go up 3% a year. If your spouse stays home and goes back to work later, they're rehired at the same pay they had when they left, so they miss the raises from those years. If you're married, your kids need health insurance too: the family switches to a family plan until the kids turn 18, which costs more than two single plans, and premiums rise about 6% a year.`,
     options: [] },
   { id: "lc_insure", after: "s2", emoji: "🛡️", title: "Life insurance",
     buffett: 'Buffett warned that high fees quietly eat away at your money over time.',
@@ -853,18 +853,19 @@ window.EXAM_CHOICES = [
       { key: "spend", label: "Spend it all.", eff: () => 0,
         note: "Lifestyle creep: your spending grew, but your future didn't." },
     ] },
-  { id: "lc_layoff", after: "i3", emoji: "📦", title: "Surprise! You lose your job",
+  { id: "lc_layoff", after: "i3", emoji: "📦", title: "Will you lose your job?",
     buffett: '“Rule No. 1: Never lose money. Rule No. 2: Never forget rule No. 1.”',
     edelman: 'Edelman warns that cashing out retirement accounts early costs penalties and taxes and years of growth.',
     ramsey: 'Ramsey says to cut your budget to the basics, live on your emergency fund, and leave retirement money alone.',
     orman: 'Orman says this is why she wants an 8-month emergency fund: so a job loss never forces you into debt or into your retirement money.',
-    ask: (L) => `At age 40, your company closes and it takes <strong>4 months</strong> to find a new job. Your health insurance ends with the job, so you keep it with <strong>COBRA</strong>: the full price, about <strong>${L.m(L.cobraMo)} a month</strong>. How do you get through it?`,
+    optionsFor: (L) => (L.layHit ? null : [{ key: "none", label: "I keep my job. 🎉", eff: () => 0, note: "Nothing changes." }]),
+    ask: (L) => `Each year, about <strong>${L.lay.u}%</strong> of workers in ${L.lay.group === "all" ? "the U.S." : `${L.lay.group} jobs`} are out of work (BLS, 2025), so from your first job to age ${L.lay.end} there's about a <strong>${Math.round(L.lay.odds * 100)}% chance</strong> you lose your job at least once. 🎲 ` + (!L.layHit ? `Good news: <strong>you never lose your job</strong> before ${L.lay.end}.` : `It happens to you: at age ${L.layA}, your job is cut, and it takes <strong>4 months</strong> to find a new job. Your health insurance ends with the job, so you keep it with <strong>COBRA</strong>: the full price, about <strong>${L.m(L.cobraMo)} a month</strong>. How do you get through it?`),
     options: [
-      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cobra - L.efUse40 * Math.pow(1.04, L.R - 40) - L.cardCost(Math.max(0, L.efNeed40 - L.efUse40), 40 + 4 / 12),
+      { key: "fund", label: "Live on my emergency fund and pause investing until I'm working again.", eff: (L) => -L.gsum(L.Mat, L.layA, L.layA + 4 / 12) - L.cobra - L.efUse40 * Math.pow(1.04, L.R - L.layA) - L.cardCost(Math.max(0, L.efNeed40 - L.efUse40), L.layA + 4 / 12),
         note: "Best choice: your fund carries you, and your 401(k) keeps growing untouched. Watch your emergency fund balance at the top drop by what you used." },
-      { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - L.cardCost(4 * L.expAt(40), 40 + 4 / 12) - L.cobra,
+      { key: "cards", label: "Put living costs on credit cards and pay them off later.", eff: (L) => -L.gsum(L.Mat, L.layA, L.layA + 4 / 12) - L.cardCost(4 * L.expAt(L.layA), L.layA + 4 / 12) - L.cobra,
         note: "Three years of credit card payments at 24% take a big bite out of what you could invest." },
-      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gsum(L.Mat, 40, 40 + 4 / 12) - (4 * L.expAt(40) / L.cashKeep) * L.grow(L.R - 40) - L.cobra,
+      { key: "cashout", label: "Cash out part of my 401(k) to pay the bills.", eff: (L) => -L.gsum(L.Mat, L.layA, L.layA + 4 / 12) - (4 * L.expAt(L.layA) / L.cashKeep) * L.grow(L.R - L.layA) - L.cobra,
         note: "Worst choice: you pay a penalty and taxes, and that money never gets to grow again." },
     ] },
   { id: "lc_tip", after: "i5", emoji: "🪙", title: "A hot tip",
@@ -952,24 +953,28 @@ window.EXAM_CHOICES = [
 //   rent2 / rent1: HUD Fair Market Rent FY2027 for a 2-bedroom / 1-bedroom.
 //   inc: state + city income tax, about (Illinois is a flat 4.95%).
 //   minWage: 2026 state minimum wage (New York City's for New York; Florida's from Sept. 30, 2026); students earn it while in school.
+//   appr: how fast home prices grew each year in that state, Jan. 1991 to 2026 Q3 (FHFA House Price Index, purchase-only;
+//     U.S. 338% in all, about 4.2% a year). Homes in the exam grow in value at this rate.
+//   care: average yearly price of full-time center child care in that state, infant, toddler, and 4-year-old averaged
+//     (Child Care Aware of America, 2024 Price of Care, Table I; California has no toddler price).
 //   col / goods: BEA Regional Price Parities 2024 (U.S. = 100): all prices, and goods. Goods set the food,
 //   transportation, and phone minimums in the budget question; HUD rents set the rent minimum.
 window.EXAM_CITIES = [
-  { name: "Chicago, IL", value: 355700, tax: 0.021, pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15.0, col: 103.6, goods: 107.3 },
-  { name: "New York, NY", value: 730100, tax: 0.016, pay: 1.181, rent2: 2971, rent1: 2729, inc: 0.09, minWage: 17.0, col: 112.6, goods: 110.3 },
-  { name: "Los Angeles, CA", value: 948800, tax: 0.0075, pay: 1.064, rent2: 2964, rent1: 2402, inc: 0.045, minWage: 16.9, col: 113.6, goods: 106.6 },
-  { name: "Dallas, TX", value: 355200, tax: 0.018, pay: 0.956, rent2: 1807, rent1: 1536, inc: 0, minWage: 7.25, col: 103.1, goods: 102.8 },
-  { name: "Houston, TX", value: 300500, tax: 0.019, pay: 0.926, rent2: 1497, rent1: 1261, inc: 0, minWage: 7.25, col: 98.6, goods: 100.6 },
-  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 18.4, col: 108.9, goods: 104.8 },
-  { name: "Philadelphia, PA", value: 384800, tax: 0.014, pay: 0.972, rent2: 1860, rent1: 1558, inc: 0.068, minWage: 7.25, col: 102.6, goods: 96.8 },
-  { name: "Miami, FL", value: 478700, tax: 0.009, pay: 0.926, rent2: 2564, rent1: 2121, inc: 0, minWage: 15.0, col: 114.2, goods: 103.6 },
-  { name: "Atlanta, GA", value: 372900, tax: 0.009, pay: 0.98, rent2: 1762, rent1: 1619, inc: 0.0519, minWage: 7.25, col: 100.1, goods: 100.4 },
-  { name: "Boston, MA", value: 724400, tax: 0.011, pay: 1.219, rent2: 3008, rent1: 2518, inc: 0.05, minWage: 15.0, col: 108.3, goods: 99.7 },
-  { name: "Phoenix, AZ", value: 439000, tax: 0.006, pay: 0.943, rent2: 1734, rent1: 1493, inc: 0.025, minWage: 15.15, col: 103.3, goods: 95.0 },
-  { name: "Las Vegas, NV", value: 419000, tax: 0.006, pay: 0.826, rent2: 1686, rent1: 1435, inc: 0, minWage: 12.0, col: 100.2, goods: 96.3 },
-  { name: "Indianapolis, IN", value: 283000, tax: 0.009, pay: 0.879, rent2: 1536, rent1: 1336, inc: 0.05, minWage: 7.25, col: 95.7, goods: 94.3 },
-  { name: "St. Louis, MO", value: 261700, tax: 0.012, pay: 0.888, rent2: 1349, rent1: 1104, inc: 0.057, minWage: 15.0, col: 95.1, goods: 100.0 },
-  { name: "Pittsburgh, PA", value: 221700, tax: 0.016, pay: 0.878, rent2: 1389, rent1: 1146, inc: 0.061, minWage: 7.25, col: 94.7, goods: 100.7 },
+  { name: "Chicago, IL", value: 355700, tax: 0.021, pay: 1, rent2: 2011, rent1: 1780, inc: 0.0495, minWage: 15.0, col: 103.6, goods: 107.3, appr: 0.0347, care: 18594 },
+  { name: "New York, NY", value: 730100, tax: 0.016, pay: 1.181, rent2: 2971, rent1: 2729, inc: 0.09, minWage: 17.0, col: 112.6, goods: 110.3, appr: 0.0421, care: 18814 },
+  { name: "Los Angeles, CA", value: 948800, tax: 0.0075, pay: 1.064, rent2: 2964, rent1: 2402, inc: 0.045, minWage: 16.9, col: 113.6, goods: 106.6, appr: 0.0411, care: 19646 },
+  { name: "Dallas, TX", value: 355200, tax: 0.018, pay: 0.956, rent2: 1807, rent1: 1536, inc: 0, minWage: 7.25, col: 103.1, goods: 102.8, appr: 0.0429, care: 10832 },
+  { name: "Houston, TX", value: 300500, tax: 0.019, pay: 0.926, rent2: 1497, rent1: 1261, inc: 0, minWage: 7.25, col: 98.6, goods: 100.6, appr: 0.0429, care: 10832 },
+  { name: "Washington, DC", value: 568100, tax: 0.0085, pay: 1.263, rent2: 2438, rent1: 2204, inc: 0.06, minWage: 18.4, col: 108.9, goods: 104.8, appr: 0.0508, care: 23754 },
+  { name: "Philadelphia, PA", value: 384800, tax: 0.014, pay: 0.972, rent2: 1860, rent1: 1558, inc: 0.068, minWage: 7.25, col: 102.6, goods: 96.8, appr: 0.0386, care: 13848 },
+  { name: "Miami, FL", value: 478700, tax: 0.009, pay: 0.926, rent2: 2564, rent1: 2121, inc: 0, minWage: 15.0, col: 114.2, goods: 103.6, appr: 0.0489, care: 11294 },
+  { name: "Atlanta, GA", value: 372900, tax: 0.009, pay: 0.98, rent2: 1762, rent1: 1619, inc: 0.0519, minWage: 7.25, col: 100.1, goods: 100.4, appr: 0.0414, care: 10392 },
+  { name: "Boston, MA", value: 724400, tax: 0.011, pay: 1.219, rent2: 3008, rent1: 2518, inc: 0.05, minWage: 15.0, col: 108.3, goods: 99.7, appr: 0.0451, care: 23775 },
+  { name: "Phoenix, AZ", value: 439000, tax: 0.006, pay: 0.943, rent2: 1734, rent1: 1493, inc: 0.025, minWage: 15.15, col: 103.3, goods: 95.0, appr: 0.0496, care: 13678 },
+  { name: "Las Vegas, NV", value: 419000, tax: 0.006, pay: 0.826, rent2: 1686, rent1: 1435, inc: 0, minWage: 12.0, col: 100.2, goods: 96.3, appr: 0.0413, care: 11569 },
+  { name: "Indianapolis, IN", value: 283000, tax: 0.009, pay: 0.879, rent2: 1536, rent1: 1336, inc: 0.05, minWage: 7.25, col: 95.7, goods: 94.3, appr: 0.0382, care: 15004 },
+  { name: "St. Louis, MO", value: 261700, tax: 0.012, pay: 0.888, rent2: 1349, rent1: 1104, inc: 0.057, minWage: 15.0, col: 95.1, goods: 100.0, appr: 0.0406, care: 11683 },
+  { name: "Pittsburgh, PA", value: 221700, tax: 0.016, pay: 0.878, rent2: 1389, rent1: 1146, inc: 0.061, minWage: 7.25, col: 94.7, goods: 100.7, appr: 0.0386, care: 13848 },
 ];
 // Numbers that change every year come from data.js (updated automatically every July 1; rents monthly):
 // minimum wages, pay compared with Chicago, cost of living, goods prices, 2-bedroom rents, and federal tax brackets.
@@ -1007,16 +1012,64 @@ window.EXAM_CRYPTO = { name: "Bitcoin", start: [2014, 1], deadOdds: 0.532, sourc
 // F-150 XLT $20,292). A car keeps (1 - dep5) of its value every 5 years, so a 3-year-old car costs (1 - dep5)^0.6 of the
 // new price, and a car you replace is traded in at what it's still worth. Leases: 36 months, residual = the 3-year-old
 // value, money factor = the new-car APR / 2400, nothing down. Loan rates and terms: Experian, Q3 2026 averages.
+// ins: full-coverage insurance compared with a Honda CR-V, the cheapest to insure (Insurify 2026: CR-V $1,896, F-Series
+// $2,069, Escalade $2,434, BMW $2,860, Tesla Model Y $3,457; Insurance.com 2026: CR-V $1,932, Palisade $2,360, Corolla
+// $2,399; MoneyGeek 2026: CR-V $1,249, Odyssey $1,252).
 window.EXAM_CARS = {
   rates: { newAPR: 6.36, usedAPR: 11.16, newMonths: 72, usedMonths: 60, asOf: "Q3 2026", source: "Experian" },
   list: [
-    { id: "corolla", name: "Toyota Corolla SE", kind: "compact car", seats: 5, price: 26760, dep5: 0.25 },
-    { id: "crv", name: "Honda CR-V EX", kind: "small SUV", seats: 5, price: 34600, dep5: 0.289 },
-    { id: "palisade", name: "Hyundai Palisade SEL", kind: "mid-size SUV", seats: 7, price: 42935, dep5: 0.50 },
-    { id: "modely", name: "Tesla Model Y Long Range", kind: "electric SUV", seats: 5, price: 46630, dep5: 0.578 },
-    { id: "odyssey", name: "Honda Odyssey Touring", kind: "minivan", seats: 8, price: 48945, dep5: 0.48 },
-    { id: "bmw3", name: "BMW 330i xDrive", kind: "luxury sedan", seats: 5, price: 51350, dep5: 0.52 },
-    { id: "f150", name: "Ford F-150 XLT SuperCab 4x4", kind: "pickup truck, extended cab", seats: 5, price: 52290, dep5: 0.40 },
-    { id: "escalade", name: "Cadillac Escalade Luxury 4WD", kind: "luxury SUV", seats: 7, price: 107995, dep5: 0.55 },
+    { id: "corolla", name: "Toyota Corolla SE", kind: "compact car", seats: 5, price: 26760, dep5: 0.25, ins: 1.24 },
+    { id: "crv", name: "Honda CR-V EX", kind: "small SUV", seats: 5, price: 34600, dep5: 0.289, ins: 1.0 },
+    { id: "palisade", name: "Hyundai Palisade SEL", kind: "mid-size SUV", seats: 7, price: 42935, dep5: 0.50, ins: 1.22 },
+    { id: "modely", name: "Tesla Model Y Long Range", kind: "electric SUV", seats: 5, price: 46630, dep5: 0.578, ins: 1.82 },
+    { id: "odyssey", name: "Honda Odyssey Touring", kind: "minivan", seats: 8, price: 48945, dep5: 0.48, ins: 1.0 },
+    { id: "bmw3", name: "BMW 330i xDrive", kind: "luxury sedan", seats: 5, price: 51350, dep5: 0.52, ins: 1.51 },
+    { id: "f150", name: "Ford F-150 XLT SuperCab 4x4", kind: "pickup truck, extended cab", seats: 5, price: 52290, dep5: 0.40, ins: 1.09 },
+    { id: "escalade", name: "Cadillac Escalade Luxury 4WD", kind: "luxury SUV", seats: 7, price: 107995, dep5: 0.55, ins: 1.28 },
   ],
 };
+
+// Car insurance (life choice "New car, used car, or lease?"). The budget's insurance line covers a typical driver in
+// their 30s. Young drivers pay more and older drivers less: full-coverage averages by age, women and men averaged
+// (Experian 2026, middle of each age range): under 20 $3,313, 20s $2,776, 30s $2,354, 40s $2,223, 50s and older $2,013 a year.
+window.EXAM_CAR_INS = { age: [[0, 20, 1.407], [20, 30, 1.179], [30, 40, 1], [40, 50, 0.944], [50, 200, 0.855]] };
+
+// Credit scores (life choice "Your first credit card"). How you use your first card sets your credit score, and your
+// score sets the rate on car loans and your mortgage.
+//   Car loans: Experian average APRs by credit tier (super prime 781+ / prime 661-780 / near prime 601-660), new Q2 2026, used Q1 2026.
+//   Mortgage: myFICO average 30-year APR by score: 760-850 6.924%, 700-759 7.227%, 680-699 7.331%, 620-639 7.934%.
+//     "mort" is added to the average (Freddie Mac) rate, which is about what a 700-759 borrower pays.
+window.EXAM_CREDIT = {
+  full: { score: 780, name: "excellent", autoNew: 4.41, autoUsed: 6.30, mort: -0.30 },
+  carry: { score: 690, name: "fair", autoNew: 6.15, autoUsed: 8.77, mort: 0.10 },
+  spend: { score: 630, name: "poor", autoNew: 9.71, autoUsed: 14.03, mort: 0.71 },
+};
+
+// Losing your job (life choice "Surprise! You lose your job"): each year until 50 there's about your career's
+// unemployment rate chance of losing your job (BLS Current Population Survey, 2025 annual averages, by occupation group).
+window.EXAM_UNEMP = [
+  [/teach|educat|instructor|librar|professor|tutor/i, 2.9, "education, training, and library"],
+  [/police|sheriff|firefight|security|correction|detective|protective/i, 3.1, "protective service"],
+  [/heating|hvac|mechanic|repair|installer|maintenance/i, 3.2, "installation, maintenance, and repair"],
+  [/electric|carpent|plumb|construct|mason|roof|painter|welder|laborer/i, 5.4, "construction"],
+  [/medical assistant|nursing assistant|home health|aide|phlebot|healthcare support/i, 4.3, "healthcare support"],
+  [/nurse|physician|pharmac|therap|hygienist|technologist|paramedic|emt/i, 1.5, "healthcare practitioners"],
+  [/cosmet|hair|barber|nail|personal care|esthetic|massage/i, 4.8, "personal care and service"],
+  [/computer|software|network|developer|data|programmer|web|it help/i, 3.3, "computer and math"],
+  [/retail|sales|cashier/i, 4.6, "sales"],
+  [/cook|chef|food|server|bartend|restaurant/i, 7.0, "food preparation and serving"],
+  [/driver|truck|transport|warehouse|material|delivery/i, 6.0, "transportation and moving"],
+  [/account|financ|business|analyst|banker/i, 2.7, "business and finance"],
+  [/office|clerk|administrative|receptionist|secretar/i, 3.9, "office and administrative support"],
+];
+window.EXAM_UNEMP_ALL = 4.3; // all workers, 2025
+
+// Surprise bills (life choice "Surprise! A big bill"): each student gets one, by luck. Today's dollars.
+//   er: an emergency room visit. parent: the average family caregiver's out-of-pocket cost for a year (AARP, Oct. 2026).
+//   furnace: replacing a furnace ($2,000 to $5,400) and water: a water heater ($800 to $1,800), homeowners only (2025 averages).
+window.EXAM_BILLS = [
+  { id: "er", amt: 3000, text: "a trip to the emergency room leaves you with a" , tail: "bill" },
+  { id: "parent", amt: 11508, text: "your mom gets sick and needs your help. This year you spend", tail: "on her care, the average for family caregivers (AARP, 2026)" },
+  { id: "furnace", amt: 5400, home: true, text: "your home's furnace dies in January. A new one costs", tail: "" },
+  { id: "water", amt: 1800, home: true, text: "your home's water heater bursts. Replacing it and cleaning up costs", tail: "" },
+];
