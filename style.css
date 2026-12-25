@@ -958,3 +958,8 @@ html { scroll-padding-top: 140px; }
 .tip-warn { display: block; margin-top: 8px; padding: 8px 12px; border-left: 4px solid var(--gold); background: #fff8e6; border-radius: 6px; }
 .vac-setup { display: grid; gap: 8px; margin: 4px 0 6px; }
 .vac-setup label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pre-calc { border: 2px solid var(--gold); border-radius: 12px; padding: 12px 16px; margin: 0 0 14px; background: #fffbea; }
+.pre-calc h3 { margin-top: 0; }
+.pre-calc .warn-line { color: #8a4b00; }
+.pre-calc .ok-line { color: var(--ok); }
+.car-fields select { max-width: 100%; }
