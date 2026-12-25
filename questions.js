@@ -783,12 +783,12 @@ window.EXAM_CHOICES = [
     ask: (L) => `At age ${L.carStart} you get your first car of your own. What will you do every time you need a car until you retire?${L.carRun > 0 ? ` (Besides the car payment, gas, upkeep, and car insurance cost about ${L.m(L.carRunAt(L.carStart))} a month more than the transit and rideshares you've been paying for, so that comes out of what you invest.)` : ""}`,
     story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.carStart))} a month and is renewed every 3 years (${L.carCount("lease")} leases by age ${L.R}). A new car is a 6-year loan, then 4 years with no payment, and you replace it every 10 years (${L.carCount("new")} cars). A used car is a 5-year loan, then 3 years with no payment, and you replace it every 8 years (${L.carCount("used")} cars). Every car payment comes out of what you invest. ${L.carRun > 0 ? "Until your first car, your budget paid for transit and rideshares. Gas, upkeep, and car insurance cost more, so the difference comes out of what you invest too (rising 3% a year)." : "Your budget's transportation line pays for gas and upkeep."}${L.fam.married ? ` Once you're married, your spouse needs a car too: they follow the same plan starting at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.carStart) : ""}`,
     options: [
-      { key: "lease", label: (L) => `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.carStart))} a month to start, and the payments never end).`, eff: (L) => -L.carCost("lease"),
-        note: "Worst choice: you never stop paying and never own the car." },
-      { key: "new", label: (L) => `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.carStart))} a month for 6 years on the first one).`, eff: (L) => -L.carCost("new"),
+      { key: "lease", label: (L) => L.carDesc("lease"), eff: (L) => -L.carCost("lease"),
+        note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
+      { key: "new", label: (L) => L.carDesc("new"), eff: (L) => -L.carCost("new"),
         note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.carStart))} a month for 5 years on the first one).`, eff: (L) => -L.carCost("used"),
-        note: "Best choice: someone else paid for the biggest drop in value, and you own the car. Every car still costs money, but this one costs the least." },
+      { key: "used", label: (L) => L.carDesc("used"), eff: (L) => -L.carCost("used"),
+        note: "Someone else paid for the biggest drop in value, and you own the car. Used-car loans charge more interest than new-car loans, though. Check the table to see which choice costs your retirement the least for the car you picked." },
     ] },
   { id: "lc_home", after: "c6", emoji: "🏠", title: "Where will you live?", home: true,
     buffett: 'Buffett lived for decades in the Omaha house he bought in 1958 for $31,500. “Price is what you pay. Value is what you get.”',
@@ -999,3 +999,21 @@ window.EXAM_CITIES = [
 // deadOdds: 53.2% of cryptocurrencies listed on GeckoTerminal since 2021 were dead by Dec 31, 2025 (CoinGecko, "Dead Coins: Over 50% of Cryptocurrencies Have Failed").
 window.EXAM_CRYPTO = { name: "Bitcoin", start: [2014, 1], deadOdds: 0.532, source: "officialdata.org Bitcoin price history (1st of each month)",
   px: [754.22, 813.23, 567.47, 479.46, 460.97, 630.71, 638.25, 598.20, 476.25, 383.61, 325.75, 379.24, 314.25, 226.97, 260.20, 247.27, 232.08, 222.93, 258.62, 281.60, 228.12, 237.55, 325.43, 362.49, 434.33, 373.06, 435.12, 417.96, 451.88, 536.92, 676.30, 606.27, 572.30, 613.98, 729.79, 756.77, 998.33, 989.02, 1222.50, 1080.50, 1421.60, 2407.88, 2434.55, 2718.26, 4892.01, 4403.74, 6767.31, 10975.60, 13657.20, 9170.54, 10951, 6844.23, 9119.01, 7541.45, 6385.82, 7624.91, 7193.25, 6589.62, 6377.78, 4214.67, 3843.52, 3487.95, 3859.58, 4158.18, 5402.70, 8564.02, 10583.13, 10399.67, 9757.97, 8343.28, 9261.10, 7424.29, 7200.17, 9392.88, 8562.45, 6606.78, 8864.77, 10167.27, 9228.33, 11759.59, 11970.48, 10619.45, 13737.11, 18803, 29374.15, 33537.18, 49631.24, 59095.81, 57828.05, 36684.93, 33572.12, 39974.89, 48847.03, 48116.94, 61004.41, 57229.83, 47686.81, 38743.27, 44354.64, 46281.64, 38469.09, 29799.08, 19269.37, 23314.20, 20127.14, 19312.10, 20485.27, 16967.13, 16625.08, 23723.77, 23646.55, 28411.04, 28091.57, 26819.97, 30590.08, 29675.73, 25800.72, 27983.75, 35437.25, 38688.75, 44167.33, 43075.77, 62440.63, 69702.15, 58254.01, 67706.94, 62851.98, 65357.50, 57325.49, 60837.01, 69482.47, 97279.79, 94419.76, 100655.91, 86031.91, 85169.17, 96492.34, 105652.10, 105698.28, 113320.09, 109250.59, 118648.93, 110064.02, 86321.57, 88731.98, 76974.45, 65738.10, 68078.55, 78179, 71319.77, 60003.76, 62763.32, 77403.63, 84853.10, 78248.45, 59621.58] };
+
+// Cars students can pick (life choice "New car, used car, or lease?"), cheapest to most expensive. 2026 starting sticker
+// prices with destination (Kelley Blue Book, Dec 2026) and seats. dep5 = share of the price lost in 5 years (iSeeCars
+// 2026 depreciation study: industry average 41.8%, Honda CR-V 28.9%, Honda Civic 22.9%; luxury models lose the most;
+// KBB 5-year depreciation for the Odyssey $21,405). A car keeps (1 - dep5) of its value every 5 years, so a 3-year-old
+// car costs (1 - dep5)^0.6 of the new price, and a car you replace is traded in at what it's still worth. Leases: 36 months, residual = the 3-year-old value, money factor =
+// the new-car APR / 2400, nothing down. Loan rates and terms: Experian, Q3 2026 averages (new 6.36%, used 11.16%).
+window.EXAM_CARS = {
+  rates: { newAPR: 6.36, usedAPR: 11.16, newMonths: 72, usedMonths: 60, asOf: "Q3 2026", source: "Experian" },
+  list: [
+    { id: "corolla", name: "Toyota Corolla LE", kind: "compact car", seats: 5, price: 24320, dep5: 0.25 },
+    { id: "crv", name: "Honda CR-V LX", kind: "small SUV", seats: 5, price: 32370, dep5: 0.289 },
+    { id: "f150", name: "Ford F-150 XL (regular cab)", kind: "pickup truck", seats: 3, price: 40085, dep5: 0.30 },
+    { id: "odyssey", name: "Honda Odyssey EX-L", kind: "minivan", seats: 8, price: 44245, dep5: 0.48 },
+    { id: "bmw3", name: "BMW 330i", kind: "luxury sedan", seats: 5, price: 49350, dep5: 0.52 },
+    { id: "escalade", name: "Cadillac Escalade", kind: "luxury SUV", seats: 8, price: 93995, dep5: 0.55 },
+  ],
+};
