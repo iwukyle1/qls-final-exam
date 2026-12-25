@@ -147,7 +147,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   function helper(rand, career) {
     return {
-      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPick(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age }; })(),
+      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age }; })(),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -428,9 +428,19 @@
   const mwOn = (line) => mwParts().filter((x) => x[0] === line).reduce((t, x) => t + x[2], 0);
   const eatAll = () => eatMin() + mwOn("eat"); // the eating out, drinks & delivery line minimum
   // first car of your own (picked in setup): an age, "never", or not picked (older saves: the age your loans are paid off)
-  const carPick = () => { let st = 18; try { st = window.EXAM_FINANCE(careerOf()).startAge || 18; } catch (e) { /* no career yet */ }
+  const carPlanned = () => { let st = 18; try { st = window.EXAM_FINANCE(careerOf()).startAge || 18; } catch (e) { /* no career yet */ }
     const v = S && S.carAge; if (v === "never") return { never: true, st }; const n = Number(v); return v != null && v !== "" && Number.isFinite(n) ? { age: Math.max(st, n), st } : { st }; };
-  const noCarAtStart = () => { const p = carPick(); return !!(p.never || (p.age != null && p.age > p.st)); };
+  // the budget is built on the setup plan (transit until the first car); getting married or having a baby is a life event,
+  // and a student still without a car can decide to get one then (like switching health plans)
+  const noCarAtStart = () => { const p = carPlanned(); return !!(p.never || (p.age != null && p.age > p.st)); };
+  // the ages of those life events, and whether the student had a car by then
+  const carEvents = () => { const c = (S && S.choices) || {}, out = [], p = carPlanned(), noCarAt = (a) => p.never || (p.age != null && p.age > a);
+    if (c.lc_marry === "big" || c.lc_marry === "small") { const a = Number(c.marryAge) || 28; if (noCarAt(a)) out.push({ field: "carWed", age: a, why: "Getting married is a life event." }); }
+    const kn = Number(c.kids) || 0; if (kn > 0) { const ka = (Array.isArray(c.kidAges) && c.kidAges.length ? Math.min(...c.kidAges.slice(0, kn)) : null); const wedBuy = out.find((e) => e.field === "carWed" && c.carWed === "buy" && e.age <= ka); if (ka != null && noCarAt(ka) && !wedBuy) out.push({ field: "carKids", age: ka, why: "Having a baby is a life event." }); }
+    return out; };
+  // the first car: the setup age, or an earlier life event where the student chose to get one
+  const carPick = () => { const p = carPlanned(), ev = carEvents().filter((e) => (S.choices || {})[e.field] === "buy").map((e) => e.age);
+    if (!ev.length) return p; const a = Math.max(p.st, Math.min(...ev, p.age != null ? p.age : Infinity)); return { age: a, st: p.st, life: a !== p.age }; };
   // vacations picked in setup: your own trips, spread over 12 months (they're paid from the entertainment & hobbies line)
   const VAC_KEYS = { stay: "vacStay", us: "vacUS", intl: "vacIntl" };
   const vacMin = () => { if (!(S && S.vacSetup)) return 0; const ch = S.choices || {}, VC = (window.EXAM_RETIRE || {}).vacation || { stay: 500, us: 1991, intl: 2918 }, per = (y) => (Number(y) > 0 ? 1 / Number(y) : 0);
@@ -1458,6 +1468,13 @@
     if (r) { const i = STEPS.findIndex((x) => x.id === r.dataset.retstep); if (budMinMiss()) return budGateStop(); delete S.returnTo; save(); const bq = Q.find((x) => x.type === "budget"), bl = bq && $("budlive-" + bq.id); if (bl) bl.innerHTML = budgetLive(bq); refreshChoices(); if (i >= 0) goStep(i); }
   });
   // marriage or a new baby: a chance to switch health plans
+  // a student without a car can get one at a life event (they pick the car, new/used/lease, and how to pay on the car card)
+  function carSwitch(field, dis) {
+    const e = carEvents().find((x) => x.field === field); if (!e) return "";
+    const cur = (S.choices || {})[field] || "keep", planned = carPlanned();
+    const opts = [["keep", planned.never ? "Keep using public transit and rideshares." : `Keep using public transit and rideshares until age ${planned.age}, as planned.`], ["buy", `Get a car now, at age ${e.age}. (You'll choose the car and new, used, or lease on the car card.)`]];
+    return `<p class="lc-q"><strong>🚗 ${e.why} You don't have a car yet. Do you want to get one now?</strong></p><div class="lc-options">${opts.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${field}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+  }
   function hplanSwitch(field, L, age, why, dis) {
     const ch = S.choices || {}, cur = ch[field] || "keep", P = { ppo: "🅿️ PPO", hmo: "🏥 HMO", hsa: "💰 High-deductible plan with an HSA" };
     const now = L.hp.planAt(ch.lc_hplan || "ppo", age - 0.01), f = L.hp.famF(age + 0.01);
@@ -1593,7 +1610,7 @@
         const sp = ch.spouse || "work";
         body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work at the same pay they had when they left (no raises while away)."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
-      if (F && F.kids) body += hplanSwitch("hplanKids", L, Math.min(...F.kAges), "Having a baby is a life event.", dis);
+      if (F && F.kids) body += hplanSwitch("hplanKids", L, Math.min(...F.kAges), "Having a baby is a life event.", dis) + carSwitch("carKids", dis);
       if (F && F.kids) {
         const kp = ch.kidPay || "invest";
         body += `<p class="lc-q"><strong>Kids cost about ${L.m(L.kidMo)} a month each${L.careMo ? `, plus ${L.m(L.careMo)} a month for child care until age 5 if no parent stays home` : ""}. How will you pay for it?</strong> Your budget has about ${L.m((L.bud.wants || 0) * (F.married ? 2 : 1))} a month in wants${F.married ? " for the two of you" : ""}.</p><div class="lc-options">${KID_PAY_OPTS.map(([k, t]) => `<label class="lc-opt${kp === k ? " picked" : ""}"><input type="radio" name="lcs-kidPay" value="${k}"${kp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
@@ -1641,7 +1658,7 @@
           body += `<div class="lc-compare"><p class="lc-q"><strong>📊 Your half of your household's net worth on Retirement Day with each way:</strong></p><table class="cmp-table"><tbody>${SPO.map(([k, t]) => `<tr class="${k === sp ? "cmp-mine" : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? " cmp-best" : ""}"><td>${t.split(":")[0]}${k === sp ? ' <span class="cmp-tag">your choice</span>' : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? ' <span class="cmp-tag best">best for retirement</span>' : ""}</td><td class="num">${nw[k] < 0 ? "−" : ""}${L.m(Math.abs(nw[k]))}</td></tr>`).join("")}</tbody></table></div>`;
         }
       }
-      if (c.id === "lc_marry" && L && L.fam.married) body += hplanSwitch("hplanWed", L, L.fam.mAge, "Getting married is a life event.", dis);
+      if (c.id === "lc_marry" && L && L.fam.married) body += hplanSwitch("hplanWed", L, L.fam.mAge, "Getting married is a life event.", dis) + carSwitch("carWed", dis);
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
         body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise about 3% a year). How will you pay for it?</strong></p>
@@ -2086,7 +2103,7 @@ ${d1Rows}
   const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_home", "lc_cards", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
   function d1Age(c) {
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
-    const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) : free;
+    const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
       lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: free + 2, lc_marry: 28, lc_kids: 28, lc_insure: 28, lc_tip: 30,
       lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: 40, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
@@ -2604,7 +2621,7 @@ ${d1Rows}
       save(); refreshChoices();
       return;
     }
-    if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); refreshChoices(); return; }
+    if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); if (/^car(Wed|Kids)$/.test(t.name.slice(4))) render(); else refreshChoices(); return; }
     if (t.dataset && t.dataset.lc) {
       const c = Object.assign({}, S.choices || {});
       if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
@@ -3582,7 +3599,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       sel.innerHTML = opts.join(""); sel.value = [...sel.options].some((o) => o.value === cur) ? cur : ""; if (sel.value === "" && cur) { S.carAge = null; save(); }
       if (S.started) sel.disabled = true;
       const BR = window.EXAM_BUDGET_RULES || {}, gF = (cityOf().goods || 107.3) / (chiOf().goods || 107.3), r5 = (x) => Math.round(x * K * gF / 5) * 5, f10 = (x) => Math.floor(x * K * gF / 10) * 10; // the same rounding as the budget
-      const p = carPick(), transit = money0(r5(BR.noCarTransport || 125)), car = money0(f10(BR.transport || 220) + f10(BR.insurance || 145)), noCar = money0(r5(BR.noCarTransport || 125) + r5(BR.renters || 15));
+      const p = carPlanned(), transit = money0(r5(BR.noCarTransport || 125)), car = money0(f10(BR.transport || 220) + f10(BR.insurance || 145)), noCar = money0(r5(BR.noCarTransport || 125) + r5(BR.renters || 15));
       $("carNote").innerHTML = S.carAge == null ? "" : p.never ? `🚌 You'll get around by public transit and rideshares your whole life: about <strong>${transit} a month</strong> (a 30-day transit pass plus 2 rideshares). No car payments, gas, or car insurance. Your budget will include it.`
         : p.age === st ? `🚗 You'll have a car from your first day of work. Your budget pays for gas, upkeep, and car insurance (about ${car} a month), and later you'll choose new, used, or lease. Car payments come out of what you invest.`
         : `🚌 Until age ${p.age}, you'll get around by public transit and rideshares: about <strong>${transit} a month</strong> (a 30-day transit pass plus 2 rideshares), and you'll need only renters insurance. Your budget will include that (${noCar} a month, instead of about ${car} for a car's gas, upkeep, and insurance). At ${p.age} you'll choose new, used, or lease.`;
