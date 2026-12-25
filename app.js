@@ -960,11 +960,18 @@
     // high-deductible plan with an HSA changes your share of the premium and what you spend on care, compared with that.
     //   prem: your share of the premium; oop: what you spend on care; ded: the deductible (single, today's dollars);
     //   tax: an HSA pays medical bills with money that's never taxed (about 25% saved: income tax + FICA)
-    const HPLAN = { ppo: { prem: 1, oop: 1, ded: 1700, tax: 0 }, hmo: { prem: 0.9, oop: 0.75, ded: 1200, tax: 0 }, hsa: { prem: 0.65, oop: 1.35, ded: 3300, tax: 0.25, seed: 3000 } };
+    //   max: the out-of-pocket maximum, the most you pay for covered care in a year (single, today's dollars). KFF 2026:
+    //     14% of workers have a limit of $2,000 or less and 24% above $6,000; HSA plans can go up to $8,500 (IRS, 2026).
+    //   After the deductible you pay 20% of the bill (coinsurance) until you reach the maximum.
+    const HPLAN = { ppo: { prem: 1, oop: 1, ded: 1700, max: 4500, tax: 0 }, hmo: { prem: 0.9, oop: 0.75, ded: 1200, max: 4000, tax: 0 }, hsa: { prem: 0.65, oop: 1.35, ded: 3300, max: 6500, tax: 0.25, seed: 3000 } };
     L.hp = {
       prem: (k, age) => F.health.medical * HPLAN[k].prem * Math.pow(1 + HL.growth.premium, Math.max(0, age - L.start)),
       oop: (k, age) => HL.oop * K * HPLAN[k].oop * Math.pow(1 + HL.growth.oop, Math.max(0, age - L.start)),
       ded: (k) => Math.round(HPLAN[k].ded * K / 50) * 50,
+      max: (k) => Math.round(HPLAN[k].max * K / 50) * 50,
+      // what you owe on a medical bill (today's dollars): the deductible, then 20%, never more than the out-of-pocket max
+      owe: (k, bill) => Math.min(HPLAN[k].max, Math.min(bill, HPLAN[k].ded) + 0.2 * Math.max(0, bill - HPLAN[k].ded)),
+      names: { ppo: "PPO", hmo: "HMO", hsa: "high-deductible (HSA) plan" },
       // your employer puts money into your HSA every year (rising with prices like everything else)
       seed: (k, age) => (HPLAN[k].seed || 0) / 12 * Math.pow(1 + RAISE, Math.max(0, age - L.start)),
       // what you save each month compared with a PPO (negative = it costs more), grown to Retirement Day
@@ -1322,7 +1329,11 @@
     // (10) the surprise bill: which one you get is luck. Furnace and water heater bills only come if you own a home then.
     { const a = Math.min(R - 1, billAge()), own = H.buying && a >= H.age && !(H.card && H.card.sold != null && a >= H.card.sold);
       const BL = (window.EXAM_BILLS || []).filter((b) => own || !b.home), b = BL.length ? BL[Math.floor(luck("bill") * BL.length)] : { id: "er", amt: 3000, text: "a trip to the emergency room leaves you with a", tail: "bill" };
-      L.billA = a; L.bill = b; L.billAmt = b.amt; }
+      L.billA = a; L.bill = b; L.billAmt = b.amt;
+      // a medical bill: your health plan pays most of it. You owe the deductible, then 20%, up to the out-of-pocket max.
+      if (b.med) { const k = L.hp.planAt(ch.lc_hplan || "ppo", a), owe = L.hp.owe(k, b.amt), atMax = owe >= HPLAN[k].max - 0.5;
+        L.billAmt = owe;
+        L.bill = Object.assign({}, b, { text: `${b.text} ${L.m(L.at(b.amt, a))} bill. ` + (b.amt <= HPLAN[k].ded ? `That's less than your ${L.hp.names[k]}'s ${L.m(L.at(HPLAN[k].ded, a))} deductible, so you pay all of it. You owe` : `Your ${L.hp.names[k]} pays most of it: you pay the ${L.m(L.at(HPLAN[k].ded, a))} deductible${atMax ? ` and 20% of the rest, until you hit your ${L.m(L.at(HPLAN[k].max, a))} out-of-pocket max, the most you can owe in a year. You owe` : `, then 20% of the rest. You owe`}`), tail: "" }); } }
     // snowball vs. avalanche: what paying the smallest balance first costs you, compared with the highest rate first
     L.snowCost = -Math.max(0, L.snow.budget + L.snow.rent + L.snow.home);
     L.minCost = -Math.max(0, L.mins.budget + L.mins.rent + L.mins.home); // a 24% card always costs more than investing earns
