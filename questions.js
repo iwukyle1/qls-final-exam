@@ -1000,20 +1000,23 @@ window.EXAM_CITIES = [
 window.EXAM_CRYPTO = { name: "Bitcoin", start: [2014, 1], deadOdds: 0.532, source: "officialdata.org Bitcoin price history (1st of each month)",
   px: [754.22, 813.23, 567.47, 479.46, 460.97, 630.71, 638.25, 598.20, 476.25, 383.61, 325.75, 379.24, 314.25, 226.97, 260.20, 247.27, 232.08, 222.93, 258.62, 281.60, 228.12, 237.55, 325.43, 362.49, 434.33, 373.06, 435.12, 417.96, 451.88, 536.92, 676.30, 606.27, 572.30, 613.98, 729.79, 756.77, 998.33, 989.02, 1222.50, 1080.50, 1421.60, 2407.88, 2434.55, 2718.26, 4892.01, 4403.74, 6767.31, 10975.60, 13657.20, 9170.54, 10951, 6844.23, 9119.01, 7541.45, 6385.82, 7624.91, 7193.25, 6589.62, 6377.78, 4214.67, 3843.52, 3487.95, 3859.58, 4158.18, 5402.70, 8564.02, 10583.13, 10399.67, 9757.97, 8343.28, 9261.10, 7424.29, 7200.17, 9392.88, 8562.45, 6606.78, 8864.77, 10167.27, 9228.33, 11759.59, 11970.48, 10619.45, 13737.11, 18803, 29374.15, 33537.18, 49631.24, 59095.81, 57828.05, 36684.93, 33572.12, 39974.89, 48847.03, 48116.94, 61004.41, 57229.83, 47686.81, 38743.27, 44354.64, 46281.64, 38469.09, 29799.08, 19269.37, 23314.20, 20127.14, 19312.10, 20485.27, 16967.13, 16625.08, 23723.77, 23646.55, 28411.04, 28091.57, 26819.97, 30590.08, 29675.73, 25800.72, 27983.75, 35437.25, 38688.75, 44167.33, 43075.77, 62440.63, 69702.15, 58254.01, 67706.94, 62851.98, 65357.50, 57325.49, 60837.01, 69482.47, 97279.79, 94419.76, 100655.91, 86031.91, 85169.17, 96492.34, 105652.10, 105698.28, 113320.09, 109250.59, 118648.93, 110064.02, 86321.57, 88731.98, 76974.45, 65738.10, 68078.55, 78179, 71319.77, 60003.76, 62763.32, 77403.63, 84853.10, 78248.45, 59621.58] };
 
-// Cars students can pick (life choice "New car, used car, or lease?"), cheapest to most expensive. 2026 starting sticker
-// prices with destination (Kelley Blue Book, Dec 2026) and seats. dep5 = share of the price lost in 5 years (iSeeCars
-// 2026 depreciation study: industry average 41.8%, Honda CR-V 28.9%, Honda Civic 22.9%; luxury models lose the most;
-// KBB 5-year depreciation for the Odyssey $21,405). A car keeps (1 - dep5) of its value every 5 years, so a 3-year-old
-// car costs (1 - dep5)^0.6 of the new price, and a car you replace is traded in at what it's still worth. Leases: 36 months, residual = the 3-year-old value, money factor =
-// the new-car APR / 2400, nothing down. Loan rates and terms: Experian, Q3 2026 averages (new 6.36%, used 11.16%).
+// Cars students can pick (life choice "New car, used car, or lease?"), cheapest to most expensive: popular mid-level trims,
+// not base models. 2026 sticker prices with destination (Kelley Blue Book, Cars.com and iSeeCars, Dec 2026) and seats.
+// dep5 = share of the price lost in 5 years (iSeeCars 2026 depreciation study: industry average 41.8%, Honda CR-V 28.9%,
+// Tesla Model Y 57.8%, luxury models lose the most; KBB 5-year depreciation: Odyssey $21,405, Palisade SEL $21,836,
+// F-150 XLT $20,292). A car keeps (1 - dep5) of its value every 5 years, so a 3-year-old car costs (1 - dep5)^0.6 of the
+// new price, and a car you replace is traded in at what it's still worth. Leases: 36 months, residual = the 3-year-old
+// value, money factor = the new-car APR / 2400, nothing down. Loan rates and terms: Experian, Q3 2026 averages.
 window.EXAM_CARS = {
   rates: { newAPR: 6.36, usedAPR: 11.16, newMonths: 72, usedMonths: 60, asOf: "Q3 2026", source: "Experian" },
   list: [
-    { id: "corolla", name: "Toyota Corolla LE", kind: "compact car", seats: 5, price: 24320, dep5: 0.25 },
-    { id: "crv", name: "Honda CR-V LX", kind: "small SUV", seats: 5, price: 32370, dep5: 0.289 },
-    { id: "f150", name: "Ford F-150 XL (regular cab)", kind: "pickup truck", seats: 3, price: 40085, dep5: 0.30 },
-    { id: "odyssey", name: "Honda Odyssey EX-L", kind: "minivan", seats: 8, price: 44245, dep5: 0.48 },
-    { id: "bmw3", name: "BMW 330i", kind: "luxury sedan", seats: 5, price: 49350, dep5: 0.52 },
-    { id: "escalade", name: "Cadillac Escalade", kind: "luxury SUV", seats: 8, price: 93995, dep5: 0.55 },
+    { id: "corolla", name: "Toyota Corolla SE", kind: "compact car", seats: 5, price: 26760, dep5: 0.25 },
+    { id: "crv", name: "Honda CR-V EX", kind: "small SUV", seats: 5, price: 34600, dep5: 0.289 },
+    { id: "palisade", name: "Hyundai Palisade SEL", kind: "mid-size SUV", seats: 7, price: 42935, dep5: 0.50 },
+    { id: "modely", name: "Tesla Model Y Long Range", kind: "electric SUV", seats: 5, price: 46630, dep5: 0.578 },
+    { id: "odyssey", name: "Honda Odyssey Touring", kind: "minivan", seats: 8, price: 48945, dep5: 0.48 },
+    { id: "bmw3", name: "BMW 330i xDrive", kind: "luxury sedan", seats: 5, price: 51350, dep5: 0.52 },
+    { id: "f150", name: "Ford F-150 XLT SuperCab 4x4", kind: "pickup truck, extended cab", seats: 5, price: 52290, dep5: 0.40 },
+    { id: "escalade", name: "Cadillac Escalade Luxury 4WD", kind: "luxury SUV", seats: 7, price: 107995, dep5: 0.55 },
   ],
 };
