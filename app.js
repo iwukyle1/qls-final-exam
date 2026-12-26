@@ -145,9 +145,19 @@
   const aCareer = (c) => article(c.title) + " " + titleLower(c);
   const money0 = (x) => money(x).replace(/\.00$/, "");
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
+  // Day 1's budget comes after the choices that set it: the car payment (a first car when you start work, from the car
+  // card) and the rent (living with your parents, a shared apartment, or your own 1-bedroom)
+  let CARPAY0 = { pay: 0, name: "" };
+  function homeForBudget() {
+    const ch = (S && S.choices) || {}, c = careerOf(); if (!c || PAGE_DAY !== 1) return null;
+    let st = 18; try { st = window.EXAM_FINANCE(c).startAge || 18; } catch (e) { /* ignore */ }
+    const upSt = Math.pow(1 + RAISE, Math.max(0, st - 18)), city = cityOf(), cd = (typeof cityData === "function" ? cityData(city.name) : {}) || {};
+    const rent1 = (cd.rent1 || city.rent1 || 600 + (cd.value || city.value || 360000) * 0.0028) * upSt;
+    return { atHome: ["invest", "spend"].includes(ch.lc_parents), invest: ch.lc_parents === "invest", single: ch.aptType === "single", parents: 300 * K * upSt, rent1, util: 100 * K * ((city.goods || 107.3) / (chiOf().goods || 107.3)) };
+  }
   function helper(rand, career) {
     return {
-      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age }; })(),
+      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -254,7 +264,7 @@
     for (let k = i; k >= 0; k--) if (Q.some((q) => q.id === QALL[k].id)) return QALL[k].id;
     return Q.length ? Q[0].id : c.after;
   }
-  function build() {
+  function build(again) {
     const rs = SECTIONS.find((x) => x.id === "retire"); if (rs) rs.age = retireAge();
     const built = {}; // earlier questions, so a question can use a previous answer
     let num = 0;
@@ -275,6 +285,11 @@
       built[d.id] = q;
       return q;
     });
+    // the car payment in the budget comes from the car card, which needs the budget built first: build once more if it changed
+    if (PAGE_DAY === 1 && !again && S && S.career) {
+      let cp = { pay: 0, name: "" }; try { const L = lifePlan(styleRate()); cp = { pay: Math.round((L.carPay0 || 0) * 100) / 100, name: L.carPay0Name || "" }; } catch (e) { /* not ready */ }
+      if (Math.abs(cp.pay - CARPAY0.pay) > 0.004 || cp.name !== CARPAY0.name) { CARPAY0 = cp; build(true); }
+    }
   }
   // life choices: 1 point each for answering (locking in a choice). Only the cards this student sees count.
   const LC_PTS = 1;
@@ -319,7 +334,11 @@
     ["eat", "🍔 Eating out, drinks & delivery"], ["subs", "📺 Subscriptions"], ["extra", "🛍️ Shopping, pets & extras"], ["fun", "🎉 Entertainment & hobbies"],
   ];
   // no car of your own yet: the transportation and insurance lines are transit + rideshares and renters insurance
-  const budName = (k, n) => (k === "transport" || k === "insurance") && typeof noCarAtStart === "function" && S && S.career && noCarAtStart() ? (k === "transport" ? "🚌 Transportation (transit pass & rideshares)" : "🛡️ Renters insurance") : n;
+  const budName = (k, n) => { const bq = typeof Q !== "undefined" && Q.find((x) => x.type === "budget");
+    if (k === "transport" && bq && bq.carPay > 0) return `🚗 Transportation (car payment for your ${bq.carName}, gas, upkeep)`;
+    if (k === "rent" && bq && bq.rentNote && /parents/.test(bq.rentNote)) return "🏠 Rent (paid to your parents)";
+    return budName0(k, n); };
+  const budName0 = (k, n) => (k === "transport" || k === "insurance") && typeof noCarAtStart === "function" && S && S.career && noCarAtStart() ? (k === "transport" ? "🚌 Transportation (transit pass & rideshares)" : "🛡️ Renters insurance") : n;
   const NEED_KEYS = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], WANT_KEYS = ["eat", "subs", "extra", "fun"];
   const NEED_NAMES = { rent: "rent & utilities", food: "food", transport: "transportation", insurance: "car & renters insurance", phone: "phone & internet", health: "health & dental care", clothes: "clothes & personal care", yearly: "once-a-year costs" };
   // subscriptions the student picked in the setup, and what they cost each month (2026 prices)
@@ -457,12 +476,17 @@
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
     { const over = Math.round((budTotal(budVals(S.answers[q.id])) - Math.max(q.takeHome, budFloor(q))) * 100) / 100; // can't plan to spend money you don't have
       if (over < -0.005 && !budShort(q)) m.push(`You still have ${money(-over)} left to give a job. Add it to a line (like savings) so "Left to give a job" is $0.00.`);
-      if (over > 0.005) m.push(`Your budget adds up to ${money(over)} more than ${budShort(q) ? "your minimums" : "you take home"}. Lower a line (savings too) so the total is no more than ${money(Math.max(q.takeHome, budFloor(q)))}.`); }
+      if (over > 0.005) m.push(`Your budget adds up to ${money(over)} more than ${budShort(q) ? "your minimums" : "you take home"} ("Left to give a job" is below $0). Lower a line so the total is no more than ${money(Math.max(q.takeHome, budFloor(q)))}.` + budOverText(q, budVals(S.answers[q.id]), over)); }
     if (eatAll() && budVals(S.answers[q.id]).eat < eatAll()) m.push(`The eating out, drinks${mwOn("eat") ? ", and delivery" : ""} you picked cost about ${money0(eatAll())} a month, so your eating out, drinks & delivery line must be at least ${money0(eatAll())}.`);
     if (funMin() && budVals(S.answers[q.id]).fun < funMin()) m.push(`The events, vacations, and fun you picked cost about ${money0(funMin())} a month, so your entertainment & hobbies line must be at least ${money0(funMin())}.`);
     if (extraMin() && budVals(S.answers[q.id]).extra < extraMin()) m.push(`Your pet, shopping, personal care, and phone picks cost about ${money0(extraMin())} a month, so your shopping, pets & extras line must be at least ${money0(extraMin())}.`);
+    if (q.homeSave > 0 && (budVals(S.answers[q.id]).save || 0) + (budVals(S.answers[q.id]).big || 0) < q.homeSave - 0.005) m.push(`You chose to live at home and invest the rent you save, so your savings & investing line must be at least ${money(q.homeSave)}.`);
     if (subsMin() && budVals(S.answers[q.id]).subs < subsMin() - 0.005) m.push(`The subscriptions you picked cost ${money(subsMin())} a month, so your subscriptions line must be at least ${money(subsMin())}.`);
     return m.length ? m : null; };
+  // when the budget is over take-home pay: the lines above their minimum (the most over first), so students know which to lower
+  const budOverLines = (q, v) => BUD.filter(([k]) => (v[k] || 0) > budMinOf(q, k) + 0.005).map(([k, n]) => ({ k, n: budName(k, n), amt: v[k] || 0, min: budMinOf(q, k), extra: (v[k] || 0) - budMinOf(q, k) })).sort((a, b) => b.extra - a.extra);
+  const budOverText = (q, v, over) => { const L = budOverLines(q, v); if (!L.length) return "";
+    const top = L[0]; return ` These lines are above their minimum: ${L.slice(0, 4).map((x) => `${x.n.replace(/^\S+\s/, "")} (${money(x.amt)}, minimum ${money(x.min)})`).join("; ")}. ${top.extra >= over - 0.005 ? `Lowering ${top.n.replace(/^\S+\s/, "")} by ${money(over)} would fix it.` : `Lower them by ${money(over)} in all.`}`; };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
     return m ? `<div class="msg error bud-gate">${budWhyHTML(m)}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
   // why the student can't leave the budget page yet, as a list of what to fix
@@ -483,7 +507,7 @@
     const bigFV = (yrs) => { const r = 0.035 / 12, n = yrs * 12; return v.big * ((Math.pow(1 + r, n) - 1) / r); };
     const bigP = (v.big || 0) > 0 ? `<p class="bud-eat">🏡 <strong>Saving for a big purchase:</strong> at ${money(v.big)} a month in a high-yield savings account (about 3.5% interest), you'd have about <strong>${money0(Math.round(bigFV(2)))}</strong> in 2 years and <strong>${money0(Math.round(bigFV(5)))}</strong> in 5 years. After 5 years, that covers the down payment and closing costs (about 13%) on a home costing about ${money0(Math.round(bigFV(5) / 0.13 / 1000) * 1000)}, or a good part of a car. It counts toward your 10% savings.</p>` : "";
     const lowSave = q.saveGoal && budTotal(v) > 0 && saveAll < q.saveGoal - 0.005 ? `<div class="msg bud-lowsave">⚠️ <strong>You're living above your means.</strong> You're saving ${money(saveAll)} a month, less than 10% of your take-home pay (${money(q.saveGoal)}). Saving less now means less money in your 401(k) on Retirement Day. You can still go on.</div>` : "";
-    return budReturnHTML() + budGateHTML() + over + lowSave + bigP + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + budGroups(q) +
+    return budReturnHTML() + budGateHTML() + over + lowSave + bigP + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + (left < -0.005 && !sh ? `<div class="msg error bud-overline">⬇️ <strong>You've planned ${money(-left)} more than you take home.</strong>${esc(budOverText(q, v, -left))}</div>` : "") + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -558,7 +582,7 @@
     SECTIONS.forEach((sec, si) => {
       const qs = Q.filter((q) => q.section === sec.id);
       const pts = qs.reduce((s, q) => s + q.points, 0);
-      html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">Chapter ${si + 1}${PAGE_DAY === 2 ? "" : ` · Age ${sec.age}`}</p><h2>${esc(sec.title)}</h2>${PAGE_DAY === 2 && /\{/.test(sec.story) ? "" : `<p class="scene-story">${story(sec.story)}</p>`}</div><span class="sec-pts">${pts} pts</span></div>`;
+      html += `<section class="card section" id="sec-${sec.id}"><div class="scene scene-${sec.id}"><div class="scene-emoji" aria-hidden="true">${sec.emoji}</div><div><p class="scene-kicker">${sec.unit ? `Unit ${sec.unit}` : `Chapter ${si + 1}`}${PAGE_DAY === 2 ? "" : ` · Age ${sec.age}`}</p><h2>${esc(sec.title)}</h2>${PAGE_DAY === 2 && (!sec.story || /\{/.test(sec.story)) ? "" : `<p class="scene-story">${story(sec.story)}</p>`}</div><span class="sec-pts">${pts} pts</span></div>`;
       if (sec.tips) html += `<div class="tips no-print"><p class="tips-head">💡 Warren Buffett's advice for new investors</p><div class="tips-grid">${sec.tips.map(([ic, h, t]) => `<div class="tip-card"><span class="tip-ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></div>`).join("")}</div></div>`;
       html += PAGE_DAY === 1 ? qs.filter(isD1Q).map(renderQ).join("") + d1Order().filter((x) => x.kind === "lc" && x.sec === sec.id).map((x) => choiceCard(x.c)).join("")
         : qs.map((q) => renderQ(q) + CHOICES.filter((c) => afterOf(c) === q.id && showChoice(c)).map(choiceCard).join("")).join("");
@@ -820,10 +844,19 @@
     L.insBase = ((BRi.insurance || 145) - (BRi.renters || 15)) * K * ((cityOf().goods || 107.3) / (chiOf().goods || 107.3));
     L.insAt = (age) => L.insBase * up(age, 18) * L.insAgeF(age) * L.insCarF(mIx == null ? -1 : L.carFit(mIx, age)); // car insurance a month at an age
     L.insExtra = (age) => L.insAt(age) - L.insBase * up(age, 18); // more (or less) than the budget's insurance line
+    // a first car when you start work: its payment (loan or lease) is a line in your budget. The budget's line keeps
+    // going (rising 3% a year like the rest of your budget), so only what your cars cost beyond it comes out of investing.
+    { const k0 = chc.lc_car, ok = carAtStart() && mIx != null && ["new", "used", "lease"].includes(k0) && (k0 === "lease" || L.carFin === "loan");
+      const ix0 = ok ? mIx : null; // at the age you start work, it's just you, so any car fits
+      L.carPay0 = ok ? (k0 === "lease" ? L.carLease(ix0, CS) : L.carLoan(ix0, k0, CS)) : 0;
+      L.carAtStart = carAtStart();
+      L.carPay0Name = ok ? `${k0 === "lease" ? "leased" : k0 === "used" ? "used" : "new"} ${CL[ix0].name}` : ""; }
+    { const bqc = Q.find((q) => q.type === "budget"), P0 = (bqc && bqc.carPay) || 0;
+      L.carCover = P0 > 0 ? gsum((age) => P0 * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start))), CS, R) : 0; }
     L.carCost = (k) => { const Fm = L.fam || {}, m = Fm.married ? Fm.mAge : null;
       return gsum((age) => { const own = age >= CS ? carPay(k, age) : 0;
         return m != null && age >= m && !(L.divorced && age >= L.divAge) ? 0.5 * (own + spCarPay(k, age, m)) : own; }, Math.min(CS, m != null ? m : CS), R)
-        + (L.carRun ? gsum((age) => L.carRunAt(age), CS, R) : 0) + (CP.never ? 0 : gsum((age) => L.insExtra(age), CS, R)); };
+        + (L.carRun ? gsum((age) => L.carRunAt(age), CS, R) : 0) + (CP.never ? 0 : gsum((age) => L.insExtra(age), CS, R)) - L.carCover; };
     L.carCount = (k) => Math.ceil((R - CS) / CAR[k].cycle);
     // your monthly budget at the age you get a car, with each car plan's payment in it (the payment comes out of what you invest)
     L.carBudget = (age) => {
@@ -861,6 +894,7 @@
     // (at least 2 years), invested; rent and the $300 rise with prices
     { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
       L.rent0 = (bv.rent > 0 ? bv.rent : bq && bq.mins ? bq.mins.rent : 1000) || 1000;
+      { const hb = homeForBudget(); L.parentsPay = Math.round(hb ? hb.parents : 300 * K * up(f.start, 18)); L.rentOut = Math.round((bq && bq.rentOut) || L.rent0); }
       L.homeTo = Math.max(24, f.start + 2);
       L.atHome = ["invest", "spend"].includes(((S && S.choices) || {}).lc_parents); // stayed with parents: apartment costs start at move-out
       L.homeSave = gsum((age) => Math.max(0, L.rent0 - 300 * K * up(f.start, 18)) * up(age, f.start), f.start, L.homeTo);
@@ -1247,7 +1281,12 @@
     // your own 1-bedroom: if the rent above your housing budget is more than you have left to invest each month, the gap
     // goes on a credit card at 24%. Raises let you pay it back later (instead of investing). If the card hits its limit,
     // you have to move back in with roommates.
-    const soloEnd = Math.min(rentEnd, L.fam.married ? L.fam.mAge : R), rentOver = (age) => Math.max(0, rent1(age) - baseRent(age));
+    // before you're married, your budget's rent line pays the rent (it rises 3% a year with the rest of your budget):
+    // only rent above it comes out of what you invest. Living with your parents, the budget's rent is what you pay them,
+    // so when you move out, the jump to apartment rent comes out of what you invest.
+    const bqr = Q.find((q) => q.type === "budget"), bvr = bqr ? budVals(S.answers[bqr.id]) : {}, budRent = (bvr.rent > 0 ? bvr.rent : bqr && bqr.mins ? bqr.mins.rent : 0) || 0;
+    const covered = (age) => (isWed(age) || !budRent ? baseRent(age) : budRent * Math.pow(1 + RAISE, Math.max(0, Math.floor(age - L.start))));
+    const soloEnd = Math.min(rentEnd, L.fam.married ? L.fam.mAge : R), rentOver = (age) => Math.max(0, rent1(age) - covered(age));
     H.rentGap = apt === "single" && soloEnd > mo ? Math.max(0, rentOver(mo) - L.Sat(mo)) : 0;
     const rentCard = (method, live) => {
       const RC = { extra: 0, peak: 0, payoff: null, moved: null, left: 0 };
@@ -1270,7 +1309,7 @@
     L.snow.rent = (() => { const s2 = rentCard("snowball", false); return s2.extra + s2.left - RC.extra - RC.left; })();
     L.mins.rent = (() => { const s2 = rentCard("min", false); return s2.extra + s2.left - RC.extra - RC.left; })();
     H.rentCard = RC;
-    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), mo, rentEnd) - RC.extra - RC.left;
+    H.rentDelta = -gsum((age) => Math.max(0, aptCost(age) - covered(age)) * sh(age), mo, rentEnd) - RC.extra - RC.left;
     H.delta = H.rentDelta;
     if (buying) {
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
@@ -1517,11 +1556,18 @@
   });
   // marriage or a new baby: a chance to switch health plans
   // a student without a car can get one at a life event (they pick the car, new/used/lease, and how to pay on the car card)
-  function carSwitch(field, dis) {
+  // which car (it has to seat your family at that age) and how you'll pay: on the car card, and wherever a car can be bought
+  function carFieldsHTML(L, dis, age) {
+    const ch = S.choices || {}, need = L.famAt(age), mi = ch.carModel == null ? "" : String(ch.carModel), fi = ch.carFin == null ? "" : String(ch.carFin);
+    return `<div class="lc-fields car-fields"><label>Which car? <select data-lc="carModel"${dis}><option value=""${mi === "" ? " selected" : ""}>Choose…</option>${L.carModels.map((m, j) => `<option value="${j}"${mi === String(j) ? " selected" : ""}${m.seats < need ? " disabled" : ""}>${esc(m.name)}: ${m.kind}, seats ${m.seats}, about ${L.m(L.carPrice(j, "new", 18))} new or ${L.m(L.carPrice(j, "used", 18))} used today${m.seats < need ? ` (too small for your family of ${need})` : ""}</option>`).join("")}</select></label>
+          <label>How will you pay if you buy? <select data-lc="carFin"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>Take out an auto loan</option><option value="2"${fi === "2" ? " selected" : ""}>Pay cash</option></select></label></div>`;
+  }
+  function carSwitch(field, dis, L) {
     const e = carEvents().find((x) => x.field === field); if (!e) return "";
     const cur = (S.choices || {})[field] || "keep", planned = carPlanned();
-    const opts = [["keep", planned.never ? "Keep using public transit and rideshares." : `Keep using public transit and rideshares until age ${planned.age}, as planned.`], ["buy", `Get a car now, at age ${e.age}. (You'll choose the car and new, used, or lease on the car card.)`]];
-    return `<p class="lc-q"><strong>🚗 ${e.why} You don't have a car yet. Do you want to get one now?</strong></p><div class="lc-options">${opts.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${field}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
+    const opts = [["keep", planned.never ? "Keep using public transit and rideshares." : `Keep using public transit and rideshares until age ${planned.age}, as planned.`], ["buy", `Get a car now, at age ${e.age}.`]];
+    return `<p class="lc-q"><strong>🚗 ${e.why} You don't have a car yet. Do you want to get one now?</strong></p><div class="lc-options">${opts.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${field}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`
+      + (cur === "buy" && L && L.carModels && L.carModels.length ? `<p class="lc-q"><strong>Which car will you get, and how will you pay?</strong></p>${carFieldsHTML(L, dis, e.age)}<p class="muted small">🚗 The next card shows what each choice costs (new, used, or lease) and adds it to your monthly budget at age ${e.age}. The payment comes out of what you invest.</p>` : "");
   }
   function hplanSwitch(field, L, age, why, dis) {
     const ch = S.choices || {}, cur = ch[field] || "keep", P = { ppo: "🅿️ PPO", hmo: "🏥 HMO", hsa: "💰 High-deductible plan with an HSA" };
@@ -1658,7 +1704,7 @@
         const sp = ch.spouse || "work";
         body += `<p class="lc-q"><strong>When you have kids, will your spouse keep working or stay home?</strong></p><div class="lc-options">${[["work", "Keep working. We pay for child care."], ["k5", "Stay home until our youngest starts kindergarten, then go back to work at the same pay they had when they left (no raises while away)."], ["home", "Stay home for good."]].map(([k, t]) => `<label class="lc-opt${sp === k ? " picked" : ""}"><input type="radio" name="lcs-spouse" value="${k}"${sp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       } else if (F && F.kids) body += `<p class="muted">You're single, so you'll pay for child care while you work.</p>`;
-      if (F && F.kids) body += hplanSwitch("hplanKids", L, Math.min(...F.kAges), "Having a baby is a life event.", dis) + carSwitch("carKids", dis);
+      if (F && F.kids) body += hplanSwitch("hplanKids", L, Math.min(...F.kAges), "Having a baby is a life event.", dis) + carSwitch("carKids", dis, L);
       if (F && F.kids) {
         const kp = ch.kidPay || "invest";
         body += `<p class="lc-q"><strong>Kids cost about ${L.m(L.kidMo)} a month each${L.careMo ? `, plus ${L.m(L.careMo)} a month for child care until age 5 if no parent stays home` : ""}. How will you pay for it?</strong> Your budget has about ${L.m((L.bud.wants || 0) * (F.married ? 2 : 1))} a month in wants${F.married ? " for the two of you" : ""}.</p><div class="lc-options">${KID_PAY_OPTS.map(([k, t]) => `<label class="lc-opt${kp === k ? " picked" : ""}"><input type="radio" name="lcs-kidPay" value="${k}"${kp === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
@@ -1684,8 +1730,7 @@
       // the car: which one (it has to seat your family) and how you'll pay
       if (c.id === "lc_car" && L && L.carModels && L.carModels.length) {
         const need = L.famAt(L.carStart), mi = ch.carModel == null ? "" : String(ch.carModel), fi = ch.carFin == null ? "" : String(ch.carFin);
-        body = `<div class="lc-fields car-fields"><label>Which car? <select data-lc="carModel"${dis}><option value=""${mi === "" ? " selected" : ""}>Choose…</option>${L.carModels.map((m, j) => `<option value="${j}"${mi === String(j) ? " selected" : ""}${m.seats < need ? " disabled" : ""}>${esc(m.name)}: ${m.kind}, seats ${m.seats}, about ${L.m(L.carPrice(j, "new", 18))} new or ${L.m(L.carPrice(j, "used", 18))} used today${m.seats < need ? ` (too small for your family of ${need})` : ""}</option>`).join("")}</select></label>
-          <label>How will you pay if you buy? <select data-lc="carFin"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>Take out an auto loan</option><option value="2"${fi === "2" ? " selected" : ""}>Pay cash</option></select></label></div>
+        body = carFieldsHTML(L, dis, L.carStart) + `
           <p class="muted small">🏷️ The list shows <strong>today's prices</strong> (2026 sticker prices). Car prices rise about 3% a year, so by age ${L.carStart} each car costs about ${Math.round((L.up(L.carStart, 18) - 1) * 100)}% more; the choices below show those prices. 👨‍👩‍👧 <strong>Your car has to fit your family.</strong> At ${L.carStart} that's ${need === 1 ? "just you" : `${need} people`}. If your family grows, your next car will be the cheapest one on this list that seats everyone. 💵 <strong>Cash</strong> means no interest, but the whole price comes out of your investments at once. 🏦 <strong>A loan</strong> spreads out the cost, but you pay interest: ${L.carAPR.credit ? `with your <strong>${L.carAPR.credit.name} credit score (about ${L.carAPR.credit.score})</strong>, ${L.carAPR.new}% on a new car and ${L.carAPR.used}% on a used one (Experian averages for your credit score). Better credit means lower rates.` : `${L.carAPR.new}% on a new car, ${L.carAPR.used}% on a used one (${L.carRates.source} ${L.carRates.asOf} averages).`}</p>
           <p class="muted small">🛡️ <strong>Car insurance</strong> depends on your age and your car. Drivers under 25 pay the most, and prices drop as you get older (Experian 2026). ${mi !== "" ? `For a ${esc(L.carModels[L.carFit(Number(mi), L.carStart)].name)}, expect about <strong>${L.m(L.insAt(L.carStart))} a month at age ${L.carStart}</strong>. In today's dollars, that's about ${L.m(L.insAt(L.carStart) / L.up(L.carStart, 18))} a month${L.carStart < 50 ? `, dropping to about ${L.m(L.insAt(50) / L.up(50, 18))} by age 50` : ""}. ` : ""}Electric and luxury cars cost the most to insure (a Tesla Model Y costs about 80% more than a Honda CR-V); family SUVs and minivans cost the least. Anything above the insurance line in your budget comes out of what you invest.</p>` + body;
       }
@@ -1707,7 +1752,7 @@
           body += `<div class="lc-compare"><p class="lc-q"><strong>📊 Your half of your household's net worth on Retirement Day with each way:</strong></p><table class="cmp-table"><tbody>${SPO.map(([k, t]) => `<tr class="${k === sp ? "cmp-mine" : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? " cmp-best" : ""}"><td>${t.split(":")[0]}${k === sp ? ' <span class="cmp-tag">your choice</span>' : ""}${nw[k] >= Math.max(...Object.values(nw)) - 0.5 ? ' <span class="cmp-tag best">best for retirement</span>' : ""}</td><td class="num">${nw[k] < 0 ? "−" : ""}${L.m(Math.abs(nw[k]))}</td></tr>`).join("")}</tbody></table></div>`;
         }
       }
-      if (c.id === "lc_marry" && L && L.fam.married) body += hplanSwitch("hplanWed", L, L.fam.mAge, "Getting married is a life event.", dis) + carSwitch("carWed", dis);
+      if (c.id === "lc_marry" && L && L.fam.married) body += hplanSwitch("hplanWed", L, L.fam.mAge, "Getting married is a life event.", dis) + carSwitch("carWed", dis, L);
       if (c.id === "lc_marry" && L && L.wed && L.wed.cost) {
         const W = L.wed, fromInv = W.mo * W.inv, fromWants = W.mo - fromInv, yrs = `${W.yrs} year${W.yrs === 1 ? "" : "s"}`;
         body += `<p class="lc-q"><strong>Your wedding will cost about ${L.m(W.cost)} by then (prices rise about 3% a year). How will you pay for it?</strong></p>
@@ -2141,7 +2186,7 @@ ${d1Rows}
       const nums = PAGE_DAY === 2 ? [...new Set(STEPS.filter((x) => x.kind === "q" && x.sec === sec.id).map((x) => parseInt(String(x.q.n), 10)).filter((v) => !isNaN(v)))] : [];
       if (PAGE_DAY === 2 && !nums.length) return "";
       const tag = PAGE_DAY === 2 ? `Q${nums[0]}${nums.length > 1 ? `–${nums[nums.length - 1]}` : ""}` : sec.age;
-      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="Chapter ${i + 1}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : d1o && !qs.length && sec.id !== "retire" ? "🔀" : sec.emoji}</span><span class="stop-age">${tag}</span><span class="stop-name">${esc(d1o ? (sec.id === "retire" ? sec.short : qs.length ? sec.short : "Choices") : sec.short)}</span></a>`;
+      return `<a class="stop${done ? " done" : ""}" href="#sec-${sec.id}" data-sec="${sec.id}" title="${sec.unit ? `Unit ${sec.unit}` : `Chapter ${i + 1}`}: ${esc(sec.title)}"><span class="dot">${done ? "✓" : d1o && !qs.length && sec.id !== "retire" ? "🔀" : sec.emoji}</span><span class="stop-age">${tag}</span><span class="stop-name">${esc(d1o ? (sec.id === "retire" ? sec.short : qs.length ? sec.short : "Choices") : sec.short)}</span></a>`;
     }).join("");
     markCurrent();
   }
@@ -2183,12 +2228,19 @@ ${d1Rows}
       lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
     return A[c.id] != null ? A[c.id] : 30;
   }
+  // a first car at the age you start work (not from a life event) goes in your first budget
+  const carAtStart = () => { if (!careerOf()) return false; const p = carPick(); return !p.never && !p.life && p.age != null && p.age <= p.st; };
+  const preBudgetIds = () => ["lc_parents", "lc_home"].concat(carAtStart() ? ["lc_cards", "lc_car"] : []);
   function d1Order() {
     const bq = Q.find(isD1Q), bi = Math.max(0, SECTIONS.findIndex((x) => x.id === (bq ? bq.section : "budget")));
     const secAt = (age) => { let k = bi; SECTIONS.forEach((x, j) => { if (j > bi && x.id !== "retire" && x.age <= age) k = j; }); return SECTIONS[k].id; };
     const rank = (c) => { const r = D1_AGES.indexOf(c.id); return r < 0 ? 99 : r; };
     const cards = CHOICES.filter(d1Card).map((c) => ({ c, age: d1Age(c) })).sort((a, b) => a.age - b.age || rank(a.c) - rank(b.c));
-    return [...(bq ? [{ kind: "q", id: bq.id, sec: bq.section, q: bq, day: 1, stage: "budget" }] : []), ...cards.map((x) => ({ kind: "lc", id: x.c.id, sec: secAt(x.age), c: x.c, day: 1, age: x.age, stage: stageOf(x.age) }))];
+    // these come BEFORE the budget, because they set its lines: living with your parents or not and where you'll live
+    // (the rent line), and, if your first car comes when you start work, your credit score and your car (the car payment)
+    const pre = preBudgetIds(), first = pre.map((id) => cards.find((x) => x.c.id === id)).filter(Boolean), rest = cards.filter((x) => !pre.includes(x.c.id));
+    const lc = (x, stage) => ({ kind: "lc", id: x.c.id, sec: bq ? bq.section : secAt(x.age), c: x.c, day: 1, age: x.age, stage: stage || stageOf(x.age) });
+    return [...first.map((x) => lc(x, "budget")), ...(bq ? [{ kind: "q", id: bq.id, sec: bq.section, q: bq, day: 1, stage: "budget" }] : []), ...rest.map((x) => ({ kind: "lc", id: x.c.id, sec: secAt(x.age), c: x.c, day: 1, age: x.age, stage: stageOf(x.age) }))];
   }
   function buildSteps() {
     STEPS = [];
@@ -2276,14 +2328,14 @@ ${d1Rows}
     $("stepNext").textContent = missMode ? (nextMissingIdx(i) === STEPS.length - 1 ? (PAGE_DAY === 1 ? "Back to the end of Day 1 →" : "Back to review & submit →") : "Next missing →") : STEPS[i + 1] && STEPS[i + 1].kind === "day1" ? "Finish Day 1 →" : i === STEPS.length - 2 ? "Finish →" : "Next →";
     renderMissBox(s);
     const sec = SECTIONS.find((x) => x.id === s.sec), si = SECTIONS.indexOf(sec) + 1;
-    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${(TWO_DAYS ? d2Qs() : Q).filter((q) => !q.part || q.part === "a").length} <span class="muted">· Chapter ${si}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering${TWO_DAYS ? ", can't be wrong" : ""}</span>` : `🏁 All done: review or submit`;
+    $("stepLabel").innerHTML = s.kind === "day1" ? `🏁 End of Day 1` : s.kind === "q" ? (isD1Q(s.q) ? `💰 <strong>Your budget</strong> <span class="muted">· the one graded question on Day 1 · ${s.q.points} points</span>` : `Question <strong>${s.q.n}</strong> of ${(TWO_DAYS ? d2Qs() : Q).filter((q) => !q.part || q.part === "a").length} <span class="muted">· ${SECTIONS[si - 1] && SECTIONS[si - 1].unit ? `Unit ${SECTIONS[si - 1].unit}: ${esc(SECTIONS[si - 1].title)}` : `Chapter ${si}`}</span>`) : s.kind === "lc" ? `🔀 Life choice <span class="muted">· ${LC_PTS} point for answering${TWO_DAYS ? ", can't be wrong" : ""}</span>` : `🏁 All done: review or submit`;
     const blank = (TWO_DAYS ? d2Qs() : Q).filter((q) => !answered(q));
     // every step is in the menu, by chapter: graded questions and the ungraded life choices between them
     const fin = (S.choices && S.choices.final) || {};
     const optOf = (x) => `<option value="${x.id}"${S.stepAt === x.id ? " selected" : ""}>${x.kind === "q" ? `${answered(x.q) ? "✓" : "○"} ${isD1Q(x.q) ? "💰 Your budget" : `Question ${x.q.n}`}` : x.kind === "lc" ? `${fin[x.id] ? "✓" : "○"} ${PAGE_DAY === 1 && x.age != null ? `Age ${Math.floor(x.age)}: ` : "🔀 "}${esc(x.c.title)}${PAGE_DAY === 1 ? "" : ` (${LC_PTS} pt)`}` : x.kind === "day1" ? "🏁 End of Day 1" : "🏁 Review &amp; submit"}</option>`;
     const groups = (day) => SECTIONS.map((sec, k) => {
       const list = STEPS.filter((x) => x.sec === sec.id && (x.kind === "q" || x.kind === "lc") && (day == null || x.day === day));
-      return list.length ? `<optgroup label="${day ? `Day ${day} · ` : ""}Chapter ${k + 1}: ${esc(sec.short || sec.title)}">${list.map(optOf).join("")}</optgroup>` : "";
+      return list.length ? `<optgroup label="${day ? `Day ${day} · ` : ""}${sec.unit ? `Unit ${sec.unit}: ${esc(sec.title)}` : `Chapter ${k + 1}: ${esc(sec.short || sec.title)}`}">${list.map(optOf).join("")}</optgroup>` : "";
     }).join("");
     $("stepJump").innerHTML = `<option value="">Go to a step…</option>` + (TWO_DAYS
       ? (PAGE_DAY === 2 ? groups(2) + optOf(STEPS[STEPS.length - 1]) : D1_STAGES.map((g) => { const list = STEPS.filter((x) => x.stage === g.id && (x.kind === "q" || x.kind === "lc")); return list.length ? `<optgroup label="${esc(g.name)}">${list.map(optOf).join("")}</optgroup>` : ""; }).join("") + optOf(STEPS.find((x) => x.kind === "day1")))
@@ -2687,22 +2739,30 @@ ${d1Rows}
       refreshFoot(id);
     }
   });
+  // a choice that sets a budget line (rent, car payment) rebuilds the budget; returns true if the page was redrawn
+  function budSync(field) {
+    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_cards|lc_car|carModel|carFin)$/.test(field)) return false;
+    const bq0 = Q.find((x) => x.type === "budget"), was = bq0 ? JSON.stringify([bq0.mins, bq0.carPay, bq0.homeSave, bq0.rentNote]) : "";
+    build(); const bq = Q.find((x) => x.type === "budget");
+    if (!bq || JSON.stringify([bq.mins, bq.carPay, bq.homeSave, bq.rentNote]) === was) return false;
+    render(); return true;
+  }
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (!S || S.locked) return;
     if (t.type === "radio" && t.name.startsWith("lc-")) {
       S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(3)]: t.value });
-      save(); refreshChoices();
+      save(); if (!budSync(t.name.slice(3))) refreshChoices();
       return;
     }
-    if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); if (/^car(Wed|Kids)$/.test(t.name.slice(4))) render(); else refreshChoices(); return; }
+    if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); if (/^car(Wed|Kids)$/.test(t.name.slice(4))) render(); else if (!budSync(t.name.slice(4))) refreshChoices(); return; }
     if (t.dataset && t.dataset.lc) {
       const c = Object.assign({}, S.choices || {});
       if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
       else if (t.dataset.lc === "kids") { if (t.value === "") delete c.kids; else { c.kids = Number(t.value); c.kidAges = famKidAges(c.kids, c, retireAge()); } }
       else if (t.value === "" && /^(vac|car)/.test(t.dataset.lc)) delete c[t.dataset.lc];
       else c[t.dataset.lc] = Number(t.value);
-      S.choices = c; save(); refreshChoices(); return;
+      S.choices = c; save(); if (!budSync(t.dataset.lc)) refreshChoices(); return;
     }
     if (t.type === "radio" && t.name.startsWith("q-")) {
       const id = t.name.slice(2);
