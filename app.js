@@ -153,7 +153,8 @@
     let st = 18; try { st = window.EXAM_FINANCE(c).startAge || 18; } catch (e) { /* ignore */ }
     const upSt = Math.pow(1 + RAISE, Math.max(0, st - 18)), city = cityOf(), cd = (typeof cityData === "function" ? cityData(city.name) : {}) || {};
     const rent1 = (cd.rent1 || city.rent1 || 600 + (cd.value || city.value || 360000) * 0.0028) * upSt;
-    return { atHome: ["invest", "spend"].includes(ch.lc_parents), invest: ch.lc_parents === "invest", single: ch.aptType === "single", parents: 300 * K * upSt, rent1, util: 100 * K * ((city.goods || 107.3) / (chiOf().goods || 107.3)) };
+    const share = 1000 * K * ((city.rent2 || 2011) / (chiOf().rent2 || 2011)) * upSt; // your half of a 2-bedroom (the same as the housing card)
+    return { atHome: ["invest", "spend"].includes(ch.lc_parents), invest: ch.lc_parents === "invest", single: ch.aptType === "single", parents: 300 * K * upSt, rent1, share, util: 100 * K * ((city.goods || 107.3) / (chiOf().goods || 107.3)) };
   }
   function helper(rand, career) {
     return {
@@ -402,7 +403,7 @@
   // two days: the budget is part of Day 1 (it goes with the life simulation). It's the only graded question on Day 1.
   const isD1Q = (q) => !!q && CFG.twoDays !== false && q.type === "budget";
   const d2Qs = () => Q.filter((q) => !isD1Q(q));
-  const budAt = () => (CFG.twoDays !== false ? "from Day 1" : `from question ${budN()}`);
+  const budAt = () => (CFG.twoDays !== false ? (PAGE_DAY === 1 ? "" : "from Day 1") : `from question ${budN()}`); // on Day 1 itself, just "your budget"
   // eating out: the Wants & fun line must cover the meals out the student chose before the exam
   const budEatHTML = () => {
     const subs = subsList(), sm = subsMin(), sp = (S && S.sports) || 0, co = (S && S.concerts) || 0, P = mwParts();
@@ -818,7 +819,8 @@
       const mo = Math.round((age - b) * 12);
       if (k === "lease") return L.carLease(fit ? L.carFit(mIx, b) : mIx, b);
       const N = netPrice(k, b, fit, first);
-      if (L.carFin === "cash") return mo === 0 ? N.net : 0;
+      // you have no savings yet when you start work, so a first car then is always an auto loan; later cars can be cash
+      if (L.carFin === "cash" && !(first && carAtStart() && b <= CS + 1e-9)) return mo === 0 ? N.net : 0;
       return mo < CAR[k].years * 12 ? L.carLoan(N.ix, k, b, N.net) : 0; };
     const carPay = (k, age) => { const b = carBuyAge(k, age); return payFor(k, age, b, true, b <= CS + 1e-9); };
     L.carPayAt = (k, age) => (mIx == null || !CL.length ? CAR[k].pay * up(age, 18) : k === "lease" ? L.carLease(L.carFit(mIx, age), age) : L.carLoan(L.carFit(mIx, age), k, age));
@@ -829,7 +831,8 @@
       if (mIx == null || !CL.length) return k === "lease" ? `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.carStart))} a month to start, and the payments never end).` : k === "new" ? `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.carStart))} a month for 6 years on the first one).` : `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.carStart))} a month for 5 years on the first one).`;
       const ix = L.carFit(mIx, L.carStart), m = CL[ix], a = L.carStart, swap = ix !== mIx ? ` (a ${CL[mIx].name} won't fit your family)` : "";
       if (k === "lease") return `Lease a new ${m.name}${swap} and get a new one every 3 years: about ${L.m(L.carLease(ix, a))} a month, and the payments never end. (You can't pay cash for a lease.)`;
-      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? `${L.m(price)} with a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a))} a month, ${L.m(L.carLoan(ix, k, a) * (k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60) - price)} in interest)` : `${L.m(price)} (choose cash or a loan above)`;
+      const loanTxt = `a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a))} a month)`;
+      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" && carAtStart() ? `${L.m(price)} with ${loanTxt} for this first car, since you have no savings yet when you start work. Then pay cash for every car after that` : L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? `${L.m(price)} with a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a))} a month, ${L.m(L.carLoan(ix, k, a) * (k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60) - price)} in interest)` : `${L.m(price)} (choose cash or a loan above)`;
       return `Buy a ${k === "used" ? "3-year-old used" : "new"} ${m.name}${swap} every ${years} years: ${how}. Each time you replace it, you trade in the old car, which lowers the price of the next one.`;
     };
     // once you're married, your spouse needs a car too (the same plan as yours, starting at the wedding), and you share
@@ -846,7 +849,7 @@
     L.insExtra = (age) => L.insAt(age) - L.insBase * up(age, 18); // more (or less) than the budget's insurance line
     // a first car when you start work: its payment (loan or lease) is a line in your budget. The budget's line keeps
     // going (rising 3% a year like the rest of your budget), so only what your cars cost beyond it comes out of investing.
-    { const k0 = chc.lc_car, ok = carAtStart() && mIx != null && ["new", "used", "lease"].includes(k0) && (k0 === "lease" || L.carFin === "loan");
+    { const k0 = chc.lc_car, ok = carAtStart() && mIx != null && ["new", "used", "lease"].includes(k0) && (k0 === "lease" || !!L.carFin); // the first car is always a loan (no savings yet)
       const ix0 = ok ? mIx : null; // at the age you start work, it's just you, so any car fits
       L.carPay0 = ok ? (k0 === "lease" ? L.carLease(ix0, CS) : L.carLoan(ix0, k0, CS)) : 0;
       L.carAtStart = carAtStart();
@@ -863,7 +866,7 @@
       if (!(L.Sat && L.th)) return "";
       const th = L.th(age), live = Exp0 * colUp(age), loan = loanAt(age), left = Math.max(0, th - live - loan), m0 = (x) => money0(Math.round(x));
       const rows = [["used", "🚙 Used car"], ["new", "🚗 New car"], ["lease", "📄 Lease"]].map(([k, n]) => { const p = L.carPayAt(k, age); return `<tr><td>${n}</td><td>${m0(p)}</td><td><strong>${m0(Math.max(0, left - p))}</strong>${p > left ? ` <span class="bud-warn">(${m0(p - left)} short)</span>` : ""}</td></tr>`; }).join("");
-      return `<div class="car-budget"><p><strong>🧾 Your monthly budget at age ${age}</strong> (your budget from Day 1, with raises and prices since then): take-home pay <strong>${m0(th)}</strong> − living costs (needs + wants) ${m0(live)}${loan ? ` − student loan ${m0(loan)}` : ""} = <strong>${m0(left)} a month to save and invest</strong>. A car payment comes out of that:</p>
+      return `<div class="car-budget"><p><strong>🧾 Your monthly budget at age ${age}</strong> (your budget${budAt() ? " " + budAt() : ""}, with raises and prices since then): take-home pay <strong>${m0(th)}</strong> − living costs (needs + wants) ${m0(live)}${loan ? ` − student loan ${m0(loan)}` : ""} = <strong>${m0(left)} a month to save and invest</strong>. A car payment comes out of that:</p>
         <table class="cs-table"><thead><tr><th>Car plan</th><th>Car payment</th><th>Left to save &amp; invest each month</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     };
     // a one-time amount (in today's dollars, grown 3% a year) at an age, and what it would grow to by retirement
@@ -894,7 +897,7 @@
     // (at least 2 years), invested; rent and the $300 rise with prices
     { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
       L.rent0 = (bv.rent > 0 ? bv.rent : bq && bq.mins ? bq.mins.rent : 1000) || 1000;
-      { const hb = homeForBudget(); L.parentsPay = Math.round(hb ? hb.parents : 300 * K * up(f.start, 18)); L.rentOut = Math.round((bq && bq.rentOut) || L.rent0); }
+      { const hb = homeForBudget(); L.util0 = Math.round(hb ? hb.util : 100 * K); L.parentsPay = Math.round(hb ? hb.parents : 300 * K * up(f.start, 18)); L.rentOut = Math.round((bq && bq.rentOut) || L.rent0); }
       L.homeTo = Math.max(24, f.start + 2);
       L.atHome = ["invest", "spend"].includes(((S && S.choices) || {}).lc_parents); // stayed with parents: apartment costs start at move-out
       L.homeSave = gsum((age) => Math.max(0, L.rent0 - 300 * K * up(f.start, 18)) * up(age, f.start), f.start, L.homeTo);
@@ -1511,7 +1514,7 @@
     const plan = isPublic(careerOf()) ? "403(b)" : "401(k)";
     const k401Item = { c: { id: "k401", emoji: "🏦", title: `${plan} limit and taxes` }, opt: { label: `Your own money goes into a Roth ${plan}: you put it in after taxes (it comes out of your take-home pay), so it comes out tax-free in retirement. You can put up to ${money0(lim0)} a year into it in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a Roth IRA first (up to $7,500 a year in 2026, $8,600 after 50; it also grows tax-free)${L8.overTAge != null ? `, and from age ${L8.overTAge} anything above that goes into a regular investing account, where you pay 15% tax on its gains` : ""}.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
     const CD = L8.card || {};
-    const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget ${budAt()} spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
+    const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget${budAt() ? " " + budAt() : ""} spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
     const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + (cardItem ? cardItem.delta : 0) + items.reduce((t, x) => t + x.delta, 0);
     return { L, L8, items: [raiseItem, healthItem, ...(cardItem ? [cardItem] : []), ...items, k401Item, retHealthItem], total };
   }
@@ -1558,9 +1561,9 @@
   // a student without a car can get one at a life event (they pick the car, new/used/lease, and how to pay on the car card)
   // which car (it has to seat your family at that age) and how you'll pay: on the car card, and wherever a car can be bought
   function carFieldsHTML(L, dis, age) {
-    const ch = S.choices || {}, need = L.famAt(age), mi = ch.carModel == null ? "" : String(ch.carModel), fi = ch.carFin == null ? "" : String(ch.carFin);
+    const ch = S.choices || {}, need = L.famAt(age), noCash = carAtStart() && age <= L.start, mi = ch.carModel == null ? "" : String(ch.carModel), fi = ch.carFin == null ? "" : String(ch.carFin);
     return `<div class="lc-fields car-fields"><label>Which car? <select data-lc="carModel"${dis}><option value=""${mi === "" ? " selected" : ""}>Choose…</option>${L.carModels.map((m, j) => `<option value="${j}"${mi === String(j) ? " selected" : ""}${m.seats < need ? " disabled" : ""}>${esc(m.name)}: ${m.kind}, seats ${m.seats}, about ${L.m(L.carPrice(j, "new", 18))} new or ${L.m(L.carPrice(j, "used", 18))} used today${m.seats < need ? ` (too small for your family of ${need})` : ""}</option>`).join("")}</select></label>
-          <label>How will you pay if you buy? <select data-lc="carFin"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>Take out an auto loan</option><option value="2"${fi === "2" ? " selected" : ""}>Pay cash</option></select></label></div>`;
+          <label>How will you pay if you buy? <select data-lc="carFin"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>${noCash ? "Take out an auto loan for every car" : "Take out an auto loan"}</option><option value="2"${fi === "2" ? " selected" : ""}>${noCash ? "Auto loan for this first car, then pay cash for later cars" : "Pay cash"}</option></select></label></div>${noCash ? `<p class="muted small">💵 You start work with no savings, so you can't pay cash for this first car: it takes an auto loan. By the time you replace it, you may have saved enough to pay cash.</p>` : ""}`;
   }
   function carSwitch(field, dis, L) {
     const e = carEvents().find((x) => x.field === field); if (!e) return "";
@@ -1654,8 +1657,8 @@
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
       void CITIES; body = `<p class="lc-q">📍 You live in <strong>${esc(H.city.name)}</strong>.</p>`;
-      body += `<p class="lc-q"><strong>${L.atHome ? `After you move out of your parents' house at ${H.moveOut}, where will you live ${L.fam.married ? "until you're married" : "until you buy a home"}?` : `${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?`}</strong> Your housing budget is about ${L.m(H.budget)} a month ${L.atHome ? "when you move out" : "to start"} (30% of your pay before taxes).</p>`;
-      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(H.share)} a month for your share).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}).`]]);
+      body += `<p class="lc-q"><strong>${L.atHome ? `After you move out of your parents' house at ${H.moveOut}, where will you live ${L.fam.married ? "until you're married" : "until you buy a home"}?` : `${L.fam.married ? "Until you're married" : "Until you buy a home"}, where will you live?`}</strong> ${L.atHome ? `While you live at home, your budget's rent line is what you pay your parents. When you move out, the jump from that to the rent below (plus utilities) comes out of what you invest.` : `Your choice sets your budget's rent line: the rent below plus utilities.`}</p>`;
+      body += radios("aptType", ch.aptType, [["share", `A shared apartment with roommates (about ${L.m(H.share)} a month for your share, plus about ${L.m(L.util0)} for utilities).`], ["single", `My own 1-bedroom apartment (about ${L.m(H.rent1)} a month in ${esc(H.city.name)}, plus about ${L.m(L.util0)} for utilities).`]]);
       if (H.rentGap > 0) body += `<p class="home-over home-cant">💳 <strong>You can't afford your own 1-bedroom.</strong> The rent is ${L.m(H.rentGap)} a month more than you have left after your budget. If you rent it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to move back in with roommates. This will hurt your retirement.</p>`;
       const wed = L.fam.married;
       body += `<p class="lc-q"><strong>${wed ? `Once you're married (age ${L.fam.mAge}), when, if ever, will you buy a home? Or will you keep renting an apartment?` : "When, if ever, will you buy a home? If you buy, what kind?"}</strong></p>`;
@@ -1763,11 +1766,13 @@
             : `Savings: about <strong>${L.m(W.mo)} a month</strong> for ${yrs} before the wedding (ages ${W.from} to ${W.to}). You put in about <strong>${L.m(W.total)}</strong>, and interest adds the other ${L.m(W.cost - W.total)}.`} That's ${fromWants > 0.5 ? `${L.m(fromWants)} a month less for wants` : ""}${fromWants > 0.5 && fromInv > 0.5 ? " and " : ""}${fromInv > 0.5 ? `${L.m(fromInv)} a month less invested` : ""}. ${fromInv > 0.5 ? "Only the money you don't invest changes your Retirement Day." : "Your investing keeps going, so the wedding doesn't change your Retirement Day. You just have less fun money for a while."}</p>`;
       }
     }
-    return `<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>${LC_PTS} point for answering${TWO_DAYS_CFG ? ", can't be wrong" : ""}</strong></p>
+    return planName(`<div class="lc-card no-print" id="lc-${c.id}"><p class="lc-tag">🔀 Life choice · <strong>${LC_PTS} point for answering${TWO_DAYS_CFG ? ", can't be wrong" : ""}</strong></p>
       <h3>${c.emoji} ${esc(c.title)} ${speakBtn(`lc-${c.id}`)}</h3>${L ? (c.ask ? `<p class="lc-story">${c.ask(L)}</p>${expertsHTML(c)}${c.story ? `<details class="lc-more"><summary>📊 How this is figured</summary><p>${c.story(L)}</p></details>` : ""}` : `<p class="lc-story">${c.story(L)}</p>`) : ""}
       ${body}
-      <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`;
+      <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`);
   }
+  // public school teachers save in a 403(b), not a 401(k): same idea, so only the name changes on their cards
+  const planName = (h) => (careerOf() && careerOf().id === "teach" ? h.replace(/401\(k\)/g, "403(b)") : h);
   function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); renderEF(); }
   // running emergency fund tracker in the top bar: the balance at the age of the step the student is on
   const LC_AGE = { lc_crash: 45 }; // lc_layoff: the layoff age (layoffPlan)
@@ -2220,11 +2225,15 @@ ${d1Rows}
   // Same-age order tells a life story: your first job and its benefits (union, health plan, pension, 401(k)), then where
   // you live, then your money habits (credit card, paying off debt, emergency fund), then fun (vacations, betting).
   const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_cards", "lc_home", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  // life insurance comes up when your first child is born, or when you marry, or at 30
+  // (never before the marriage and kids cards, which come at 28)
+  const insAge0 = () => { const ch = (S && S.choices) || {}, k = Number(ch.kids) || 0, ka = k ? famKidAges(k, ch, retireAge()) : [];
+    if (ka.length) return Math.max(28.01, Math.min(...ka) + 0.01); if (ch.lc_marry === "big" || ch.lc_marry === "small") return Math.max(28.01, (Number(ch.marryAge) || 28) + 0.01); return 30; };
   function d1Age(c) {
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
     const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
-      lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: 28, lc_tip: 30,
+      lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
       lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
     return A[c.id] != null ? A[c.id] : 30;
   }
@@ -2600,7 +2609,7 @@ ${d1Rows}
     const hh = LR && LR.L.fam.married && !div;
     if (LR) { // your budget from question 7 is your plan for life
       const B = LR.L.bud, pa = LR.L.paid, y = Math.floor(pa + 1e-9), mo = Math.round((pa - y) * 12), paTxt = mo ? `${y} and ${mo} month${mo === 1 ? "" : "s"}` : y;
-      h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget ${budAt()} became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
+      h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget${budAt() ? " " + budAt() : ""} became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
     }
     if (LR) {
       FV = LR.L8.flat;
