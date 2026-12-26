@@ -511,4 +511,24 @@
   const i8 = window.EXAM_QUESTIONS.find((d) => d.id === "i8");
   // Day 2 stands on its own: no Retirement Day box from the student's Day 1 plan on this question
   if (i8) { i8.uses = "i8a"; const g0 = i8.gen; i8.gen = (R) => { const o = Object.assign(g0(R), i8q(R)); delete o.reveal; delete o.revealLocked; return o; }; }
+
+  // Day 2 is in the order of the teacher's units (the files they uploaded), Unit 1 first. Only the order and the unit
+  // headings change; every question stays the same. Each question keeps its place within its unit.
+  const UNITS = [
+    { id: "data", unit: 1, emoji: "📊", title: "Exploring Data", short: "Data", badge: "Data Detective", ids: ["s1", "s10", "s2"] },
+    { id: "normal", unit: 2, emoji: "🔔", title: "Normal Distributions & the Empirical Rule", short: "Normal", badge: "Bell Curve Boss", ids: ["s4", "s9", "s8"] },
+    { id: "regress", unit: 3, emoji: "📈", title: "Correlation & Regression", short: "Regression", badge: "Trend Spotter", ids: ["s5", "s6", "s7a", "s7"] },
+    { id: "credit", unit: 4, emoji: "💳", title: "Credit Basics", short: "Credit", badge: "Credit Champion", ids: ["d1a", "d1", "c1", "c2", "c3", "c5", "c6", "c7"] },
+    { id: "budget", unit: 5, emoji: "💰", title: "Budgeting Strategies", short: "Budget", badge: "Budget Boss", ids: ["b1", "b5", "b3", "b6"] },
+    { id: "taxes", unit: 6, emoji: "🧾", title: "Taxes & Fundamentals of Algebra", short: "Taxes", badge: "Tax Pro", ids: ["t5", "t1", "t2", "t3a", "t3b", "t3c", "t3", "t4"] },
+    { id: "invest", unit: 7, emoji: "🌱", title: "Investing & Exponential Functions", short: "Invest", badge: "Smart Investor", ids: ["i1", "i2", "i3", "i4", "i5", "i6", "i7a", "i7", "i8a", "i8"] },
+  ];
+  const oldSec = {}; (window.EXAM_SECTIONS || []).forEach((x) => (oldSec[x.id] = x));
+  const unitOf = {}; UNITS.forEach((u) => u.ids.forEach((id) => (unitOf[id] = u.id)));
+  const all = window.EXAM_QUESTIONS, ordered = [];
+  UNITS.forEach((u) => u.ids.forEach((id) => { const d = all.find((x) => x.id === id); if (d) { d.section = u.id; ordered.push(d); } }));
+  all.forEach((d) => { if (!unitOf[d.id]) ordered.push(d); }); // the Day 1 budget (not on Day 2) and anything not listed keep their chapter
+  window.EXAM_QUESTIONS = ordered;
+  window.EXAM_SECTIONS = UNITS.map((u) => ({ id: u.id, unit: u.unit, age: 18, emoji: u.emoji, title: u.title, short: u.short, badge: u.badge, story: "",
+    tips: u.id === "invest" && oldSec.invest ? oldSec.invest.tips : undefined }));
 })();
