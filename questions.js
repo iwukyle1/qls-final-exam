@@ -481,7 +481,7 @@ window.EXAM_SECTIONS = [
         const P = F.payment, start = F.startAge, free = start + 10;
         const retire = R.retireAge || 67;
         const extra = Math.max(0, Math.round((P - S) * 100) / 100);
-        const E = Math.round(F.salary * 0.04 / 12 * 100) / 100; // employer match: 4% of salary
+        const E = R.noMatch ? 0 : Math.round(F.salary * 0.04 / 12 * 100) / 100; // employer match: 4% of salary (none in jobs that don't usually match)
         const M = Math.round((S + E) * 100) / 100;
         const g = R.growth || window.EXAM_GROWTH, st = R.style, gTxt = (Math.round(g * 10000) / 100).toString() + "%";
         const years = retire - free, i = g / 12;
@@ -500,9 +500,9 @@ window.EXAM_SECTIONS = [
         const steps = multi
           ? [`Train for your career, pay off your student loans (you're debt-free at ${free}), and invest what's left of your 20% while you pay them.`,
              `Invest 20% of your take-home pay every month in a low-cost S&P 500 index fund.`,
-             `Always put in enough to get your full employer 401(k) match. It's free money.`,
+             E > 0 ? `Always put in enough to get your full employer 401(k) match. It's free money.` : `Your job has no employer match, so every dollar you invest comes from you: start early.`,
              `Never stop investing, and let compounding do the work until you retire.`]
-          : [`<strong>Invest ${d0(needS)} a month instead of ${d0(S)}</strong> once your loans are paid off. With your employer's ${d0(E)} match, that gets you to ${d0(goal)} by age ${retire}. Spending less on wants is how you find the extra money.`,
+          : [`<strong>Invest ${d0(needS)} a month instead of ${d0(S)}</strong> once your loans are paid off. ${E > 0 ? `With your employer's ${d0(E)} match, that` : "That"} gets you to ${d0(goal)} by age ${retire}. Spending less on wants is how you find the extra money.`,
              ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(S)} a month and retire at <strong>${ageNeed}</strong> instead of ${retire}.` : `<strong>Or work longer:</strong> every extra year adds more than the year before.`,
              `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can invest your full 20% earlier.`,
              `<strong>Invest more every time you get a raise.</strong> This plan assumes your pay never goes up, so raises are your easiest path to more.`];
@@ -711,18 +711,18 @@ window.EXAM_CHOICES = [
       { key: "chase", label: "Bet more to win back my losses.", eff: (L) => -L.gstream(217 * L.K, L.start, L.start + 5, 18) - L.cardCost(L.at(5000, L.start + 5), L.start + 5),
         note: "Worst choice: chasing losses usually means betting more, and this assumes 5 years of it plus credit card debt when you finally stop." },
     ] },
-  { id: "lc_match", after: "d2", emoji: "🤝", title: "Free money while you pay off loans?",
+  { id: "lc_match", after: "d2", emoji: "🤝", title: "Keep investing while you pay off loans?",
     buffett: '“Someone’s sitting in the shade today because someone planted a tree a long time ago.” Start early.',
     edelman: 'Edelman says to always put in enough to get the full employer match. It’s free money.',
     ramsey: 'Ramsey says to pause all investing, even the match, until every debt except your house is paid off (Baby Step 2).',
     orman: 'Orman says to always contribute enough to get the full employer match.',
-    ask: (L) => `Your job matches your 401(k) up to <strong>${L.m(L.E)} a month</strong> from day one. Get it now, even while paying off loans?`,
+    ask: (L) => (L.E > 0 ? `Your job matches your 401(k) up to <strong>${L.m(L.E)} a month</strong> from day one. Get it now, even while paying off loans?` : `<strong>Your job doesn't match your retirement savings.</strong> ${L.pub ? "Like most public school districts, yours gives you a pension instead of a match." : "Most people in your line of work are self-employed or work for small businesses that don't offer a match."} Every dollar in your retirement account comes from you. Will you keep investing while you pay off your loans?`) + `<br><span class="muted small">💡 About 7 in 10 private-industry workers can get a retirement plan at work, and most of those plans have a match (in this exam, up to 4% of pay). State and local government workers usually get a pension instead (BLS, March 2026).</span>`,
     story: (L) => `Your budget ${L.budAt || "from question " + L.budN} pays ${L.m(L.Lp)} a month on your student loans until about age ${Math.round(L.paid)}, and puts ${L.m(L.bud.save)} a month into savings &amp; investing. Keep investing while you pay off your loans, or pause investing and spend that money on wants until the loans are gone?`,
     options: [
-      { key: "yes", label: "Yes, keep investing and get the match while I pay off my loans.", eff: () => 0,
-        note: "Smart. A match is an instant 100% return, and the money gets extra years to grow." },
-      { key: "no", label: "No, pause investing (and the match) until my loans are paid off.", eff: (L) => -L.gsum(L.pre, L.start, L.paid),
-        note: "You'll start later, and you miss years of free money and growth." },
+      { key: "yes", label: (L) => (L.E > 0 ? "Yes, keep investing and get the match while I pay off my loans." : "Yes, keep investing while I pay off my loans."), eff: () => 0,
+        note: (L) => (L.E > 0 ? "Smart. A match is an instant 100% return, and the money gets extra years to grow." : "Smart. Money you invest in your 20s gets the most years to grow.") },
+      { key: "no", label: (L) => (L.E > 0 ? "No, pause investing (and the match) until my loans are paid off." : "No, pause investing until my loans are paid off."), eff: (L) => -L.gsum(L.pre, L.start, L.paid),
+        note: (L) => (L.E > 0 ? "You'll start later, and you miss years of free money and growth." : "You'll start later and miss years of growth.") },
     ] },
   { id: "lc_bonus", after: "t2", emoji: "🎁", title: "Surprise! A bonus",
     buffett: 'Pay yourself first: Buffett’s habit was to save and invest before spending, not to spend first and save what’s left.',
