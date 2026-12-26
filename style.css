@@ -521,6 +521,8 @@ html { scroll-padding-top: 190px; }
 .scene-data { background: linear-gradient(135deg, #eefaff, #f3f7ff); }
 .scene-invest { background: linear-gradient(135deg, #ebf8ef, #f6fff2); }
 .scene-retire { background: linear-gradient(135deg, #fff6dc, #e9f7ff); }
+.scene-normal { background: linear-gradient(135deg, #f3f0ff, #f7fbff); }
+.scene-regress { background: linear-gradient(135deg, #eefaf6, #f3f7ff); }
 .scene-emoji { width: 70px; height: 70px; border-radius: 18px; background: #fff; display: grid; place-items: center; font-size: 2.4rem; box-shadow: 0 4px 14px rgba(20, 30, 50, .08); }
 .scene-kicker { margin: 0; font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 .scene h2 { margin: 2px 0 4px; font-size: 1.45rem; }
