@@ -76,14 +76,19 @@
   const isTeacher = (c) => c.id === "teach" || (c.id === "custom" && /\bteacher\b/i.test(c.title || "") && !/assistant|aide|substitute|preschool|professor/i.test(c.title || ""));
   const teachStart = (C) => (window.EXAM_TEACHER_START || {})[C.name];
   const isPolice = (c) => c.id === "police" || (c.id === "custom" && /police|sheriff|trooper|detective|law enforcement/i.test(c.title || ""));
+  const isFire = (c) => c.id === "custom" && /fire ?fight|firefighter|fireman|paramedic/i.test(c.title || "");
+  // Illinois teachers (TRS), police, and firefighters (Chicago's city funds) get a pension instead of Social Security
+  const penKindOf = (c) => (!c || stateCode(cityOf()) !== "IL" ? null : c.id === "teach" ? "trs" : isPolice(c) ? "police" : isFire(c) ? "fire" : null);
+  const penKind = () => penKindOf(careerOf());
+  // the retirement savings plan public workers use instead of a 401(k)
+  const planOf = (c) => (isTeacher(c) ? "403(b)" : isPolice(c) || isFire(c) ? "457(b)" : "401(k)");
   const isPublic = (c) => isTeacher(c) || isPolice(c) || (c.id === "custom" && /fire ?fight|firefighter|paramedic|public school|city worker|mail carrier|postal/i.test(c.title || ""));
-  // careers where the employer usually doesn't match retirement savings: public school teachers (a TRS pension instead,
-  // which the exam counts), and work that is usually self-employed, freelance, or gig work, or at small businesses that
-  // rarely offer one (salons, restaurants, creative work, real estate, rideshare and delivery apps, running your own
-  // business). Police and firefighters get a pension instead of a match too, but the exam doesn't count their pension
-  // yet, so they keep the match for now.
+  // careers where the employer usually doesn't match retirement savings: Illinois teachers, police, and firefighters
+  // (a pension instead, which the exam counts), and work that is usually self-employed, freelance, or gig work, or at
+  // small businesses that rarely offer one (salons, restaurants, creative work, real estate, rideshare and delivery
+  // apps, running your own business). Outside Illinois the exam doesn't count a pension, so the match stands in for it.
   const NO_MATCH_RE = /barber|hair|stylist|nail|makeup|esthetic|cosmet|beauty|music|singer|rapper|\bdj\b|artist|actor|actress|influencer|youtub|stream|content creat|photograph|tattoo|\bmodel\b|real estate|realtor|entrepreneur|own (my|a)|business owner|\buber\b|lyft|doordash|instacart|chef|cook|culinar|restaurant|server|bartend|freelanc/i;
-  const noMatch = (c) => !!c && (isTeacher(c) || c.id === "cosmo" || (c.id === "custom" && NO_MATCH_RE.test(c.title || "")));
+  const noMatch = (c) => !!c && (!!penKindOf(c) || c.id === "cosmo" || (c.id === "custom" && NO_MATCH_RE.test(c.title || "")));
   const stateCode = (C) => ((C && C.name) || "").split(", ").pop();
   // a union contract sets raises for public school teachers and police, except where the state doesn't allow bargaining
   const hasContract = (c, C) => { const U = window.EXAM_UNION || {}; C = C || cityOf(); if (isTeacher(c)) return !(U.noTeacherContract || []).includes(stateCode(C)); if (isPolice(c)) return !(U.noPoliceContract || []).includes(stateCode(C)); return false; };
@@ -680,7 +685,7 @@
   const CHOICES = window.EXAM_CHOICES || [];
   // the union choice only shows for careers where both union and non-union employers hire
   const ilTeacher = () => careerOf().id === "teach" && stateCode(cityOf()) === "IL";
-  const showChoice = (c) => (!c.union || !!unionGroup(careerOf())) && (!c.teacher || ilTeacher()) && !((c.id === "lc_car" || c.id === "lc_carfix") && carPick().never);
+  const showChoice = (c) => (!c.union || !!unionGroup(careerOf())) && (!c.teacher || !!penKind()) && !((c.id === "lc_car" || c.id === "lc_carfix") && carPick().never);
   // vacations picked in setup aren't a Day 1 step (older saves still get the vacation life choice)
   const d1Card = (c) => showChoice(c) && !(c.setup && S && S.vacSetup);
   // some cards change their options with the student's life (divorce only if married, and so on)
@@ -1417,12 +1422,17 @@
       // (the last 8 years, capped at $129,192 in 2026; the cap rises about half as fast as prices) for each year taught,
       // up to 75%. Full at 67 with 10 years; from 62, 6% less for each year before 67. Today's dollars.
       L.pension = null;
-      if (ilTeacher()) {
+      // Chicago police and firefighters (Tier 2): 2.5% of final average salary (the last 8 years, capped at $141,408 in
+      // 2025, rising about half as fast as prices) for each year of service, up to 75%. Full at 55 with 10 years; from
+      // 50, 6% less for each year before 55 (Public Act 104-0065). Today's dollars.
+      const PK = penKind(); L.penKind = PK;
+      if (PK) {
+        const P = PK === "trs" ? { cap: 129192, per: 0.022, full: 67, early: 62 } : { cap: 141408, per: 0.025, full: 55, early: 50 };
         const ty = Math.max(0, Math.floor(R - f.start)), last = [];
         for (let y = Math.max(0, ty - 8); y < ty; y++) last.push(payReal(c, y));
-        const capR = 129192 * Math.pow(1.015 / (1 + RAISE), Math.max(0, R - 18)), fas = Math.min(last.reduce((t, x) => t + x, 0) / Math.max(1, last.length), capR);
-        const start = Math.max(R, 62), pct = Math.min(0.75, 0.022 * ty), red = start >= 67 ? 1 : 1 - 0.06 * (67 - start);
-        L.pension = ty >= 10 ? { yrs: ty, pct, fas, start, mo: fas * pct * red / 12 } : null;
+        const capR = P.cap * Math.pow(1.015 / (1 + RAISE), Math.max(0, R - 18)), fas = Math.min(last.reduce((t, x) => t + x, 0) / Math.max(1, last.length), capR);
+        const start = Math.max(R, P.early), pct = Math.min(0.75, P.per * ty), red = start >= P.full ? 1 : 1 - 0.06 * (P.full - start);
+        L.pension = ty >= 10 ? { kind: PK, yrs: ty, pct, fas, start, full: P.full, per: P.per, mo: fas * pct * red / 12 } : null;
       }
       // tax rates: now, on a dollar put into a traditional 401(k) (federal + state, mid-career pay in today's dollars),
       // and in retirement, on the 4% you take out each year on top of Social Security (today's brackets)
@@ -1518,7 +1528,7 @@
     const healthItem = { c: { id: "health", emoji: "🩺", title: "Health & dental care" }, opt: { label: `Health and dental insurance (${money0(hp.prem)} a month) comes out of your pay, and you budget ${money0(Math.round(hp.oop))} a month for copays, prescriptions, and the dentist. Premiums rise about ${Math.round(HL0.growth.premium * 100)}% a year, faster than most raises, so by age ${L8.R} your health care costs about ${money0(Math.round(hp.at(L8.R) / 12))} a month. The extra comes out of what you invest.` }, delta: -hp.squeeze, auto: true };
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
     const RT0 = window.EXAM_RETIRE || {}, lim0 = (RT0.limit || {}).base || 24500;
-    const plan = isPublic(careerOf()) ? "403(b)" : "401(k)";
+    const plan = planOf(careerOf());
     const k401Item = { c: { id: "k401", emoji: "🏦", title: `${plan} limit and taxes` }, opt: { label: `Your own money goes into a Roth ${plan}: you put it in after taxes (it comes out of your take-home pay), so it comes out tax-free in retirement. You can put up to ${money0(lim0)} a year into it in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a Roth IRA first (up to $7,500 a year in 2026, $8,600 after 50; it also grows tax-free)${L8.overTAge != null ? `, and from age ${L8.overTAge} anything above that goes into a regular investing account, where you pay 15% tax on its gains` : ""}.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} ${L8.E > 0 ? "Your employer's match goes in before taxes, so you pay income tax on it when you" : "(Your job has no employer match.) Any match would go in before taxes, so it would be taxed when you"} take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
     const CD = L8.card || {};
     const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget${budAt() ? " " + budAt() : ""} spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
@@ -1779,7 +1789,7 @@
       <div id="lce-${c.id}">${effect}${fin && L && item ? compareHTML(c, L) : ""}</div></div>`);
   }
   // public school teachers save in a 403(b), not a 401(k): same idea, so only the name changes on their cards
-  const planName = (h) => (careerOf() && careerOf().id === "teach" ? h.replace(/401\(k\)/g, "403(b)") : h);
+  const planName = (h) => { const p = careerOf() ? planOf(careerOf()) : "401(k)"; return p === "401(k)" ? h : h.replace(/401\(k\)/g, p); };
   function refreshChoices() { CHOICES.forEach((c) => { const el = $("lc-" + c.id); if (el) el.outerHTML = choiceCard(c); }); renderEF(); }
   // running emergency fund tracker in the top bar: the balance at the age of the step the student is on
   const LC_AGE = { lc_crash: 45 }; // lc_layoff: the layoff age (layoffPlan)
@@ -2646,7 +2656,7 @@ ${d1Rows}
         <table class="lc-table"><tbody><tr><th colspan="2">What you own</th></tr>${own.map((x) => row(x)).join("")}<tr><td><strong>Total you own</strong></td><td class="num"><strong>${d0(tot(own))}</strong></td></tr>
         <tr><th colspan="2">What you owe</th></tr>${owe.length ? owe.map((x) => row(x, true)).join("") : `<tr><td>Nothing. You're debt-free! 🎉</td><td class="num">$0</td></tr>`}<tr><td><strong>Total you owe</strong></td><td class="num"><strong>${tot(owe) > 0.5 ? "−" : ""}${d0(tot(owe))}</strong></td></tr></tbody>
         <tfoot><tr><td><strong>Your ${hh ? "half of your household's " : ""}net worth</strong></td><td class="num"><strong>${FV < 0 ? "−" + d0(-FV) : d0(FV)}</strong></td></tr></tfoot></table>
-        <p class="muted small">${L.pension ? "Your TRS pension isn't" : "Social Security isn't"} counted here. It pays you every month in retirement, but it isn't money you own today.</p></div>`;
+        <p class="muted small">${L.pension ? `Your ${L.pension.kind === "trs" ? "TRS" : L.pension.kind === "police" ? "police" : "firefighter"} pension isn't` : "Social Security isn't"} counted here. It pays you every month in retirement, but it isn't money you own today.</p></div>`;
     }
     if (PAGE_DAY === 1 && invRD === 0 && LR) {
         const BM = betterMoves(LR);
@@ -2672,7 +2682,7 @@ ${d1Rows}
       h += `<div class="finale-income"><p class="finale-pkg-h">💵 What it pays ${hh ? "the two of you" : "you"} each month (today's dollars)</p>
         <table class="lc-table"><tbody>
         <tr><td>From your savings, using the <strong>4% rule</strong>: take out 4% the first year, then raise it with prices, and your money should last at least 30 years</td><td class="num">${d0(wMo)}</td></tr>
-        <tr><td>${PN ? `Your TRS teacher pension (about ${d0(PN.mo)} a month from age ${PN.start}; Illinois teachers don't get Social Security for teaching)${hh ? `, plus your spouse's Social Security (estimated like yours would be)` : ""}` : `Social Security${hh ? " for both of you" : ""}, estimated from your pay (2026 formula)`}${PN ? "" : `, starting at age ${L8.ss.claim}${L8.ss.claim < 67 ? ` (smaller because you start before 67, the full age)` : L8.ss.claim > 67 ? " (bigger because you waited past 67)" : ""}`}</td><td class="num">${d0(ssMo)}</td></tr></tbody>
+        <tr><td>${PN ? `Your ${PN.kind === "trs" ? "TRS teacher" : PN.kind === "police" ? "Chicago police" : "Chicago firefighter"} pension (about ${d0(PN.mo)} a month from age ${PN.start}; ${PN.kind === "trs" ? "Illinois teachers" : PN.kind === "police" ? "Chicago police officers" : "Chicago firefighters"} don't get Social Security for that work)${hh ? `, plus your spouse's Social Security (estimated like yours would be)` : ""}` : `Social Security${hh ? " for both of you" : ""}, estimated from your pay (2026 formula)`}${PN ? "" : `, starting at age ${L8.ss.claim}${L8.ss.claim < 67 ? ` (smaller because you start before 67, the full age)` : L8.ss.claim > 67 ? " (bigger because you waited past 67)" : ""}`}</td><td class="num">${d0(ssMo)}</td></tr></tbody>
         <tfoot><tr><td><strong>Each month in retirement</strong></td><td class="num"><strong>${d0(tot)}</strong></td></tr></tfoot></table>
         <p>Your needs and wants in your budget: about <strong>${d0(need)}</strong> a month${hh ? " for two" : ""}. Your retirement income covers about <strong>${pct}%</strong> of that.${pct >= 100 ? " You can keep living the way you do now. 🎉" : " You'd need to cut back, save more, or work longer."}${R < 62 ? ` Social Security can't start until 62, so from ${R} to 62 you live on your savings alone.` : ""}</p></div>`;
       // markets go up and down
@@ -2984,7 +2994,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       ${outlookRow(c)}
       <tr><td>💳 Typical student debt</td><td><strong>${money0(F.debt)}</strong>${F.debt ? ` <span class="muted">at ${F.rate}% interest, about ${money(F.payment)} a month for 10 years</span>` : ""}</td></tr>
       <tr><td>💼 Pay once fully trained</td><td><strong>${money0(c.salary)} a year</strong> in ${esc(cityOf().name)}, starting at age ${F.startAge}<br><span class="muted">about ${money0(F.takeHome)} a month after taxes${cityOf().pay !== 1 ? ` (pay adjusted for ${esc(cityOf().name)})` : ""}</span></td></tr>
-      ${F.taxes ? `<tr><td>🧾 Taxes each month</td><td>Federal income tax ${money0(F.taxes.federal)} · ${F.taxes.trs ? "TRS pension (9%, instead of Social Security) &amp; Medicare" : "Social Security &amp; Medicare"} ${money0(F.taxes.fica)} · ${/, IL$/.test(cityOf().name) ? "Illinois income tax (4.95% after a $2,925 exemption)" : "State &amp; city income tax"} ${F.taxes.state ? money0(F.taxes.state) : "$0 (none here)"}</td></tr>` : ""}
+      ${F.taxes ? `<tr><td>🧾 Taxes each month</td><td>Federal income tax ${money0(F.taxes.federal)} · ${F.taxes.trs ? `${F.taxes.penName || "TRS pension"} (${Math.round((F.taxes.penRate || 0.09) * 10000) / 100}%, instead of Social Security) &amp; Medicare` : "Social Security &amp; Medicare"} ${money0(F.taxes.fica)} · ${/, IL$/.test(cityOf().name) ? "Illinois income tax (4.95% after a $2,925 exemption)" : "State &amp; city income tax"} ${F.taxes.state ? money0(F.taxes.state) : "$0 (none here)"}</td></tr>` : ""}
     </tbody></table>`;
   }
   if ($("oohList") && OOH.length) $("oohList").innerHTML = OOH.map((r) => `<option value="${esc(r[0])}"></option>`).join("");
