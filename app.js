@@ -2215,8 +2215,10 @@
     const p1 = day(true), p2 = day(false);
     // Day 1 = life choices (credit for answering, can't be wrong) + the budget question (the one graded question on Day 1)
     const bq = Q.find(isD1Q), budPts = bq ? bq.points : 0, budGot = bq ? earned(bq) : 0, lcOf = DAY1_PTS - budPts;
-    // 1 point per life choice; a card that doesn't apply to this student's career (like the union card) counts as answered
-    const lcPts = lcN ? r1(lcGotPts + Math.max(0, lcOf - lcN * LC_PTS)) : 0;
+    // 1 point per life choice; a card that doesn't apply to this student's career (like the union card) counts as answered.
+    // A student with more cards than that (every new car, a spouse's cars) shares the same life-choice points among them,
+    // so Day 1 is always out of the same total.
+    const lcPts = !lcN ? 0 : lcN * LC_PTS <= lcOf ? r1(lcGotPts + Math.max(0, lcOf - lcN * LC_PTS)) : r1(lcGotPts * lcOf / (lcN * LC_PTS));
     const d1raw = r1(lcPts + budGot);
     const d1 = S.noDay1 ? null : d1raw; // no points come off on Day 1 for leaving the exam or pressing Esc
     const raw = secs.reduce((s, x) => s + x.got, 0), total = TOTAL();
