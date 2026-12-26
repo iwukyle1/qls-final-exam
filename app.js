@@ -77,6 +77,13 @@
   const teachStart = (C) => (window.EXAM_TEACHER_START || {})[C.name];
   const isPolice = (c) => c.id === "police" || (c.id === "custom" && /police|sheriff|trooper|detective|law enforcement/i.test(c.title || ""));
   const isPublic = (c) => isTeacher(c) || isPolice(c) || (c.id === "custom" && /fire ?fight|firefighter|paramedic|public school|city worker|mail carrier|postal/i.test(c.title || ""));
+  // careers where the employer usually doesn't match retirement savings: public school teachers (a TRS pension instead,
+  // which the exam counts), and work that is usually self-employed, freelance, or gig work, or at small businesses that
+  // rarely offer one (salons, restaurants, creative work, real estate, rideshare and delivery apps, running your own
+  // business). Police and firefighters get a pension instead of a match too, but the exam doesn't count their pension
+  // yet, so they keep the match for now.
+  const NO_MATCH_RE = /barber|hair|stylist|nail|makeup|esthetic|cosmet|beauty|music|singer|rapper|\bdj\b|artist|actor|actress|influencer|youtub|stream|content creat|photograph|tattoo|\bmodel\b|real estate|realtor|entrepreneur|own (my|a)|business owner|\buber\b|lyft|doordash|instacart|chef|cook|culinar|restaurant|server|bartend|freelanc/i;
+  const noMatch = (c) => !!c && (isTeacher(c) || c.id === "cosmo" || (c.id === "custom" && NO_MATCH_RE.test(c.title || "")));
   const stateCode = (C) => ((C && C.name) || "").split(", ").pop();
   // a union contract sets raises for public school teachers and police, except where the state doesn't allow bargaining
   const hasContract = (c, C) => { const U = window.EXAM_UNION || {}; C = C || cityOf(); if (isTeacher(c)) return !(U.noTeacherContract || []).includes(stateCode(C)); if (isPolice(c)) return !(U.noPoliceContract || []).includes(stateCode(C)); return false; };
@@ -158,7 +165,7 @@
   }
   function helper(rand, career) {
     return {
-      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(),
+      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(), noMatch: PAGE_DAY === 1 && noMatch(career),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -740,7 +747,7 @@
     let t = inSchool ? `While you're in school, ${pct(1 - HUSTLE_SAVE)} (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) pays for living expenses and fun, and ${pct(HUSTLE_SAVE)} (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) is saved for your student loans. ` : "";
     if (working) t += `${inSchool ? "Once you're working" : "Each month"}, ${pct(H.save)} (about ${L.m(H.monthly * H.save)} a month) goes to your loans (then investing, once they're paid off)${H.save < 1 ? ` and ${pct(1 - H.save)} pays for living expenses and fun` : ""}. `;
     t += `In all, about ${L.m(H.toDebt)} goes to extra loan payments. `;
-    t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${ageT(L.paid)}, so you invest your full 20% plus your employer's match ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
+    t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${ageT(L.paid)}, so you invest your full 20%${L.E > 0 ? " plus your employer's match" : ""} ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
     if (endAge > H.freeAge && sooner > 0.01) t += ` After your loans are paid off, your side hustle money is invested until you stop at age ${endAge}.`;
     return t;
   }
@@ -797,7 +804,7 @@
     const CRc = (window.EXAM_CREDIT || {})[chc.lc_cards] || null;
     const APRn = CRc ? CRc.autoNew : CR8.newAPR || 6.36, APRu = CRc ? CRc.autoUsed : CR8.usedAPR || 11.16;
     L.carAPR = { new: APRn, used: APRu, credit: CRc };
-    L.carModels = CL; L.carModelIx = mIx; L.carFin = Number(chc.carFin) === 2 ? "cash" : Number(chc.carFin) === 1 ? "loan" : null; L.carRates = CR8;
+    L.pub = isPublic(careerOf() || {}); L.carModels = CL; L.carModelIx = mIx; L.carFin = Number(chc.carFin) === 2 ? "cash" : Number(chc.carFin) === 1 ? "loan" : null; L.carRates = CR8;
     // the household at an age (you, your spouse, kids under 18): your car has to seat everyone
     L.famAt = (age) => 1 + (married && age >= mAge && !(L.divorced && age >= L.divAge) ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
     // if your family outgrows the car you picked, your next car is the cheapest one on the list that seats everyone
@@ -1512,7 +1519,7 @@
     const retHealthItem = { c: { id: "rhealth", emoji: "🏥", title: "Health care in retirement" }, opt: { label: `${RH.bridgeYrs ? `You retire before Medicare starts at 65, so you buy your own health and dental insurance for ${RH.bridgeYrs} year${RH.bridgeYrs === 1 ? "" : "s"} (about ${money0(Math.round(RH.bridge))}). ` : ""}After 65, Medicare doesn't cover everything: Fidelity estimates ${money0(RH.ppl === 2 ? HL0.retire.couple : HL0.retire.single)} for ${RH.ppl === 2 ? "a couple" : "one person"} retiring today, about ${money0(Math.round(RH.after65))} by the time you retire. You set this aside from your savings on Retirement Day.` }, delta: -RH.total, auto: true };
     const RT0 = window.EXAM_RETIRE || {}, lim0 = (RT0.limit || {}).base || 24500;
     const plan = isPublic(careerOf()) ? "403(b)" : "401(k)";
-    const k401Item = { c: { id: "k401", emoji: "🏦", title: `${plan} limit and taxes` }, opt: { label: `Your own money goes into a Roth ${plan}: you put it in after taxes (it comes out of your take-home pay), so it comes out tax-free in retirement. You can put up to ${money0(lim0)} a year into it in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a Roth IRA first (up to $7,500 a year in 2026, $8,600 after 50; it also grows tax-free)${L8.overTAge != null ? `, and from age ${L8.overTAge} anything above that goes into a regular investing account, where you pay 15% tax on its gains` : ""}.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} Your employer's match goes in before taxes, so you pay income tax on it when you take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
+    const k401Item = { c: { id: "k401", emoji: "🏦", title: `${plan} limit and taxes` }, opt: { label: `Your own money goes into a Roth ${plan}: you put it in after taxes (it comes out of your take-home pay), so it comes out tax-free in retirement. You can put up to ${money0(lim0)} a year into it in 2026 (more after age 50), and the limit rises with prices. ${L8.overAge != null ? `You hit the limit at age ${L8.overAge}, so the extra goes into a Roth IRA first (up to $7,500 a year in 2026, $8,600 after 50; it also grows tax-free)${L8.overTAge != null ? `, and from age ${L8.overTAge} anything above that goes into a regular investing account, where you pay 15% tax on its gains` : ""}.` : `Your most in a year is about ${money0(Math.round(L8.ownMax))} (today's dollars), so you never hit the limit.`} ${L8.E > 0 ? "Your employer's match goes in before taxes, so you pay income tax on it when you" : "(Your job has no employer match.) Any match would go in before taxes, so it would be taxed when you"} take it out: about ${Math.round(L8.retTax * 100)}% on what you withdraw${L8.retState ? "" : " (Illinois doesn't tax retirement income)"}.` }, delta: -(L8.overCost + L8.matchTax), auto: true };
     const CD = L8.card || {};
     const cardItem = CD.gap > 0 ? { c: { id: "card", emoji: "💳", title: "Credit card debt" }, opt: { label: `Your budget${budAt() ? " " + budAt() : ""} spends ${money0(Math.round(CD.gap))} a month more than you take home, so it went on a credit card at about ${Math.round(CARD_APR * 100)}% interest. That is not good. ${CD.maxed ? `At about age ${Math.floor(CD.cutAge)} the card hit its limit (about ${money0(CARD_LIMIT)} in today's dollars), so you had to cut back to what you earn, and you stopped investing to pay it off.` : `By about age ${Math.floor(CD.cutAge)}, raises${L8.paid <= CD.cutAge ? " and paying off your student loans" : ""} finally covered the gap, and you put all of your investing money toward the card until it was paid off.`} The balance peaked at about ${money0(Math.round(CD.peak))}${CD.payoff != null ? ` and was paid off at about age ${Math.floor(CD.payoff)}` : `, and you still owed about ${money0(Math.round(CD.left))} when you retired`}. Every dollar that went to the card and its interest was a dollar you couldn't invest.` }, delta: -CD.cost, auto: true } : null;
     const total = L8.flat + raiseItem.delta + healthItem.delta + retHealthItem.delta + k401Item.delta + (cardItem ? cardItem.delta : 0) + items.reduce((t, x) => t + x.delta, 0);
@@ -2576,7 +2583,7 @@ ${d1Rows}
     lc_divorce: ["mediate", "Use a mediator instead of a court fight with lawyers."],
     lc_advisor: ["diy", "Keep fees low: a 1% advisor fee every year adds up to a lot by retirement."],
     lc_bet: ["skip", "Skip betting apps. The odds always favor the house."],
-    lc_match: ["yes", "Always take your employer's 401(k) match. It's free money."],
+    lc_match: ["yes", "Keep investing while you pay off your loans, and always take an employer match if your job has one. It's free money."],
     lc_cards: ["full", "Pay your credit card in full every month so you never pay interest."],
     lc_insure: ["term", "Cheap term life insurance instead of expensive whole life (or none)."],
     lc_tip: ["ignore", "Ignore hot tips and stick with your index fund."],
@@ -2706,8 +2713,8 @@ ${d1Rows}
     const steps = FV < 0
       ? [`<strong>Stop borrowing:</strong> pay your credit card in full every month and only spend what you earn.`, `<strong>Pay off debt, highest interest first,</strong> before you do anything else with extra money.`, `<strong>Build an emergency fund</strong> so surprise bills don't go on a card.`, `<strong>Then invest 20% of your take-home pay</strong> and take your employer's full match.`]
       : FV >= goal
-      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${LR ? Math.floor(LR.L.paid + 1e-9) : f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, `Always put in enough to get your full employer 401(k) match. It's free money.`, `Never stop investing, and let compounding work until you retire.`]
-      : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. With your employer's match, that gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
+      ? [`Get trained for a career and pay off your student loans (you were debt-free at ${LR ? Math.floor(LR.L.paid + 1e-9) : f.free}).`, `Invest at least 20% of your take-home pay every month in a low-cost S&P 500 index fund.`, f.E > 0 ? `Always put in enough to get your full employer 401(k) match. It's free money.` : `Your job has no employer match, so every dollar you invest comes from you: start early.`, `Never stop investing, and let compounding work until you retire.`]
+      : [`<strong>Invest ${d0(needS)} a month instead of ${d0(f.S)}</strong> once your loans are paid off. ${f.E > 0 ? "With your employer's match, that" : "That"} gets you to ${d0(goal)} by age ${R}. Cutting back on wants is how you find the extra money.`,
          ageNeed ? `<strong>Or work a little longer:</strong> keep investing ${d0(f.S)} a month and retire at <strong>${ageNeed}</strong> instead of ${R}.` : `Working longer helps too: every extra year adds more than the year before.`,
          `<strong>Pay extra on your loans</strong> so you're debt-free sooner and can invest your full 20% earlier.`,
          `<strong>Invest more every time you get a raise or promotion,</strong> instead of spending it.`];
