@@ -685,7 +685,7 @@
   const CHOICES = window.EXAM_CHOICES || [];
   // the union choice only shows for careers where both union and non-union employers hire
   const ilTeacher = () => careerOf().id === "teach" && stateCode(cityOf()) === "IL";
-  const showChoice = (c) => (!c.union || !!unionGroup(careerOf())) && (!c.teacher || !!penKind()) && !((c.id === "lc_car" || c.id === "lc_carfix") && carPick().never);
+  const showChoice = (c) => (!c.union || !!unionGroup(careerOf())) && (!c.teacher || !!penKind()) && (!c.degree || !!degGroup()) && (!c.resident || isMedPath()) && !(c.id === "lc_raise" && degGroup() === "teach") && !((c.id === "lc_car" || c.id === "lc_carfix") && carPick().never);
   // vacations picked in setup aren't a Day 1 step (older saves still get the vacation life choice)
   const d1Card = (c) => showChoice(c) && !(c.setup && S && S.vacSetup);
   // some cards change their options with the student's life (divorce only if married, and so on)
@@ -715,6 +715,29 @@
   // a stable number 0–1 for this student (from their ID), for chance events like divorce
   const luck = (salt) => { let h = 2166136261; for (const ch of String((S && S.sid) || "") + salt) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
   // (9) losing your job: each year from your first job until 50, the chance is your career's unemployment rate (BLS 2025)
+  // going back to school mid-career: teachers move up a pay lane, registered nurses become nurse practitioners, and
+  // IT help desk workers finish a bachelor's and become systems administrators (EXAM_DEGREES in questions.js)
+  function degGroup(c) {
+    c = c || careerOf(); if (!c) return null;
+    if (isTeacher(c)) return "teach";
+    const t = `${c.title || ""} ${c.oohName || ""} ${(c.ooh && c.ooh.name) || ""}`;
+    if (/\bnurs/i.test(t) && !/practitioner|assistant|aide|anesthet|midwi|practical|vocational|\bLPN\b|\bCNA\b/i.test(t)) return "nurse";
+    if (c.id === "it" || /help desk|user support|computer support|tech(nical)? support/i.test(t)) return "it";
+    return null;
+  }
+  // doctors (the medical school path) train as residents for 3 years before their first doctor paycheck
+  const isMedPath = (c) => { c = c || careerOf(); return !!c && c.path === "med"; };
+  function degPlan() {
+    const c = careerOf(), g = degGroup(c), D = g && (window.EXAM_DEGREES || {})[g]; if (!D) return null;
+    const st = window.EXAM_FINANCE(c).startAge || 18, key = (S && S.choices && S.choices.lc_degree) || "no";
+    const opt = D.options.find((o) => o.key === key) || D.options[0];
+    return { g, D, age: Math.min(retireAge() - 6, st + D.at), opt };
+  }
+  // your pay compared with no extra degree, at a given age (for your pension and Social Security)
+  function degMult(age) {
+    const d = degPlan(); if (!d || !d.opt.phases.length) return 1;
+    let m = 1; d.opt.phases.forEach((p) => { if (age >= d.age + p.to) m = p.mult; }); return m;
+  }
   function layoffPlan() {
     if (!careerOf()) return { u: 4.3, group: "all", hit: false, age: 40, odds: 0, end: 50 };
     const c = careerOf(), txt = `${c.title || ""} ${c.oohName || ""} ${c.startAs || ""}`, U = window.EXAM_UNEMP || [];
@@ -897,6 +920,25 @@
     // a credit card balance at 24% a year (2% a month), paid off in 36 equal payments that can't be invested
     L.cardCost = (bal, age) => stream(bal * 0.02 / (1 - Math.pow(1.02, -36)), age, age + 3);
     L.gstream = (amt, a, b, ref) => gsum((age) => amt * (ref == null ? payUp(age) : ref === L.raiseAge ? payUp(age) / payUp(ref) : up(age, ref)), Math.max(a, 0), b);
+    // going back to school: tuition (today's dollars, rising 3% a year) comes out of what you invest while you're in
+    // school; afterward the raise (take-home, growing with your pay) is invested in full, half, or not at all
+    L.deg = degPlan();
+    if (L.deg) {
+      const d = L.deg, th0 = F.takeHome;
+      d.raiseOf = (mult) => Math.max(0, F.takeHomeOf(F.salary * mult) - th0);
+      d.effOf = (o) => {
+        let v = 0; const ph = o.phases || [];
+        ph.forEach((p, k) => {
+          const a = d.age + p.from, b = d.age + p.to, n = Math.max(1, p.to - p.from);
+          v -= gsum((age) => p.cost / (12 * n) * up(age, 18), a, b);
+          if (o.invest) v += o.invest * L.gstream(d.raiseOf(p.mult), b, k + 1 < ph.length ? d.age + ph[k + 1].to : R);
+        });
+        return v;
+      };
+    }
+    // medical residency: invest a share of resident pay (AAMC averages, today's dollars) in the years before you start
+    L.residentFV = (frac) => { const r = window.EXAM_RESIDENCY; if (!r) return 0; const a0 = L.start - r.years;
+      return gsum((age) => frac * r.pay[Math.min(r.years - 1, Math.max(0, Math.floor(age - a0)))] / 12 * up(age, 18), a0, L.start); };
     // while paying your loans (age start to free): invest what's left of your 20% after the loan payment, plus the
     // employer match on it (up to the 4% match). Your pay (and 20%) grows with raises; the loan payment doesn't.
     // the cost of living (needs + wants, 80% of take-home pay at the start) goes up 3% a year. It eats into each raise:
@@ -1412,7 +1454,7 @@
       L.ownMax = 0; for (let a = L.start; a < R; a++) L.ownMax = Math.max(L.ownMax, own(a) * 12 / Math.pow(1 + RAISE, Math.max(0, Math.floor(a - 18))));
       // Social Security (2026 formula) on your top 35 years of pay, in today's dollars
       const c = careerOf(), yrs = Math.max(0, Math.floor(R - f.start)), pays = [];
-      for (let y = 0; y < yrs; y++) pays.push(Math.min(RT.ssBase || 184500, payReal(c, y)));
+      for (let y = 0; y < yrs; y++) pays.push(Math.min(RT.ssBase || 184500, payReal(c, y) * degMult(f.start + y)));
       pays.sort((a, b) => b - a);
       const aime = pays.slice(0, 35).reduce((t, x) => t + x, 0) / 35 / 12, bp = RT.bend || [1286, 7749];
       const pia = 0.9 * Math.min(aime, bp[0]) + 0.32 * Math.max(0, Math.min(aime, bp[1]) - bp[0]) + 0.15 * Math.max(0, aime - bp[1]);
@@ -1429,7 +1471,7 @@
       if (PK) {
         const P = PK === "trs" ? { cap: 129192, per: 0.022, full: 67, early: 62 } : { cap: 141408, per: 0.025, full: 55, early: 50 };
         const ty = Math.max(0, Math.floor(R - f.start)), last = [];
-        for (let y = Math.max(0, ty - 8); y < ty; y++) last.push(payReal(c, y));
+        for (let y = Math.max(0, ty - 8); y < ty; y++) last.push(payReal(c, y) * degMult(f.start + y));
         const capR = P.cap * Math.pow(1.015 / (1 + RAISE), Math.max(0, R - 18)), fas = Math.min(last.reduce((t, x) => t + x, 0) / Math.max(1, last.length), capR);
         const start = Math.max(R, P.early), pct = Math.min(0.75, P.per * ty), red = start >= P.full ? 1 : 1 - 0.06 * (P.full - start);
         L.pension = ty >= 10 ? { kind: PK, yrs: ty, pct, fas, start, full: P.full, per: P.per, mo: fas * pct * red / 12 } : null;
@@ -2241,7 +2283,7 @@ ${d1Rows}
   // changes while a student works. Choices whose age the student picks (marriage, kids) use the usual ages.
   // Same-age order tells a life story: your first job and its benefits (union, health plan, pension, 401(k)), then where
   // you live, then your money habits (credit card, paying off debt, emergency fund), then fun (vacations, betting).
-  const D1_AGES = ["lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_cards", "lc_home", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  const D1_AGES = ["lc_resident", "lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_cards", "lc_home", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_degree", "lc_creep", "lc_car", "lc_bill", "lc_marry", "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
   // life insurance comes up when your first child is born, or when you marry, or at 30
   // (never before the marriage and kids cards, which come at 28)
   const insAge0 = () => { const ch = (S && S.choices) || {}, k = Number(ch.kids) || 0, ka = k ? famKidAges(k, ch, retireAge()) : [];
@@ -2250,13 +2292,13 @@ ${d1Rows}
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
     const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
-      lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
+      lc_resident: st - ((window.EXAM_RESIDENCY || {}).years || 3), lc_degree: (degPlan() || {}).age || st + 3, lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
       lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
     return A[c.id] != null ? A[c.id] : 30;
   }
   // a first car at the age you start work (not from a life event) goes in your first budget
   const carAtStart = () => { if (!careerOf()) return false; const p = carPick(); return !p.never && !p.life && p.age != null && p.age <= p.st; };
-  const preBudgetIds = () => ["lc_parents", "lc_home"].concat(carAtStart() ? ["lc_cards", "lc_car"] : []);
+  const preBudgetIds = () => (isMedPath() ? ["lc_resident"] : []).concat(["lc_parents", "lc_home"]).concat(carAtStart() ? ["lc_cards", "lc_car"] : []);
   function d1Order() {
     const bq = Q.find(isD1Q), bi = Math.max(0, SECTIONS.findIndex((x) => x.id === (bq ? bq.section : "budget")));
     const secAt = (age) => { let k = bi; SECTIONS.forEach((x, j) => { if (j > bi && x.id !== "retire" && x.age <= age) k = j; }); return SECTIONS[k].id; };
@@ -2589,6 +2631,7 @@ ${d1Rows}
     lc_layoff55: ["fund", "Live on your emergency fund instead of cashing out your 401(k) (taxes plus a 10% penalty)."],
     lc_creep: ["keep", "Keep your budget when you get raises and invest the extra."],
     lc_raise: ["all", "Invest your promotion money instead of spending it."],
+    lc_resident: ["ten", "Start investing during residency, even a small share of a small paycheck."],
     lc_bonus: ["invest", "Invest bonuses instead of spending them."],
     lc_divorce: ["mediate", "Use a mediator instead of a court fight with lawyers."],
     lc_advisor: ["diy", "Keep fees low: a 1% advisor fee every year adds up to a lot by retirement."],
