@@ -850,7 +850,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to pay cash for a reliable used car, never lease, and avoid car loans.',
     orman: 'Orman says not to lease. Buy a car you can afford and drive it for many years.',
     ask: (L) => `At age ${L.carStart} you get your first car of your own. What will you do for this car? (When your lease ends, or this car gets old, you'll choose your next car.)${L.carRun > 0 ? ` (Besides the car payment, gas, upkeep, and car insurance cost about ${L.m(L.carRunAt(L.carStart))} a month more than the transit and rideshares you've been paying for, so that comes out of what you invest.)` : ""}` + (L.carAtStart ? `<br><span class="muted small">🧾 You get this car when you start work, so it goes in your <strong>first budget</strong>: a loan or lease payment is added to your budget's transportation line (with gas and upkeep).${L.carPay0 > 0 ? ` Right now that's <strong>${L.m(L.carPay0)} a month</strong> for your ${L.carPay0Name}.` : ""}</span>` : L.carBudget ? L.carBudget(L.carStart) : ""),
-    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.carStart))} a month and lasts 3 years. A new car is a 6-year loan, then 4 years with no payment, and you keep it 10 years. A used car is a 5-year loan, then 3 years with no payment, and you keep it 8 years. Then you choose your next car: which one, new, used, or lease, and cash or a loan. You make up to 4 of these choices; after the last one, you keep doing what you chose until you retire. Every car payment comes out of what you invest. ${L.carRun > 0 ? "Until your first car, your budget paid for transit and rideshares. Gas, upkeep, and car insurance cost more, so the difference comes out of what you invest too (rising 3% a year)." : "Your budget's transportation line pays for gas and upkeep."}${L.fam.married ? ` Once you're married, your spouse needs a car too: they follow the same plan as your first car, starting at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.carStart) : ""}`,
+    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.carStart))} a month and lasts 3 years. A new car is a 6-year loan, then 4 years with no payment, and you keep it 10 years. A used car is a 5-year loan, then 3 years with no payment, and you keep it 8 years. Then you choose your next car: which one, new, used, or lease, and cash or a loan. Every car payment comes out of what you invest. ${L.carRun > 0 ? "Until your first car, your budget paid for transit and rideshares. Gas, upkeep, and car insurance cost more, so the difference comes out of what you invest too (rising 3% a year)." : "Your budget's transportation line pays for gas and upkeep."}${L.fam.married ? ` Once you're married, your spouse needs a car too: they pick their own car at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.carStart) : ""}`,
     options: [
       { key: "lease", label: (L) => L.carDesc("lease"), eff: (L) => -L.carCost("lease", 2),
         note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
@@ -858,62 +858,6 @@ window.EXAM_CHOICES = [
         note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
       { key: "used", label: (L) => L.carDesc("used"), eff: (L) => -L.carCost("used", 2),
         note: "Someone else paid for the biggest drop in value, and you own the car. Used-car loans charge more interest than new-car loans, though. Check the table to see which choice costs your retirement the least for the car you picked." },
-    ] },
-  { id: "lc_car2", after: "c3", emoji: "🚙", title: "Time for your next car", carRep: 2,
-    ramsey: 'Ramsey says to pay cash for a reliable used car and drive it until the wheels fall off.',
-    orman: 'Orman says to buy a car you can afford and keep it for many years.',
-    ask: (L) => { const r = L.carRep(2); if (!r) return "It's time for your next car. What will you do?";
-      const why = r.prevK === "lease" ? `your 3-year lease on your ${r.curName} ends` : `your ${r.curName} is ${L.carCyc(r.prevK)} years old${r.prevK === "used" ? " (and it was used when you got it)" : ""}`;
-      return `At age ${r.age}, ${why}. Time for your next car! Which car will you get, will it be new, used, or a lease, and how will you pay?${r.trade ? ` If you buy, you trade in your ${r.curName}, worth about ${L.m(r.trade)} now, which lowers the price.` : ""} <span class="muted small">(Each result shows how that choice changes your Retirement Day compared with doing the same thing you did for your last car.)</span>`; },
-    options: [
-      { key: "lease", label: (L) => L.carRepDesc(2, "lease"), eff: (L) => L.carRepEff(2, "lease"),
-        note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
-      { key: "new", label: (L) => L.carRepDesc(2, "new"), eff: (L) => L.carRepEff(2, "new"),
-        note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => L.carRepDesc(2, "used"), eff: (L) => L.carRepEff(2, "used"),
-        note: "Someone else paid for the biggest drop in value, and you own the car." },
-    ] },
-  { id: "lc_car3", after: "c3", emoji: "🚙", title: "Time for your next car", carRep: 3,
-    ramsey: 'Ramsey says to pay cash for a reliable used car and drive it until the wheels fall off.',
-    orman: 'Orman says to buy a car you can afford and keep it for many years.',
-    ask: (L) => { const r = L.carRep(3); if (!r) return "It's time for your next car. What will you do?";
-      const why = r.prevK === "lease" ? `your 3-year lease on your ${r.curName} ends` : `your ${r.curName} is ${L.carCyc(r.prevK)} years old${r.prevK === "used" ? " (and it was used when you got it)" : ""}`;
-      return `At age ${r.age}, ${why}. Time for your next car! Which car will you get, will it be new, used, or a lease, and how will you pay?${r.trade ? ` If you buy, you trade in your ${r.curName}, worth about ${L.m(r.trade)} now, which lowers the price.` : ""} <span class="muted small">(Each result shows how that choice changes your Retirement Day compared with doing the same thing you did for your last car.)</span>`; },
-    options: [
-      { key: "lease", label: (L) => L.carRepDesc(3, "lease"), eff: (L) => L.carRepEff(3, "lease"),
-        note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
-      { key: "new", label: (L) => L.carRepDesc(3, "new"), eff: (L) => L.carRepEff(3, "new"),
-        note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => L.carRepDesc(3, "used"), eff: (L) => L.carRepEff(3, "used"),
-        note: "Someone else paid for the biggest drop in value, and you own the car." },
-    ] },
-  { id: "lc_car4", after: "c3", emoji: "🚙", title: "Time for your next car", carRep: 4,
-    ramsey: 'Ramsey says to pay cash for a reliable used car and drive it until the wheels fall off.',
-    orman: 'Orman says to buy a car you can afford and keep it for many years.',
-    ask: (L) => { const r = L.carRep(4); if (!r) return "It's time for your next car. What will you do?";
-      const why = r.prevK === "lease" ? `your 3-year lease on your ${r.curName} ends` : `your ${r.curName} is ${L.carCyc(r.prevK)} years old${r.prevK === "used" ? " (and it was used when you got it)" : ""}`;
-      return `At age ${r.age}, ${why}. Time for your next car! Which car will you get, will it be new, used, or a lease, and how will you pay?${r.trade ? ` If you buy, you trade in your ${r.curName}, worth about ${L.m(r.trade)} now, which lowers the price.` : ""} <span class="muted small">(Each result shows how that choice changes your Retirement Day compared with doing the same thing you did for your last car.)</span>`; },
-    options: [
-      { key: "lease", label: (L) => L.carRepDesc(4, "lease"), eff: (L) => L.carRepEff(4, "lease"),
-        note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
-      { key: "new", label: (L) => L.carRepDesc(4, "new"), eff: (L) => L.carRepEff(4, "new"),
-        note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => L.carRepDesc(4, "used"), eff: (L) => L.carRepEff(4, "used"),
-        note: "Someone else paid for the biggest drop in value, and you own the car." },
-    ] },
-  { id: "lc_car5", after: "c3", emoji: "🚙", title: "Time for your next car", carRep: 5,
-    ramsey: 'Ramsey says to pay cash for a reliable used car and drive it until the wheels fall off.',
-    orman: 'Orman says to buy a car you can afford and keep it for many years.',
-    ask: (L) => { const r = L.carRep(5); if (!r) return "It's time for your next car. What will you do?";
-      const why = r.prevK === "lease" ? `your 3-year lease on your ${r.curName} ends` : `your ${r.curName} is ${L.carCyc(r.prevK)} years old${r.prevK === "used" ? " (and it was used when you got it)" : ""}`;
-      return `At age ${r.age}, ${why}. Time for your next car! Which car will you get, will it be new, used, or a lease, and how will you pay?${r.trade ? ` If you buy, you trade in your ${r.curName}, worth about ${L.m(r.trade)} now, which lowers the price.` : ""} <span class="muted small">(Each result shows how that choice changes your Retirement Day compared with doing the same thing you did for your last car.)</span>`; },
-    options: [
-      { key: "lease", label: (L) => L.carRepDesc(5, "lease"), eff: (L) => L.carRepEff(5, "lease"),
-        note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
-      { key: "new", label: (L) => L.carRepDesc(5, "new"), eff: (L) => L.carRepEff(5, "new"),
-        note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
-      { key: "used", label: (L) => L.carRepDesc(5, "used"), eff: (L) => L.carRepEff(5, "used"),
-        note: "Someone else paid for the biggest drop in value, and you own the car." },
     ] },
   { id: "lc_home", after: "c6", emoji: "🏠", title: "Where will you live?", home: true,
     buffett: 'Buffett lived for decades in the Omaha house he bought in 1958 for $31,500. “Price is what you pay. Value is what you get.”',
@@ -1096,6 +1040,24 @@ window.EXAM_CHOICES = [
         note: "Most pensions don't replace your whole paycheck, and you have no savings for emergencies or extras in retirement." },
     ] },
 ];
+
+// your next car, and your spouse's cars: one card each time a lease ends (3 years) or a car gets old (10 years for a
+// new car, 8 for a used one), with no limit, so a student who keeps leasing gets a card every 3 years until retirement.
+// Your spouse's first car comes at the wedding, and a couple can share one car instead.
+(function () {
+  const list = window.EXAM_CHOICES, N = 20, cards = [];
+  const tips = { ramsey: "Ramsey says to pay cash for a reliable used car and drive it until the wheels fall off.", orman: "Orman says to buy a car you can afford and keep it for many years." };
+  const opts = (who, n) => [
+    { key: "lease", label: (L) => L.carRepDesc(who, n, "lease"), eff: (L) => L.carRepEff(who, n, "lease"), note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
+    { key: "new", label: (L) => L.carRepDesc(who, n, "new"), eff: (L) => L.carRepEff(who, n, "new"), note: "A new car loses a big part of its value in the first few years, and you pay for that loss." },
+    { key: "used", label: (L) => L.carRepDesc(who, n, "used"), eff: (L) => L.carRepEff(who, n, "used"), note: "Someone else paid for the biggest drop in value, and you own the car." },
+  ];
+  const share = (n) => ({ key: "share", label: (L) => L.carRepDesc("sp", n, "share"), eff: (L) => L.carRepEff("sp", n, "share"), note: "One car means one payment and one insurance bill, but you'll have to plan around each other's schedules." });
+  for (let n = 2; n <= N; n++) cards.push(Object.assign({ id: "lc_car" + n, after: "c3", emoji: "🚙", title: "Time for your next car", carRep: n, carWho: "me", ask: (L) => L.carRepAsk("me", n), options: opts("me", n) }, tips));
+  for (let n = 1; n <= N; n++) cards.push(Object.assign({ id: "lc_spcar" + (n === 1 ? "" : n), after: "c3", emoji: "🚘", title: n === 1 ? "Your spouse's car" : "Time for your spouse's next car", carRep: n, carWho: "sp", ask: (L) => L.carRepAsk("sp", n), options: opts("sp", n).concat([share(n)]) }, tips));
+  const at = list.findIndex((c) => c.id === "lc_car") + 1;
+  list.splice(at, 0, ...cards);
+})();
 
 // Cities for the housing choice: typical home value (Zillow Home Value Index, metro, fall 2026) and an approximate
 // yearly property tax rate for that state. data.js replaces the home values (and adds rents) each month automatically.
