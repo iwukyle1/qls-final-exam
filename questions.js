@@ -168,6 +168,11 @@ window.EXAM_TAX = {
   // Illinois teachers pay 9% of pay (up to the 2026 Tier 2 cap of $129,192) into TRS instead of Social Security;
   // TRS contributions come out before federal and state income tax (they're left out of federal AGI). They still pay Medicare.
   ilExempt: 2925, trs: { rate: 0.09, cap: 129192 },
+  // Chicago police and firefighters (Tier 2, hired 2011 or later) pay into a city pension fund instead of Social Security:
+  // police 9% of pay (Policemen's Annuity and Benefit Fund), firefighters 9.125% (Firemen's Annuity and Benefit Fund).
+  // Pensionable pay is capped at $141,407.74 from July 1, 2025 (Public Act 104-0065), rising each year by the lesser of
+  // 3% or half the rise in prices.
+  police: { rate: 0.09, cap: 141408 }, fire: { rate: 0.09125, cap: 141408 },
   BR: [[12400, 10], [50400, 12], [105700, 22], [201775, 24], [256225, 32], [640600, 35], [Infinity, 37]],
   federal(salary) { const ti = Math.max(0, salary - this.STD); let lo = 0, t = 0; for (const [hi, r] of this.BR) { if (ti <= lo) break; t += (Math.min(ti, hi) - lo) * r / 100; lo = hi; } return t; },
   // married filing jointly (IRS Rev. Proc. 2025-32): one return for the household's combined income
@@ -222,7 +227,12 @@ window.EXAM_FINANCE = function (c) {
   const HL = window.EXAM_HEALTH, plan = HL.plans[c.healthPlan] || (c.public ? HL.plans.public : HL.plans.private);
   const health = { medical: plan.single, dental: HL.dental.single, total: plan.single + HL.dental.single, plan: c.healthPlan || (c.public ? "public" : "private") };
   const T = window.EXAM_TAX, s = c.salary, taxable = s - 12 * health.total;
-  const IL = /, IL$/.test(c.city || "Chicago, IL"), trs = IL && c.id === "teach" ? (T.trs || { rate: 0.09, cap: 129192 }) : null;
+  const IL = /, IL$/.test(c.city || "Chicago, IL"), cop = c.id === "police" || (c.id === "custom" && /police|sheriff|trooper|detective|law enforcement/i.test(c.title || ""));
+  const fire = c.id === "custom" && /fire ?fight|firefighter|fireman|paramedic/i.test(c.title || "");
+  // Illinois teachers (TRS), police, and firefighters pay into a pension instead of Social Security
+  const penKind = IL ? (c.id === "teach" ? "trs" : cop ? "police" : fire ? "fire" : null) : null;
+  const trs = penKind === "trs" ? (T.trs || { rate: 0.09, cap: 129192 }) : penKind ? (T[penKind] || { rate: 0.09, cap: 141408 }) : null;
+  const penName = { trs: "TRS pension", police: "police pension", fire: "firefighter pension" }[penKind] || "";
   const rateSt = c.inc == null ? 0.0495 : c.inc, stTax = (tx) => Math.max(0, tx - (IL ? T.ilExempt || 2925 : 0)) * rateSt;
   // Social Security + Medicare, or for an Illinois teacher TRS (9%, before federal tax) + Medicare
   const PR = window.EXAM_PAYROLL, trsOf = (tx) => (trs ? trs.rate * Math.min(tx, trs.cap) : 0);
@@ -234,8 +244,8 @@ window.EXAM_FINANCE = function (c) {
   // joint: married filing jointly with a spouse who earns about the same; this returns your half of the household's take-home
   // (federal tax on the combined income with the joint brackets, split in half; Social Security, Medicare, and state tax are per person)
   const takeHomeOf = (sal, joint) => { const tx = sal - 12 * health.total, ftx = tx - trsOf(tx), fed = joint ? T.federalMFJ(2 * ftx) / 2 : T.federal(ftx); return (tx - fed - payTax(tx) - stTax(ftx)) / 12; };
-  const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12), trs: !!trs };
-  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, trs: !!trs, startAge: p.startAge || 22 };
+  const taxes = { federal: Math.round(federal / 12), fica: Math.round(fica / 12), state: Math.round(state / 12), trs: !!trs, penName, penRate: trs ? trs.rate : 0 };
+  return { pathLabel: p.label, debt: p.debt, rate: p.rate, payment, salary: s, takeHome, takeHomeOf, taxes, health, trs: !!trs, penKind, startAge: p.startAge || 22 };
 };
 // Needs minimums rise with pay so all needs come to about 50% of take-home pay (the 50/30/20 guide): people who earn
 // more rent a nicer place, eat better, drive a better car. Housing gets 60% of the increase; the other needs share the
@@ -716,7 +726,7 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman says to always put in enough to get the full employer match. It’s free money.',
     ramsey: 'Ramsey says to pause all investing, even the match, until every debt except your house is paid off (Baby Step 2).',
     orman: 'Orman says to always contribute enough to get the full employer match.',
-    ask: (L) => (L.E > 0 ? `Your job matches your 401(k) up to <strong>${L.m(L.E)} a month</strong> from day one. Get it now, even while paying off loans?` : `<strong>Your job doesn't match your retirement savings.</strong> ${L.pub ? "Like most public school districts, yours gives you a pension instead of a match." : "Most people in your line of work are self-employed or work for small businesses that don't offer a match."} Every dollar in your retirement account comes from you. Will you keep investing while you pay off your loans?`) + `<br><span class="muted small">💡 About 7 in 10 private-industry workers can get a retirement plan at work, and most of those plans have a match (in this exam, up to 4% of pay). State and local government workers usually get a pension instead (BLS, March 2026).</span>`,
+    ask: (L) => (L.E > 0 ? `Your job matches your 401(k) up to <strong>${L.m(L.E)} a month</strong> from day one. Get it now, even while paying off loans?` : `<strong>Your job doesn't match your retirement savings.</strong> ${L.penKind ? (L.penKind === "trs" ? "Like most public school districts, yours gives you a pension instead of a match." : "Like most police and fire departments, yours gives you a pension instead of a match.") : "Most people in your line of work are self-employed or work for small businesses that don't offer a match."} Every dollar in your retirement account comes from you. Will you keep investing while you pay off your loans?`) + `<br><span class="muted small">💡 About 7 in 10 private-industry workers can get a retirement plan at work, and most of those plans have a match (in this exam, up to 4% of pay). State and local government workers usually get a pension instead (BLS, March 2026).</span>`,
     story: (L) => `Your budget ${L.budAt || "from question " + L.budN} pays ${L.m(L.Lp)} a month on your student loans until about age ${Math.round(L.paid)}, and puts ${L.m(L.bud.save)} a month into savings &amp; investing. Keep investing while you pay off your loans, or pause investing and spend that money on wants until the loans are gone?`,
     options: [
       { key: "yes", label: (L) => (L.E > 0 ? "Yes, keep investing and get the match while I pay off my loans." : "Yes, keep investing while I pay off my loans."), eff: () => 0,
@@ -944,11 +954,11 @@ window.EXAM_CHOICES = [
         note: "Saying no to money doesn't mean saying no to helping." },
     ] },
   // Illinois teachers: a pension through TRS instead of Social Security (Tier 2, for teachers hired since 2011)
-  { id: "lc_pension", after: "i4", emoji: "🍎", title: "Your teaching job comes with a pension", teacher: true,
-    ask: (L) => L.pension ? `As an Illinois teacher, you pay <strong>9% of your pay into TRS</strong> (the Teachers' Retirement System) instead of Social Security. With ${L.pension.yrs} years of teaching, your TRS pension starts at <strong>${L.pension.start}</strong>: about <strong>${L.m(L.pension.mo)} a month in today's dollars</strong> for life (2.2% for each year you teach: ${Math.round(L.pension.pct * 100)}% of your average pay in your last 8 years${L.pension.pct >= 0.75 ? ", the most TRS pays" : ""}, with a cap on how much pay counts${L.pension.start < 67 ? `, then cut 6% for each year you start before 67` : ""}). Do you still invest in a 403(b)?` : "Do you still invest for retirement on your own?",
+  { id: "lc_pension", after: "i4", emoji: "🏛️", title: "Your job comes with a pension", teacher: true,
+    ask: (L) => L.pension && L.pension.kind !== "trs" ? `As a Chicago ${L.pension.kind === "police" ? "police officer" : "firefighter"}, you pay <strong>${L.pension.kind === "police" ? "9%" : "9.125%"} of your pay into the ${L.pension.kind === "police" ? "Policemen's" : "Firemen's"} Annuity and Benefit Fund</strong> instead of Social Security. With ${L.pension.yrs} years on the job, your pension starts at <strong>${L.pension.start}</strong>: about <strong>${L.m(L.pension.mo)} a month in today's dollars</strong> for life (2.5% for each year you serve: ${Math.round(L.pension.pct * 100)}% of your average pay in your last 8 years${L.pension.pct >= 0.75 ? ", the most it pays" : ""}, with a cap on how much pay counts${L.pension.start < 55 ? `, then cut 6% for each year you start before 55` : ""}). Do you still invest in a 457(b)?` : L.pension ? `As an Illinois teacher, you pay <strong>9% of your pay into TRS</strong> (the Teachers' Retirement System) instead of Social Security. With ${L.pension.yrs} years of teaching, your TRS pension starts at <strong>${L.pension.start}</strong>: about <strong>${L.m(L.pension.mo)} a month in today's dollars</strong> for life (2.2% for each year you teach: ${Math.round(L.pension.pct * 100)}% of your average pay in your last 8 years${L.pension.pct >= 0.75 ? ", the most TRS pays" : ""}, with a cap on how much pay counts${L.pension.start < 67 ? `, then cut 6% for each year you start before 67` : ""}). Do you still invest in a 403(b)?` : "Do you still invest for retirement on your own?",
     options: [
-      { key: "full", label: "Yes, keep investing my full plan in a 403(b).", eff: () => 0,
-        note: "Your pension and your 403(b) together give you the most to live on." },
+      { key: "full", label: (L) => `Yes, keep investing my full plan in a ${L.pension && L.pension.kind !== "trs" ? "457(b)" : "403(b)"}.`, eff: () => 0,
+        note: (L) => `Your pension and your ${L.pension && L.pension.kind !== "trs" ? "457(b)" : "403(b)"} together give you the most to live on.` },
       { key: "half", label: "Invest half as much, since I'll have a pension.", eff: (L) => -0.5 * (L.ownFV || 0),
         note: "The pension helps, but it replaces only part of your pay. Investing less now means less to live on later." },
       { key: "none", label: "Stop investing. The pension is enough.", eff: (L) => -(L.ownFV || 0) - (L.matchFV || 0),
