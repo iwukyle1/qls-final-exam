@@ -44,6 +44,54 @@ window.EXAM_PATHS = {
   doct:       { label: "a bachelor's degree plus a doctoral degree", debt: 125300, rate: 8.07, startAge: 27 },
 };
 
+// Going back to school mid-career (the "Go back to school?" life choice). Tuition is in today's dollars and is paid
+// as you go, out of what you'd otherwise invest, spread over the years in school. "mult" = your pay afterward compared
+// with before.
+//   Teachers: Chicago Teachers Union 2026-27 schedule (228-day, step 1): Lane 1 (bachelor's) $118,638, Lane 2 (master's)
+//   $123,917, Lane 4 (master's + 30 credits) $129,195. Master of Education ≈ $44,640 (Education Data Initiative);
+//   30 more graduate credits ≈ $18,000 (about $600 a credit at a public university).
+//   Nurses: registered nurse → nurse practitioner (MSN). BLS OOH median pay: RN $97,550, NP $132,300. Public MSN-NP
+//   programs cost about $28,000–$37,000 in tuition and fees; we use $35,000.
+//   IT help desk: finish a bachelor's (2 more years at public in-state tuition, $11,950 a year, College Board 2025-26,
+//   plus fees and books ≈ $30,000) and move up to network and computer systems administrator. BLS OOH median pay:
+//   computer user support specialists $61,860, network and computer systems administrators $99,130.
+window.EXAM_DEGREES = {
+  teach: { at: 3, what: "a master's degree",
+    options: [
+      { key: "no", label: "Stay in the bachelor's lane.", phases: [], invest: 0,
+        note: "No tuition, but you stay on the lowest pay lane for your whole career." },
+      { key: "ma", label: "Get a master's degree (Lane 2) and invest the raise.", phases: [{ from: 0, to: 2, cost: 44640, mult: 123917 / 118638 }], invest: 1,
+        note: "Tuition comes out of your investing for 2 years. After that you earn about 4.5% more every year. With a small raise, an expensive degree takes many years to pay for itself." },
+      { key: "maspend", label: "Get a master's degree (Lane 2) and spend the raise.", phases: [{ from: 0, to: 2, cost: 44640, mult: 123917 / 118638 }], invest: 0,
+        note: "Lifestyle creep: you paid the tuition, but none of the raise goes to your future." },
+      { key: "ma30", label: "Get a master's, then a second master's or 30 more credits (Lane 4), and invest the raises.", phases: [{ from: 0, to: 2, cost: 44640, mult: 123917 / 118638 }, { from: 2, to: 5, cost: 18000, mult: 129195 / 118638 }], invest: 1,
+        note: "More tuition, but you end up about 9% higher on the pay schedule for the rest of your career." },
+    ] },
+  nurse: { at: 3, what: "a master's degree to become a nurse practitioner",
+    options: [
+      { key: "no", label: "Stay a registered nurse.", phases: [], invest: 0, note: "No tuition and no extra classes on top of your shifts." },
+      { key: "np", label: "Become a nurse practitioner and invest the raise.", phases: [{ from: 0, to: 3, cost: 35000, mult: 132300 / 97550 }], invest: 1,
+        note: "Three years of classes while you work, then about 36% more pay for the rest of your career." },
+      { key: "nphalf", label: "Become a nurse practitioner and invest half the raise.", phases: [{ from: 0, to: 3, cost: 35000, mult: 132300 / 97550 }], invest: 0.5,
+        note: "A balance: a nicer life now and more money later." },
+      { key: "npspend", label: "Become a nurse practitioner and spend the raise.", phases: [{ from: 0, to: 3, cost: 35000, mult: 132300 / 97550 }], invest: 0,
+        note: "Lifestyle creep: you paid the tuition, but none of the raise goes to your future." },
+    ] },
+  it: { at: 2, what: "a bachelor's degree in IT",
+    options: [
+      { key: "no", label: "Stay on the help desk.", phases: [], invest: 0, note: "No tuition, but your pay grows only with experience." },
+      { key: "ba", label: "Finish a bachelor's, move up to systems administrator, and invest the raise.", phases: [{ from: 0, to: 3, cost: 30000, mult: 99130 / 61860 }], invest: 1,
+        note: "Three years of classes while you work, then about 60% more pay." },
+      { key: "bahalf", label: "Finish a bachelor's, move up, and invest half the raise.", phases: [{ from: 0, to: 3, cost: 30000, mult: 99130 / 61860 }], invest: 0.5,
+        note: "A balance: a nicer life now and more money later." },
+      { key: "baspend", label: "Finish a bachelor's, move up, and spend the raise.", phases: [{ from: 0, to: 3, cost: 30000, mult: 99130 / 61860 }], invest: 0,
+        note: "Lifestyle creep: you paid the tuition, but none of the raise goes to your future." },
+    ] },
+};
+// Medical residency (doctors): 3 years after medical school, before your first doctor paycheck. Average resident pay,
+// AAMC Survey of Resident/Fellow Stipends and Benefits 2025: year 1 $68,166, year 2 $70,499, year 3 $73,301.
+window.EXAM_RESIDENCY = { years: 3, pay: [68166, 70499, 73301] };
+
 // Careers students choose at the start.
 //   wage   = starting hourly pay at 18 (used in Chapter 1)
 //   path   = training path (above), which sets the student debt
@@ -873,6 +921,33 @@ window.EXAM_CHOICES = [
         note: "A balanced choice: some fun now, more money later." },
       { key: "spend", label: "Spend it all.", eff: () => 0,
         note: "Lifestyle creep: your spending grew, but your future didn't." },
+    ] },
+  { id: "lc_degree", after: "s7", emoji: "🎓", title: "Go back to school?", degree: true,
+    edelman: 'Edelman says to spend on education only when the raise it brings is worth more than what it costs.',
+    ramsey: 'Ramsey says to cash-flow school (pay as you go) instead of taking on new student loans.',
+    ask: (L) => {
+      const d = L.deg; if (!d) return "";
+      const x = d.g === "teach"
+        ? `Teachers are paid by <strong>lane</strong> (your education) and <strong>step</strong> (your years). In the Chicago Teachers Union contract, Lane 1 is a bachelor's, Lane 2 a master's, Lane 3 a master's + 15 credits, Lane 4 a master's + 30, Lane 5 a master's + 45, and Lane 6 a doctorate. Most Chicago teachers have a master's. A master's in education costs about <strong>${L.m(44640)}</strong> on average, but prices vary a lot, and some districts help pay. (Your TRS pension counts your pay only up to a cap, so a higher lane may not raise your pension.)`
+        : d.g === "nurse"
+          ? `Nurse practitioners can diagnose patients and write prescriptions. The national median pay is <strong>${L.m(132300)}</strong> a year, compared with <strong>${L.m(97550)}</strong> for registered nurses (BLS). A master's (MSN) program at a public university costs about <strong>${L.m(35000)}</strong>, and many hospitals help pay tuition.`
+          : `Network and computer systems administrators earn a national median of <strong>${L.m(99130)}</strong> a year, compared with <strong>${L.m(61860)}</strong> for help desk workers (BLS). Finishing a bachelor's costs about <strong>${L.m(30000)}</strong> at a public university, and some employers help pay.`;
+      return `At age ${d.age} you could go back to school part time for <strong>${d.D.what}</strong> while you keep working. ${x} Tuition comes out of what you'd invest while you're in school. What do you do?`;
+    },
+    optionsFor: (L) => (L.deg ? L.deg.D.options.map((o) => ({ key: o.key, label: o.label, note: o.note, eff: (L2) => (L2.deg ? L2.deg.effOf(o) : 0) })) : null),
+    options: [{ key: "no", label: "Don't go back to school.", eff: () => 0, note: "Nothing changes." }] },
+  { id: "lc_resident", after: "s7", emoji: "🩺", title: "Residency: your first doctor paycheck", resident: true,
+    ask: (L) => {
+      const r = window.EXAM_RESIDENCY, a = L.start - r.years;
+      return `After medical school, new doctors train as <strong>residents</strong> for at least ${r.years} years (ages ${a} to ${L.start}) before they earn full doctor pay. Residents often work 80 hours a week. The average resident earns <strong>${L.m(r.pay[0])}</strong> the first year, rising to <strong>${L.m(r.pay[r.years - 1])}</strong> by year ${r.years} (AAMC), or about <strong>${L.m(r.pay[0] * 0.72 / 12)} a month</strong> after taxes. In this simulation your student loan payments start when residency ends. Your hospital has a 403(b) retirement plan. What do you do?`;
+    },
+    options: [
+      { key: "ten", label: "Invest 10% of my resident pay.", eff: (L) => L.residentFV(0.10),
+        note: "Money invested in your 20s has the most years to grow, even if the paychecks are small." },
+      { key: "five", label: "Invest 5% of my resident pay.", eff: (L) => L.residentFV(0.05),
+        note: "A start. Even a little invested early grows a lot by retirement." },
+      { key: "none", label: "Spend it all. Money is tight, and real pay starts soon.", eff: () => 0,
+        note: (L) => `Your investing starts at ${L.start} instead of ${L.start - 3}, so those 3 years of growth are gone.` },
     ] },
   { id: "lc_layoff", after: "i3", emoji: "📦", title: "Will you lose your job?",
     buffett: '“Rule No. 1: Never lose money. Rule No. 2: Never forget rule No. 1.”',
