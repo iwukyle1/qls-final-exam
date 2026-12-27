@@ -672,6 +672,34 @@ const BONUS_OPTS = (() => {
   }));
   return out;
 })();
+// money check-ins at 30, 40, and 50: where you stand (take-home pay, debt, net worth so far), then a chance to
+// change how much of your take-home pay you save and invest from that age on
+const checkInCard = (A) => ({ id: "lc_check" + A, after: "s7", emoji: "🧭", title: `Money check-in at ${A}`, checkAge: A,
+  buffett: "Buffett kept living in the house he bought in 1958 and invested the rest. Spend less than you earn, and invest the difference.",
+  edelman: "Edelman says to raise your savings every time you get a raise, so you never miss the money.",
+  ramsey: "Ramsey says that once you're debt-free (except the house), invest 15% of your income for retirement.",
+  orman: "Orman says to check your money at least once a year and to save more as your income grows.",
+  ask: (L) => {
+    const P = L.payAll(A), W = L.wantsAt(A), D = L.debtAt(A), nw = window.examNwAt ? window.examNwAt(A) : 0, sh = L.th(A) > 0 ? Math.round(100 * L.Sat(A) / L.th(A)) : 0;
+    const dl = [D.loan > 0.5 ? `student loans ${L.m(D.loan)}` : "", D.car > 0.5 ? `car loans ${L.m(D.car)}` : "", D.mort > 0.5 ? `mortgage ${L.m(D.mort)}` : ""].filter(Boolean);
+    return `You're ${A}. Here's where you stand:<ul class="check-in">`
+      + `<li>💵 <strong>Take-home pay:</strong> ${L.m(P.pay)} a month${P.wed ? (P.spHome ? " (your spouse is home with the kids)" : `, plus your spouse's ${L.m(P.spPay || 0)}`) : ""}</li>`
+      + `<li>💳 <strong>Debt:</strong> ${dl.length ? `${L.m(D.total)} (${dl.join(", ")})` : "none! 🎉"}${D.loan <= 0.5 && L.loanFreeAge <= A && L.loanFreeAge > L.start ? ` · student loans paid off at ${Math.round(L.loanFreeAge)}` : ""}</li>`
+      + `<li>📈 <strong>Net worth so far:</strong> about ${L.m(nw)} (what you own minus what you owe)</li>`
+      + `<li>🏦 <strong>Saving and investing:</strong> about ${sh}% of your take-home pay</li>`
+      + `<li>🎉 <strong>Wants</strong> (eating out, subscriptions, fun): about ${L.m(W)} a month</li></ul>`
+      + `Do you want to change how much of your take-home pay you save and invest from now on? `
+      + `<span class="muted small">Saving more comes out of your <strong>wants</strong>. Your rent or house payment, car payment, and loan payments stay the same: they're bills you have to pay.${W < 0.1 * P.pay ? ` You only spend about ${L.m(W)} a month on wants, so that's the most you can move to savings right now.` : ""}</span>`;
+  },
+  options: [
+    { key: "keep", label: "Keep my plan the same.", eff: () => 0, note: "Steady wins: your plan keeps working, and your pay still grows with raises." },
+    { key: "up5", label: "Save 5% more of my take-home pay from now on (out of my wants).", eff: (L) => L.gsum((age) => Math.min(0.05 * L.payNow(age), L.wantsAt(age)), A, L.R),
+      note: "A little less to spend each month, a lot more on Retirement Day. Raising your savings when your pay goes up makes it easy." },
+    { key: "up10", label: "Save 10% more of my take-home pay from now on (out of my wants).", eff: (L) => L.gsum((age) => Math.min(0.1 * L.payNow(age), L.wantsAt(age)), A, L.R),
+      note: "A big step toward multimillionaire. You live on less than you could, and your money does more of the work." },
+    { key: "down5", label: "Save 5% less and enjoy more now.", eff: (L) => -Math.min(0.05, L.th(A) > 0 ? L.Sat(A) / L.th(A) : 0) * L.gsum((age) => L.payNow(age), A, L.R),
+      note: "More fun now, but every dollar you don't invest at this age would have grown for years. Retirement Day goes down." },
+  ] });
 window.EXAM_CHOICES = [
   { id: "lc_vacation", after: "s1", emoji: "🏖️", title: "Vacations", vacation: true, setup: true, // asked in setup (before the budget), not as a Day 1 step
     ramsey: 'Ramsey says to pay cash for vacations by saving up for them ahead of time, never with a credit card.',
@@ -940,6 +968,7 @@ window.EXAM_CHOICES = [
       { key: "none", label: "No life insurance.", eff: () => 0,
         note: "It costs nothing, but if anyone depends on your income, they'd be left with nothing." },
     ] },
+  checkInCard(30), checkInCard(40), checkInCard(50),
   { id: "lc_raise", after: "s7", emoji: "💼", title: "You got a promotion!",
     buffett: 'Even as a billionaire, Buffett kept living simply. Spending less than you earn is how wealth grows.',
     edelman: 'Edelman says to raise how much you save every time your pay goes up.',
