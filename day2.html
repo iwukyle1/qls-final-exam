@@ -25,7 +25,14 @@
     <p class="goal-line">🍀 <strong>Best wishes on your final exam!</strong></p>
     <p class="lang-row"><button type="button" class="btn ghost small-btn" data-lang-toggle>🌐 Español</button> <span class="muted small" data-lang-note></span></p>
     <p id="wizProgress" class="wiz-progress" aria-live="polite">Step 1 of 5</p>
-    <div class="wiz-step" id="wizStep1" data-step="1">
+    <div class="wiz-step" id="wizStep0" data-step="0">
+    <h3>Step 1: Your student ID and period <button type="button" class="speak-btn no-print" data-speak="wizStep0" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
+    <div class="name-field">
+      <label>Student ID number <input id="idIn" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Your student ID"></label>
+      <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    </div>
+    </div>
+    <div class="wiz-step" id="wizStep1" data-step="1" hidden>
     <h3>Step 1: Read the rules <button type="button" class="speak-btn no-print" data-speak="wizStep1" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
     <p class="muted small">You must accept the rules to take the final.</p>
     <div class="rules-box">
@@ -43,7 +50,7 @@
     </div>
     <div class="wiz-step" id="wizStep2" data-step="2" hidden>
     <h3>Step 2: IEP / 504 accommodations <button type="button" class="speak-btn no-print" data-speak="wizStep2" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
-    <p class="muted small">Only for students with an IEP or 504 plan. Your teacher types a code to set them up. Everyone else can skip to Step 3.<span id="accWait"> Check the box in Step 1 first.</span></p>
+    <p class="muted small">Only for students with an IEP or 504 plan. Your teacher types a code to set them up. Everyone else can click Next.<span id="accWait"> Accept the rules first.</span></p>
     <div class="acc-panel no-print" id="accPanel" hidden>
       <p class="acc-title">♿ Accommodations (IEP / 504) — teacher only</p>
       <p class="muted small">Every student can use the 🔊 read-aloud buttons, the text-size button, the calculator, and the 📐 formula sheet. The settings below are for students with an IEP or 504 plan. The teacher must type the accommodations code to change them.</p>
@@ -94,10 +101,6 @@
     </div>
     <div class="wiz-step" id="wizStep5" data-step="5" hidden>
     <h3>Step 5: Get ready to start <button type="button" class="speak-btn no-print" data-speak="wizStep5" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
-    <div class="name-field">
-      <label>Student ID number <input id="idIn" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Your student ID"></label>
-      <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
-    </div>
     <div class="ready-box">
       <p><strong>🧹 Before you start, close everything else:</strong></p>
       <ul>
@@ -368,9 +371,9 @@
 <script src="data.js?v=2"></script>
 <script src="ooh.js?v=1"></script>
 <script src="calc.js?v=4"></script>
-<script src="questions.js?v=122"></script>
+<script src="questions.js?v=123"></script>
 <script src="questions-day2.js?v=10"></script>
-<script src="app.js?v=222"></script>
+<script src="app.js?v=223"></script>
 <script src="terms.js?v=1"></script>
 </body>
 </html>
