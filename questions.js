@@ -644,6 +644,34 @@ window.EXAM_RETIRE = {
     2008: -36.55, 2009: 25.94, 2010: 14.82, 2011: 2.10, 2012: 15.89, 2013: 32.15, 2014: 13.52, 2015: 1.38, 2016: 11.77, 2017: 21.61,
     2018: -4.23, 2019: 31.21, 2020: 18.02, 2021: 28.47, 2022: -18.04, 2023: 26.06, 2024: 24.88, 2025: 17.78 },
 };
+// the bonus card: each half of the bonus can be invested, used to pay down student loans, put in the emergency fund
+// (money market, about 4%), put in savings for a big purchase (high-yield savings, about 3.5%), or spent.
+// The value of each half on Retirement Day (for 2,500 in today's dollars at age start + 2):
+const BONUS_PARTS = {
+  invest: { half: "invest half", all: "Invest all of it.", val: (L) => L.lump(2500, L.start + 2),
+    why: "invested money grows the most over the long run" },
+  loans: { half: "use half to pay down my student loans", all: "Use all of it to pay down my student loans.", loans: true,
+    val: (L) => { const a = L.start + 2, r = (L.loanRate || 0) / 100 / 12, yrs = Math.max(0, L.paid - a); return L.at(2500, a) * Math.pow(1 + r, 12 * yrs) * L.grow(L.R - Math.max(a, L.paid)); },
+    why: "paying extra on your loans is a sure return equal to your loan's interest rate, and you're debt-free sooner" },
+  ef: { half: "put half in my emergency fund", all: "Put all of it in my emergency fund.", val: (L) => L.at(2500, L.start + 2) * Math.pow(1.04, L.R - L.start - 2),
+    why: "an emergency fund is a safe cushion, but a money market account earns only about 4%" },
+  big: { half: "put half in my savings for a big purchase", all: "Put all of it in my savings for a big purchase (like a house down payment).", val: (L) => L.at(2500, L.start + 2) * Math.pow(1.035, L.R - L.start - 2),
+    why: "saving for a big purchase gets you to a down payment sooner, but a high-yield savings account earns only about 3.5%" },
+  spend: { half: "treat myself with half", all: "Spend it on a vacation and new clothes.", val: () => 0,
+    why: "spending is fun now, but that money is gone for good" },
+};
+const BONUS_KEYS = { "invest+invest": "invest", "invest+spend": "half", "invest+loans": "loans", "invest+ef": "efhalf", "ef+ef": "efall", "big+big": "bigall", "spend+spend": "spend" };
+const BONUS_OPTS = (() => {
+  const ks = ["invest", "loans", "ef", "big", "spend"], out = [];
+  ks.forEach((a, i) => ks.slice(i).forEach((b) => {
+    const A = BONUS_PARTS[a], B = BONUS_PARTS[b], key = BONUS_KEYS[a + "+" + b] || a + "_" + b;
+    const cap = (t) => t[0].toUpperCase() + t.slice(1);
+    const label = a === b ? A.all : `${cap(A.half)} and ${B.half.replace(/^(invest|use|put|treat myself with) half/, (m) => m.replace(/half$/, "the other half"))}.`;
+    const note = a === b ? cap(A.why) + "." : `${cap(A.why)}, and ${B.why}.`;
+    out.push({ key, label, loans: !!(A.loans || B.loans), eff: (L) => A.val(L) + B.val(L), note });
+  }));
+  return out;
+})();
 window.EXAM_CHOICES = [
   { id: "lc_vacation", after: "s1", emoji: "🏖️", title: "Vacations", vacation: true, setup: true, // asked in setup (before the budget), not as a Day 1 step
     ramsey: 'Ramsey says to pay cash for vacations by saving up for them ahead of time, never with a credit card.',
@@ -798,14 +826,8 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to use extra money to finish your current Baby Step, like paying off debt or building your emergency fund.',
     orman: 'Orman says to use extra money to build your emergency fund and pay off credit cards before spending it.',
     ask: (L) => `At age ${L.start + 2}, your boss hands you a <strong>${L.m(L.at(5000, L.start + 2))} bonus</strong> after taxes. What do you do?`,
-    options: [
-      { key: "invest", label: "Invest all of it.", eff: (L) => L.lump(5000, L.start + 2),
-        note: "One bonus, left alone to grow, turns into a lot of money by retirement." },
-      { key: "half", label: "Invest half and treat myself with half.", eff: (L) => L.lump(2500, L.start + 2),
-        note: "A balanced choice. You enjoy some of it now and let the rest grow." },
-      { key: "spend", label: "Spend it on a vacation and new clothes.", eff: () => 0,
-        note: "Fun now, but the money is gone for good." },
-    ] },
+    options: BONUS_OPTS,
+    optionsFor(L) { return this.options.filter((o) => !o.loans || L.paid > L.start + 2); } }, // no loans left to pay down: no loan options
   { id: "lc_bill", after: "c1", emoji: "🚑", title: "Surprise! A big bill",
     buffett: 'Buffett said that if he borrowed money at 18% or 20%, he’d go broke.',
     edelman: 'Edelman warns that high-interest credit card debt should be avoided or paid off first.',
