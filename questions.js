@@ -300,7 +300,7 @@ window.EXAM_FINANCE = function (c) {
 // rest in proportion to their size. Never more than the budget can hold after the loan, savings, and emergency fund.
 window.EXAM_NEEDS_SHARE = 0.5;
 window.EXAM_NEEDS = (take, B, room) => {
-  const keys = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], sum = (o) => keys.reduce((t, k) => t + (o[k] || 0), 0);
+  const keys = ["rent", "food", "transport", "insurance", "renters", "phone", "health", "clothes", "yearly"], sum = (o) => keys.reduce((t, k) => t + (o[k] || 0), 0);
   let target = Math.round(take * window.EXAM_NEEDS_SHARE); if (room != null) target = Math.min(target, Math.floor(room));
   const add = target - sum(B); if (add <= 0) return { ...B };
   const other = keys.slice(1), oSum = other.reduce((t, k) => t + (B[k] || 0), 0), out = { ...B };
@@ -313,8 +313,8 @@ window.EXAM_NEEDS = (take, B, room) => {
 //   rent: half of a typical Chicago 2-bedroom (about $1,870–$2,070 a month in 2026) plus utilities
 //   food: the USDA Low-Cost Food Plan for an adult 19–50 (about $335–$397 a month in May 2026)
 //   transport: gas, upkeep, and some bus or train fares (about $220 a month)
-//   insurance: minimum car insurance for a 20-year-old in Illinois (about $130 a month) plus renters insurance
-//     (about $14 a month, the NAIC average via the Insurance Information Institute, 2026), rounded to $145.
+//   insurance: car insurance, about $130 a month (minimum coverage for a young driver in Illinois). Its own line.
+//   renters: renters insurance, its own line (see below). Living with your parents, you don't need it.
 //     Homeowners insurance is part of the cost of owning a home in the housing choice.
 //   phone: a phone plan plus home internet, about $150 a month (2026: a single phone line costs about $50 to $90 a month,
 //     J.D. Power; home internet averages about $81 a month, BroadbandNow)
@@ -325,7 +325,7 @@ window.EXAM_NEEDS = (take, B, room) => {
 //   noCarTransport: a CTA/Pace 30-day pass ($85 in 2026, up from $75) plus 2 rideshares a month for trips transit can't
 //     cover (about $20 each) = $125
 //   renters: renters insurance, about $15 a month (MoneyGeek 2026 national average; Bankrate/III about $14)
-window.EXAM_BUDGET_RULES = { noCarTransport: 125, renters: 15, rent: 1100, food: 400, transport: 220, insurance: 145, phone: 150, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
+window.EXAM_BUDGET_RULES = { noCarTransport: 125, renters: 15, rent: 1100, food: 400, transport: 220, insurance: 130, phone: 150, health: 136, clothes: 120, yearly: 80, saveShare: 0.10, efShare: 0.05 }; // saveShare: the savings goal (students may save less, even $0, with a warning) // health: out-of-pocket care (CMS 2024 average)
 //   clothes: clothes, shoes, haircuts, toiletries, and laundry. Households under 25 spend about $2,190 a year on apparel and
 //     personal care ($1,541 + $647, BLS Consumer Expenditure Survey 2024), about $180 a month; $120 is a basic amount for one person.
 //   yearly: costs that come once a year, saved a little each month: gifts for family and friends (about $628 a person for
@@ -423,10 +423,13 @@ window.EXAM_SECTIONS = [
       ramsey: "Make a zero-based budget: give every dollar a job before the month starts. Cover the four walls first (food, housing, utilities, and transportation), build a starter emergency fund, then attack your debt.",
       orman: "Needs come before wants. Build an emergency fund big enough to cover about 8 months of living costs, and never carry a credit card balance you can't pay off.", goal: "A budget that pays your loans and still saves for the future is the plan that gets you to multimillionaire. Wants get less for now.", big: true,
       gen(R) {
-        const F = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
+        const F0 = R.fin, B0 = window.EXAM_BUDGET_RULES, D = window.EXAM_DATA || {}, K = Number(D.cpiFactor) > 0 ? Number(D.cpiFactor) : 1;
+        // the health plan (picked before the budget) sets your premium: a cheaper plan leaves more take-home pay
+        const HP = R.hplan || null, premOff = HP ? Math.round(HP.premDiff * 100) / 100 : 0;
+        const F = Object.assign({}, F0, { takeHome: Math.round((F0.takeHome + premOff) * 100) / 100 });
         const saveGoal = Math.ceil(F.takeHome * B0.saveShare), saveMin = 0; const efMin = Math.ceil(F.takeHome * (B0.efShare || 0.05));
         // needs grow with inflation; if the take-home pay can't cover them, scale them down so the budget can balance
-        const keys = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
+        const keys = ["rent", "food", "transport", "insurance", "renters", "phone", "health", "clothes", "yearly"], need0 = keys.reduce((t, k) => t + B0[k] * K * (k === "rent" ? R.rentF || 1 : R.goodsF || 1), 0);
         const room = F.takeHome - F.payment - saveGoal - efMin, scale = Math.min(1, room / need0), tight = scale < 1;
         // no car of your own yet (the student picked a later age, or never): transit + rideshares, and renters insurance only
         const noCar = !!(R.car && R.car.noCar);
@@ -437,30 +440,33 @@ window.EXAM_SECTIONS = [
         const nicer = B.rent > rent0;
         // no car of your own yet: transit + rideshares and renters insurance only, so the budget really costs less
         // (rounded to $5 since these lines are small); the other needs stay the same as with a car
-        if (noCar) ["transport", "insurance"].forEach((k) => { const x = (k === "transport" ? B0.noCarTransport || 125 : B0.renters || 15) * K * scale * (R.goodsF || 1); B[k] = Math.round(x / 5) * 5; });
+        if (noCar) { B.transport = Math.round((B0.noCarTransport || 125) * K * scale * (R.goodsF || 1) / 5) * 5; B.insurance = 0; }
+        B.renters = Math.round((B0.renters || 15) * K * scale * (R.goodsF || 1) / 5) * 5; // renters insurance: a small line, rounded to $5
         // where you live sets the rent line (Day 1 asks before the budget): your share of an apartment, your own 1-bedroom
         // (the city's typical rent plus utilities), or what you pay your parents while you live at home
         // (the housing card's rent plus utilities; a shared apartment on a very tight budget keeps the cheaper rent with more roommates)
         const H = R.home, rentOut = !H ? B.rent : H.single ? Math.ceil((H.rent1 + H.util) / 10) * 10 : tight ? B.rent : Math.ceil(((H.share || 0) + H.util) / 10) * 10;
         let rentNote = H ? (H.single ? "your own 1-bedroom, plus utilities" : "your share of an apartment with roommates, plus utilities") : "";
         B.rent = rentOut;
-        if (H && H.atHome) { B.rent = Math.round(H.parents / 10) * 10; rentNote = "what you pay your parents while you live at home"; }
+        if (H && H.atHome) { B.rent = Math.round(H.parents / 10) * 10; rentNote = "what you pay your parents while you live at home"; B.renters = 0; } // your parents' homeowners insurance covers your things
+        // your health plan's typical copays and prescriptions (an HMO costs less, a high-deductible plan more)
+        const health0 = B.health; if (HP) B.health = Math.round(B.health * HP.oopF / 5) * 5;
         const homeSave = H && H.invest ? Math.max(0, rentOut - B.rent) : 0;
         // a first car when you start work: the car payment (loan or lease) goes in the transportation line with gas and upkeep
         const carPay = !noCar && R.car && R.car.pay > 0 ? Math.round(R.car.pay * 100) / 100 : 0;
         if (carPay) B.transport = Math.round((B.transport + carPay) * 100) / 100;
         return {
-          prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong> (after taxes and ${R.money(F.health.total)} for health &amp; dental insurance). Follow all 4 rules:
+          prompt: `<strong>Build your monthly budget.</strong> Take-home pay: <strong>${R.money(F.takeHome)}</strong> (after taxes and ${R.money(F0.health.total - premOff)} for ${HP ? `your ${HP.name}` : "health"} &amp; dental insurance). Follow all 4 rules:
             <ol class="bud-rules">
               <li><strong>Use every dollar:</strong> the total is exactly ${R.money(F.takeHome)}.</li>
               <li><strong>Loan:</strong> at least ${R.money(F.payment)}. Extra is OK!</li>
-              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}${rentNote ? ` (${rentNote})` : ""}, food at least ${R.money(B.food)}, ${noCar ? `transportation (a public transit pass and rideshares${R.car.never ? ", since you won't own a car" : `, until you get your first car at ${R.car.age}`}) at least ${R.money(B.transport)}, renters insurance at least ${R.money(B.insurance)}` : `transportation (${carPay ? `your ${R.money(carPay)} car payment for your ${R.car.payName}, plus gas and upkeep` : "gas, upkeep, fares"}) at least ${R.money(B.transport)}, car &amp; renters insurance at least ${R.money(B.insurance)}`}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits) at least ${R.money(B.health)}, clothes &amp; personal care (haircuts, toiletries, laundry) at least ${R.money(B.clothes)}, and once-a-year costs saved monthly (gifts &amp; holidays, car registration, a new phone) at least ${R.money(B.yearly)}.${tight ? `<br><span class="bud-warn">⚠️ <strong>You can't afford the real cost of living in ${R.city || "Chicago, IL"} with this job.</strong> Your needs are cut to fit your pay: more roommates, the bus, and no extras.</span>` : H && !tight ? ` <em>(Real costs in ${R.city || "Chicago, IL"}. Your rent comes from where you chose to live${carPay ? ", and your transportation includes your car payment" : ""}.)</em>` : nicer ? ` <em>(Real costs in ${R.city || "Chicago, IL"} for your pay: needs come to about half of your take-home pay, the 50/30/20 guide. The more you earn, the nicer the place you can afford.)</em>` : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
+              <li><strong>Needs:</strong> rent at least ${R.money(B.rent)}${rentNote ? ` (${rentNote})` : ""}, food at least ${R.money(B.food)}, ${noCar ? `transportation (a public transit pass and rideshares${R.car.never ? ", since you won't own a car" : `, until you get your first car at ${R.car.age}`}) at least ${R.money(B.transport)}, no car insurance yet` : `transportation (${carPay ? `your ${R.money(carPay)} car payment for your ${R.car.payName}, plus gas and upkeep` : "gas, upkeep, fares"}) at least ${R.money(B.transport)}, car insurance at least ${R.money(B.insurance)}`}, ${B.renters ? `renters insurance at least ${R.money(B.renters)}` : "no renters insurance (your parents' homeowners insurance covers your things)"}, phone &amp; internet at least ${R.money(B.phone)}, health &amp; dental care (copays, prescriptions, dentist visits${HP ? ` with your ${HP.name}` : ""}) at least ${R.money(B.health)}, clothes &amp; personal care (haircuts, toiletries, laundry) at least ${R.money(B.clothes)}, and once-a-year costs saved monthly (gifts &amp; holidays, car registration, a new phone) at least ${R.money(B.yearly)}.${tight ? `<br><span class="bud-warn">⚠️ <strong>You can't afford the real cost of living in ${R.city || "Chicago, IL"} with this job.</strong> Your needs are cut to fit your pay: more roommates, the bus, and no extras.</span>` : H && !tight ? ` <em>(Real costs in ${R.city || "Chicago, IL"}. Your rent comes from where you chose to live${carPay ? ", and your transportation includes your car payment" : ""}.)</em>` : nicer ? ` <em>(Real costs in ${R.city || "Chicago, IL"} for your pay: needs come to about half of your take-home pay, the 50/30/20 guide. The more you earn, the nicer the place you can afford.)</em>` : ` <em>(Real costs in ${R.city || "Chicago, IL"}, sharing a 2-bedroom.)</em>`}</li>
               <li><strong>Save:</strong> ${homeSave ? `you chose to invest the rent you save by living at home, so savings &amp; investing must be at least ${R.money(homeSave)}. ` : ""}your emergency fund at least ${R.money(efMin)} (5%). For savings &amp; investing, aim for at least ${R.money(saveGoal)} (10%). You can save less, even $0, but saving less than 10% means you're living above your means. You can also save for a big purchase, like a house down payment or a car; it counts toward your 10%.</li>
             </ol>
             <p class="small">🎉 <strong>Wants:</strong> your eating out &amp; drinks line has to cover the meals and drinks out you picked, and your subscriptions line has to cover the subscriptions you picked, and your entertainment &amp; hobbies line has to cover the events and vacations you picked. Beyond that, how much you spend on entertainment &amp; hobbies is up to you.</p>
             <p class="small">🧭 <strong>This budget is your plan for life.</strong> Your loan payment, savings &amp; investing, emergency fund, and living costs (needs + wants) are used in all of your Retirement Day numbers. Paying extra on your loan gets you debt-free sooner. Once your emergency fund is full, that money gets invested.</p>`,
-          takeHome: F.takeHome, payment: F.payment, debt: F.debt, rate: F.rate, saveMin, saveGoal, efMin, rentOut, rentNote, homeSave, carPay, carName: carPay ? R.car.payName : "",
-          mins: { rent: B.rent, food: B.food, transport: B.transport, insurance: B.insurance, phone: B.phone, health: B.health, clothes: B.clothes, yearly: B.yearly },
+          takeHome: F.takeHome, hpKey: HP ? HP.key : "", hpPrem: premOff, hpCare: HP ? health0 - B.health : 0, hpBase: health0, payment: F.payment, debt: F.debt, rate: F.rate, saveMin, saveGoal, efMin, rentOut, rentNote, homeSave, carPay, carName: carPay ? R.car.payName : "",
+          mins: { rent: B.rent, food: B.food, transport: B.transport, insurance: B.insurance, renters: B.renters, phone: B.phone, health: B.health, clothes: B.clothes, yearly: B.yearly },
         };
       } },
 
@@ -850,7 +856,7 @@ window.EXAM_CHOICES = [
     ramsey: 'Ramsey says to pay cash for a reliable used car, never lease, and avoid car loans.',
     orman: 'Orman says not to lease. Buy a car you can afford and drive it for many years.',
     ask: (L) => `At age ${L.carStart} you get your first car of your own. What will you do for this car? (When your lease ends, or this car gets old, you'll choose your next car.)${L.carRun > 0 ? ` (Besides the car payment, gas, upkeep, and car insurance cost about ${L.m(L.carRunAt(L.carStart))} a month more than the transit and rideshares you've been paying for, so that comes out of what you invest.)` : ""}` + (L.carAtStart ? `<br><span class="muted small">🧾 You get this car when you start work, so it goes in your <strong>first budget</strong>: a loan or lease payment is added to your budget's transportation line (with gas and upkeep).${L.carPay0 > 0 ? ` Right now that's <strong>${L.m(L.carPay0)} a month</strong> for your ${L.carPay0Name}.` : ""}</span>` : L.carBudget ? L.carBudget(L.carStart) : ""),
-    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.carStart))} a month and lasts 3 years. A new car is a 6-year loan, then 4 years with no payment, and you keep it 10 years. A used car is a 5-year loan, then 3 years with no payment, and you keep it 8 years. Then you choose your next car: which one, new, used, or lease, and cash or a loan. Every car payment comes out of what you invest. ${L.carRun > 0 ? "Until your first car, your budget paid for transit and rideshares. Gas, upkeep, and car insurance cost more, so the difference comes out of what you invest too (rising 3% a year)." : "Your budget's transportation line pays for gas and upkeep."}${L.fam.married ? ` Once you're married, your spouse needs a car too: they pick their own car at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.carStart) : ""}`,
+    story: (L) => `Payments are U.S. averages (Experian, updated with Federal Reserve car-loan rates and car prices${L.data.cars && L.data.cars.asOf ? `, ${L.monthName(L.data.cars.asOf)}` : ""}). Car prices go up about 3% a year, so every car you get costs more than the last one. Your payment is set when you get each car and stays the same until it's paid off. A lease starts at about ${L.m(L.carPayAt("lease", L.carStart))} a month and lasts 3 years. You keep a new car 10 years and a used car 8 years. If you take a loan, you choose 4, 5 or 6 years of payments, then you drive it with no payment until it's time for your next car. Then you choose your next car: which one, new, used, or lease, and cash or a loan. Every car payment comes out of what you invest. ${L.carRun > 0 ? "Until your first car, your budget paid for transit and rideshares. Gas, upkeep, and car insurance cost more, so the difference comes out of what you invest too (rising 3% a year)." : "Your budget's transportation line pays for gas and upkeep."}${L.fam.married ? ` Once you're married, your spouse needs a car too: they pick their own car at your wedding, and you split the cost of both cars.` : ""}${L.carBudget ? L.carBudget(L.carStart) : ""}`,
     options: [
       { key: "lease", label: (L) => L.carDesc("lease"), eff: (L) => -L.carCost("lease", 2),
         note: "With a lease you never stop paying, never own the car, and have nothing to trade in." },
