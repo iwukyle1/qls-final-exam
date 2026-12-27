@@ -672,6 +672,27 @@ const BONUS_OPTS = (() => {
   }));
   return out;
 })();
+// where the extra savings comes from at a check-in (a select stores the number)
+const CUT_CATS = { 1: ["eat", "eating out, drinks, and delivery"], 2: ["subs", "subscriptions"], 3: ["extra", "shopping, pets, and extras"], 4: ["fun", "entertainment, hobbies, concerts, and games"], 5: ["mix", "a little from each of my wants"] };
+const cutKey = (L, A) => { const n = Number((window.examChoices ? window.examChoices() : {})["cut" + A]); return CUT_CATS[n] ? CUT_CATS[n][0] : "mix"; };
+// the "what will you cut back on?" picker and what you'd give up, on a check-in card (only when saving more)
+const cutBox = (L, A, P, W) => {
+  const ch = window.examChoices ? window.examChoices() : {}, pick = ch["lc_check" + A], lock = window.examLocked && window.examLocked("lc_check" + A);
+  if (!/^up/.test(pick || "")) return "";
+  const pct = pick === "up10" ? 0.1 : 0.05, want = pct * P.pay, n = Number(ch["cut" + A]), k = CUT_CATS[n] ? CUT_CATS[n][0] : null;
+  const cats = [1, 2, 3, 4, 5].map((j) => { const [kk, nm] = CUT_CATS[j], amt = L.wantAt(kk, A); return `<option value="${j}"${n === j ? " selected" : ""}${kk !== "mix" && amt < 1 ? " disabled" : ""}>${nm[0].toUpperCase() + nm.slice(1)} (you spend about ${L.m(amt)} a month)</option>`; }).join("");
+  let what = "";
+  if (k) {
+    const have = L.wantAt(k, A), cut = Math.min(want, have), meal = (window.examMeal ? window.examMeal() : 20) * Math.pow(1.03, Math.max(0, A - 18));
+    const spec = k === "eat" ? `That's about <strong>${Math.max(1, Math.round(cut / meal))} fewer meals out a month</strong> (at about ${L.m(meal)} each).`
+      : k === "subs" ? `That's like canceling about <strong>${Math.max(1, Math.round(cut / (16 * Math.pow(1.03, Math.max(0, A - 18)))))} streaming or app subscriptions</strong>.`
+      : k === "extra" ? `That's ${L.m(cut * 12)} a year less on shopping, pets, and extras.`
+      : k === "fun" ? `That's ${L.m(cut * 12)} a year less on concerts, games, hobbies, and nights out.`
+      : `That's about ${L.m(cut * (L.wantAt("eat", A) / Math.max(1, W)))} less eating out, ${L.m(cut * (L.wantAt("subs", A) / Math.max(1, W)))} less on subscriptions, ${L.m(cut * (L.wantAt("extra", A) / Math.max(1, W)))} less on shopping and extras, and ${L.m(cut * (L.wantAt("fun", A) / Math.max(1, W)))} less on fun each month.`;
+    what = `<p class="${cut < want - 0.5 ? "home-over" : "home-ok"}">✂️ <strong>What you're giving up:</strong> about ${L.m(cut)} a month of ${CUT_CATS[n][1].replace(/^a little from each of my wants$/, "your wants")}. ${spec}${cut < want - 0.5 ? ` You only spend ${L.m(have)} a month there, so that's all you can save from it. Pick "A little from each" to save the full ${L.m(want)}.` : ""}</p>`;
+  }
+  return `<div class="lc-fields"><label><strong>✂️ What will you cut back on to save ${L.m(want)} more a month?</strong> <select data-lc="cut${A}"${lock ? " disabled" : ""}><option value=""${k ? "" : " selected"}>Choose…</option>${cats}</select></label></div>${what}`;
+};
 // money check-ins at 30, 40, and 50: where you stand (take-home pay, debt, net worth so far), then a chance to
 // change how much of your take-home pay you save and invest from that age on
 const checkInCard = (A) => ({ id: "lc_check" + A, after: "s7", emoji: "🧭", title: `Money check-in at ${A}`, checkAge: A,
@@ -689,13 +710,14 @@ const checkInCard = (A) => ({ id: "lc_check" + A, after: "s7", emoji: "🧭", ti
       + `<li>🏦 <strong>Saving and investing:</strong> about ${sh}% of your take-home pay</li>`
       + `<li>🎉 <strong>Wants</strong> (eating out, subscriptions, fun): about ${L.m(W)} a month</li></ul>`
       + `Do you want to change how much of your take-home pay you save and invest from now on? `
-      + `<span class="muted small">Saving more comes out of your <strong>wants</strong>. Your rent or house payment, car payment, and loan payments stay the same: they're bills you have to pay.${W < 0.1 * P.pay ? ` You only spend about ${L.m(W)} a month on wants, so that's the most you can move to savings right now.` : ""}</span>`;
+      + `<span class="muted small">Saving more comes out of your <strong>wants</strong>. Your rent or house payment, car payment, phone, food, insurance, and loan payments stay the same: they're bills you have to pay.${W < 0.1 * P.pay ? ` You only spend about ${L.m(W)} a month on wants, so that's the most you can move to savings right now.` : ""}</span>`
+      + cutBox(L, A, P, W);
   },
   options: [
     { key: "keep", label: "Keep my plan the same.", eff: () => 0, note: "Steady wins: your plan keeps working, and your pay still grows with raises." },
-    { key: "up5", label: "Save 5% more of my take-home pay from now on (out of my wants).", eff: (L) => L.gsum((age) => Math.min(0.05 * L.payNow(age), L.wantsAt(age)), A, L.R),
+    { key: "up5", label: "Save 5% more of my take-home pay from now on (out of my wants).", eff: (L) => { const k = cutKey(L, A); return L.gsum((age) => Math.min(0.05 * L.payNow(age), L.wantAt(k, age)), A, L.R); },
       note: "A little less to spend each month, a lot more on Retirement Day. Raising your savings when your pay goes up makes it easy." },
-    { key: "up10", label: "Save 10% more of my take-home pay from now on (out of my wants).", eff: (L) => L.gsum((age) => Math.min(0.1 * L.payNow(age), L.wantsAt(age)), A, L.R),
+    { key: "up10", label: "Save 10% more of my take-home pay from now on (out of my wants).", eff: (L) => { const k = cutKey(L, A); return L.gsum((age) => Math.min(0.1 * L.payNow(age), L.wantAt(k, age)), A, L.R); },
       note: "A big step toward multimillionaire. You live on less than you could, and your money does more of the work." },
     { key: "down5", label: "Save 5% less and enjoy more now.", eff: (L) => -Math.min(0.05, L.th(A) > 0 ? L.Sat(A) / L.th(A) : 0) * L.gsum((age) => L.payNow(age), A, L.R),
       note: "More fun now, but every dollar you don't invest at this age would have grown for years. Retirement Day goes down." },
