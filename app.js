@@ -159,6 +159,10 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   // Day 1's budget comes after the choices that set it: the car payment (a first car when you start work, from the car
   // card) and the rent (living with your parents, a shared apartment, or your own 1-bedroom)
+  // down payment choices and the mortgage insurance (PMI) rate for each, a share of the loan a year. Typical rates:
+  // about 0.85%-1.5% with 5% down, 0.5%-1% with 10% down, 0.3%-0.7% with 15% down, none at 20% (Urban Institute,
+  // Arch MI rate card, Nov. 2026). These are middle-of-the-range picks for a borrower with good credit.
+  const DOWN_OPTS = [3, 5, 10, 15, 20], PMI_RATE = { 3: 0.0105, 5: 0.0085, 10: 0.0055, 15: 0.0035, 20: 0 };
   let CARPAY0 = { pay: 0, name: "" }, DOWN0 = { amt: 0, age: 0, name: "" }; // first car payment and the home down payment, for the budget
   function homeForBudget() {
     const ch = (S && S.choices) || {}, c = careerOf(); if (!c || PAGE_DAY !== 1) return null;
@@ -534,7 +538,7 @@
     if (funMin() && budVals(S.answers[q.id]).fun < funMin()) m.push(`The events, vacations, and fun you picked cost about ${money0(funMin())} a month, so your entertainment & hobbies line must be at least ${money0(funMin())}.`);
     if (extraMin() && budVals(S.answers[q.id]).extra < extraMin()) m.push(`Your pet, shopping, personal care, and phone picks cost about ${money0(extraMin())} a month, so your shopping, pets & extras line must be at least ${money0(extraMin())}.`);
     if (q.homeSave > 0 && (budVals(S.answers[q.id]).save || 0) + (budVals(S.answers[q.id]).big || 0) < q.homeSave - 0.005) m.push(`You chose to live at home and invest the rent you save, so your savings & investing line must be at least ${money(q.homeSave)}.`);
-    if (q.bigMin > 0 && (budVals(S.answers[q.id]).big || 0) < q.bigMin - 0.005) m.push(`You plan to buy a ${q.downName} at ${q.downAge}, so you need about ${money0(q.downAmt)} for the down payment and closing costs. Your saving for a big purchase line must be at least ${money(q.bigMin)} a month.`);
+    if (q.bigMin > 0 && (budVals(S.answers[q.id]).big || 0) < q.bigMin - 0.005) m.push(`You plan to buy a ${q.downName} at ${q.downAge}, so you need about ${money0(q.downAmt)} for the down payment. Your saving for a big purchase line must be at least ${money(q.bigMin)} a month.`);
     if (subsMin() && budVals(S.answers[q.id]).subs < subsMin() - 0.005) m.push(`The subscriptions you picked cost ${money(subsMin())} a month, so your subscriptions line must be at least ${money(subsMin())}.`);
     return m.length ? m : null; };
   // when the budget is over take-home pay: the lines above their minimum (the most over first), so students know which to lower
@@ -1555,17 +1559,19 @@
     if (buying) {
       // 30-year fixed at 7.2% or 15-year fixed at 6.5% (Freddie Mac, Dec. 2026)
       const term = ch.mortTerm === "15" ? 15 : 30; H.term = term;
-      const loan = priceB * 0.9, r = L.mortRate(term) / 100 / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
+      const dpPct = DOWN_OPTS.includes(Number(ch.downPct)) ? Number(ch.downPct) : 10, dp = dpPct / 100; H.downPct = dpPct; H.downPicked = !!ch.downPct;
+      const pmiRate = PMI_RATE[dpPct] || 0; // mortgage insurance a year, as a share of the loan (less down = higher rate)
+      const loan = priceB * (1 - dp), r = L.mortRate(term) / 100 / 12, n = term * 12, pmt = loan * r / (1 - Math.pow(1 + r, -n));
       const maint = 0.01, hoa = (HOA_FEE[hType] || 0); // condo and townhome HOA fees, in today's dollars (grow with inflation)
       const bal = (k) => (k >= n ? 0 : loan * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1));
-      const pmiMonths = term === 15 ? 48 : 108; // about how long until you own 20% of the home
-      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + APPR, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * 0.005 / 12 : 0); };
+      let pmiMonths = 0; while (pmiRate > 0 && pmiMonths < n && bal(pmiMonths) > priceB * 0.8) pmiMonths++; // mortgage insurance (PMI) until you owe 80% of the price (you own 20%), then you ask the lender to drop it
+      const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + APPR, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * pmiRate / 12 : 0); };
       const yrs = R - hAge, equity = priceB * Math.pow(1 + APPR, yrs) - bal(Math.round(yrs * 12));
       H.pmt = pmt; H.hoaNow = hoa * up(hAge, 18); H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + APPR, yrs); H.appr = APPR; H.mortLeft = bal(Math.round(yrs * 12)); H.ownPart = sh(R - 0.01); H.buyBudget = baseRent(hAge);
       H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Saving for repairs and improvements (1% of the home's value a year: a new furnace, roof, and so on)", priceB * maint / 12]]
-        .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
-      H.down = priceB * 0.13;
-      // buying a home later: the down payment and closing costs are saved in the budget (the whole amount, so the budget
+        .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], pmiRate > 0 ? [[`Mortgage insurance (PMI), about ${(pmiRate * 100).toFixed(2).replace(/0$/, "")}% of the loan a year, until you own 20% (about ${Math.max(1, Math.round(pmiMonths / 12))} years)`, loan * pmiRate / 12]] : []);
+      H.down = priceB * dp; H.closing = priceB * 0.03; H.pmiYrs = pmiMonths / 12; H.pmi = loan * pmiRate / 12; H.pmiRate = pmiRate;
+      // buying a home later: the down payment is saved in the budget (closing costs come out of investments) (the whole amount, so the budget
       // doesn't change if you marry later; a spouse who helps just means you get there with money to spare)
       L.down0 = hAge > L.start + 0.5 ? { amt: H.down, age: hAge, name: { condo: "condo", town: "townhome", house: "house" }[hType] || "home" } : null;
       // once the mortgage is paid off, the payment you used to make gets invested
@@ -1601,10 +1607,10 @@
         const s0 = C.sold, ks = Math.round((s0 - hAge) * 12), val = priceB * Math.pow(1 + APPR, Math.floor(s0 - hAge));
         const net = val * 0.94 - bal(ks);
         H.equity = 0; H.saleNet = net;
-        H.buyDelta = (net * sh(s0) - C.left) * grow(R - s0) - priceB * 0.13 * sh(hAge) * grow(yrs) - gsum(overAt, hAge, s0) - C.extra
+        H.buyDelta = (net * sh(s0) - C.left) * grow(R - s0) - priceB * (dp + 0.03) * sh(hAge) * grow(yrs) - gsum(overAt, hAge, s0) - C.extra
           - gsum((age) => Math.max(0, aptCost(age) - baseRent(age)) * sh(age), s0, R);
       } else {
-        H.buyDelta = equity * sh(R - 0.01) - priceB * 0.13 * sh(hAge) * grow(yrs) - gsum(overAt, hAge, R) - C.extra - C.left;
+        H.buyDelta = equity * sh(R - 0.01) - priceB * (dp + 0.03) * sh(hAge) * grow(yrs) - gsum(overAt, hAge, R) - C.extra - C.left;
       }
       H.delta += H.buyDelta;
     }
@@ -1715,8 +1721,9 @@
         if (!ch.aptType && !ch.homeType) return { c, opt: null, delta: 0 };
         if (L.fam.married && !ch.homeType) return { c, opt: null, delta: 0 }; // married: must buy a home or rent an apartment
         const H = L.home, nm = { condo: "condo", town: "townhome", house: "single-family home" }[H.type];
+        if (H.buying && !H.downPicked && !lcDone(c)) return { c, opt: null, delta: 0 }; // must choose a down payment
         const first = H.apt === "single" ? `my own 1-bedroom in ${H.city.name}` : `a shared apartment in ${H.city.name}`;
-        const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)}, ${H.term}-year mortgage)` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
+        const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)}, ${H.downPct}% down, ${H.term}-year mortgage)` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
         const HC = H.card || {};
         const cardNote = H.buying && H.gap > 0 ? (HC.sold != null ? ` 💳 You couldn't afford it: the gap went on a credit card at ${Math.round(CARD_APR * 100)}%, and at about age ${Math.floor(HC.sold)} the card hit its limit, so you had to sell the home and rent again.` : ` 💳 You couldn't afford it: about ${L.m(H.gap)} a month went on a credit card at ${Math.round(CARD_APR * 100)}%. The balance peaked at about ${L.m(HC.peak)}${HC.payoff != null ? ` and was paid off at about age ${Math.floor(HC.payoff)}` : ""}, and paying it back took money away from investing.`) : "";
         const RCn = H.rentCard || {};
@@ -1923,7 +1930,10 @@
         const nm = { condo: "condo", town: "townhome", house: "single-family home" }, over = H.monthly - H.buyBudget;
         body += `<div class="home-box"><p>🏷️ <strong>Median price in ${esc(H.city.name)}</strong> for a ${H.beds}-bed, ${H.baths}-bath home today:</p>
           <table class="cs-table home-prices"><tbody>${["condo", "town", "house"].map((t) => `<tr${t === H.type ? ' class="picked"' : ""}><td>${t === H.type ? "👉 " : ""}${nm[t][0].toUpperCase() + nm[t].slice(1)}</td><td><strong>${L.m(H.prices[t])}</strong></td></tr>`).join("")}</tbody></table>
-          <p>Your ${nm[H.type]} at age ${H.age}: about <strong>${L.m(H.priceB)}</strong> (prices grow about 3% a year until you buy). 📈 <strong>Once you own it, your home's value grows about ${(H.city.appr ? H.city.appr * 100 : 3).toFixed(1)}% a year</strong>, the average in ${({ IL: "Illinois", NY: "New York", CA: "California", TX: "Texas", DC: "Washington, D.C.", PA: "Pennsylvania", FL: "Florida", GA: "Georgia", MA: "Massachusetts", AZ: "Arizona", NV: "Nevada", IN: "Indiana", MO: "Missouri" })[H.city.name.split(", ")[1]] || "your state"} since 1991 (FHFA House Price Index). Your property taxes and repair savings grow with it. Past growth isn't a promise: prices fell about 30% nationwide from 2006 to 2012. Down payment (10%) and closing costs (3%): <strong>${L.m(H.down)}</strong>, from your savings.</p>
+          <p>Your ${nm[H.type]} at age ${H.age}: about <strong>${L.m(H.priceB)}</strong> (prices grow about 3% a year until you buy). 📈 <strong>Once you own it, your home's value grows about ${(H.city.appr ? H.city.appr * 100 : 3).toFixed(1)}% a year</strong>, the average in ${({ IL: "Illinois", NY: "New York", CA: "California", TX: "Texas", DC: "Washington, D.C.", PA: "Pennsylvania", FL: "Florida", GA: "Georgia", MA: "Massachusetts", AZ: "Arizona", NV: "Nevada", IN: "Indiana", MO: "Missouri" })[H.city.name.split(", ")[1]] || "your state"} since 1991 (FHFA House Price Index). Your property taxes and repair savings grow with it. Past growth isn't a promise: prices fell about 30% nationwide from 2006 to 2012. Closing costs (about 3%, for the loan, title, and inspection): <strong>${L.m(H.closing)}</strong>, from your investments.</p>
+          <p class="lc-q"><strong>💵 How much will you put down?</strong> The <strong>median first-time buyer puts down 10%</strong> (National Association of REALTORS®, 2025), but many financial advisors recommend <strong>20%</strong>, so you skip mortgage insurance and borrow less. The least most loans allow is 3%.</p>
+          ${radios("downPct", H.downPicked ? String(H.downPct) : "", DOWN_OPTS.map((d) => [String(d), `${d}% down: <strong>${L.m(H.priceB * d / 100)}</strong>${PMI_RATE[d] ? `, mortgage insurance about ${L.m(H.priceB * (1 - d / 100) * PMI_RATE[d] / 12)} a month` : ", no mortgage insurance"}${d === 10 ? " (the median)" : d === 20 ? " (what many advisors recommend)" : ""}`]))}
+          <p class="home-pmi">🛡️ <strong>What is mortgage insurance (PMI)?</strong> If you put down less than 20%, the bank makes you pay for private mortgage insurance. It protects the bank, not you, in case you stop paying. The less you put down, the more it costs. Once you owe 80% of the price (you own 20%), you can ask the bank to drop it.${H.downPicked ? (H.pmiRate > 0 ? ` With ${H.downPct}% down, yours is about <strong>${L.m(H.pmi)} a month</strong> for about <strong>${Math.max(1, Math.round(H.pmiYrs))} years</strong>${H.term === 15 ? "" : " (a 15-year mortgage gets there much faster)"}. It's already in your monthly cost below.` : ` With 20% down, <strong>you pay no mortgage insurance</strong>.`) : ""} Putting less down means saving less before you buy, but a bigger loan, more interest, and PMI every month.</p>
           <p><strong>Your monthly cost at age ${H.age}:</strong></p>
           <table class="cs-table home-costs"><tbody>${H.parts.map(([t, v]) => `<tr><td>${t}</td><td>${L.m(v)}</td></tr>`).join("")}
             <tr class="tot"><td><strong>Total each month</strong></td><td><strong>${L.m(H.monthly)}</strong></td></tr>
@@ -3007,7 +3017,7 @@ ${d1Rows}
   });
   // a choice that sets a budget line (rent, car payment) rebuilds the budget; returns true if the page was redrawn
   function budSync(field) {
-    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_hplan|lc_home|homeType|homeAge|homeBeds|homeBaths|lc_cards|lc_car|carModel|carFin|carTerm)$/.test(field)) return false;
+    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_hplan|lc_home|homeType|homeAge|homeBeds|homeBaths|downPct|lc_cards|lc_car|carModel|carFin|carTerm)$/.test(field)) return false;
     const bq0 = Q.find((x) => x.type === "budget"), was = bq0 ? JSON.stringify([bq0.mins, bq0.carPay, bq0.homeSave, bq0.rentNote, bq0.takeHome, bq0.bigMin]) : "";
     build(); const bq = Q.find((x) => x.type === "budget");
     if (!bq || JSON.stringify([bq.mins, bq.carPay, bq.homeSave, bq.rentNote, bq.takeHome, bq.bigMin]) === was) return false;
@@ -3575,10 +3585,10 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   });
 
   // start page: one step per screen (1 rules, 2 accommodations, 3 career, 4 retirement age, 5 get ready)
-  let wizStep = 1;
+  let wizStep = 0;
   const WIZ_N = 5;
   const wizMsg = (t) => { $("startMsg").hidden = !t; $("startMsg").textContent = t || ""; };
-  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [1, 2, 5] : [3, 4, 5]); // Day 2 stands on its own: rules, accommodations, get ready. Day 1 (graded for completion) skips the rules and accommodations steps
+  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [0, 1, 2, 5] : [0, 3, 4, 5]); // Day 2 stands on its own: rules, accommodations, get ready. Day 1 (graded for completion) skips the rules and accommodations steps
   const wizMove = (d) => { const L = wizList(), i = L.indexOf(wizStep); return L[Math.max(0, Math.min(L.length - 1, (i < 0 ? 0 : i) + d))]; };
   let wiz4Hook = null; // set in init: redraws the car-age and vacation pickers
   function showWiz(n) {
@@ -3654,7 +3664,8 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 4 && $("concertsIn") && S.concerts == null) return "Choose how many concerts you'd like to go to a year.";
     if (n === 4 && $("mwPet")) { const k = MW_KEYS.find((x) => mw(x) == null); if (k) return { pet: "Choose whether you want a pet.", delivery: "Choose how many times a month you'll order food delivery.", rides: "Choose how many rideshares you'll take a month.", games: "Choose how much you'll spend on video games.", shop: "Choose how much you'll spend on shopping beyond the basics.", care: "Choose how much you'll spend on personal care extras.", phone: "Choose how often you'll get a new phone.", out: "Choose how many times a month you'll go out.", dates: "Choose how many dates a month." }[k]; }
     if (n === 4 && $("wantsMsg")) { const f = wantsFit(); if (f && f.over) { renderWants(); return `You can't afford all of these: they cost about ${money(f.wants)} a month, and you have only about ${money0(f.spare)} a month for wants. Reduce your choices to go on.`; } }
-    if (n === 5 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
+    if (n === 0 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
+    if (n === 0 && !$("periodIn").value) return "Choose your class period.";
     if (n === 5 && $("ackTabs") && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
   }
@@ -3710,7 +3721,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       const t = (S.custom && S.custom.title) || "";
       if (t.length < 2) { $("startMsg").hidden = false; $("startMsg").textContent = "Type the career you want (like “Nurse” or “Welder”)."; $("customTitle").focus(); return; }
     }
-    if (PAGE_DAY !== 1 && !$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules in Step 1, then check the box to show you understand and accept them."; return; }
+    if (PAGE_DAY !== 1 && !$("ackLeave").checked) { $("startMsg").hidden = false; $("startMsg").textContent = "Read the rules, then check the box to show you understand and accept them."; return; }
     if (needFS()) goFS();
     S.period = $("periodIn").value;
     S.sid = ($("idIn").value || "").trim();
@@ -3848,7 +3859,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ($("periodIn")) $("periodIn").value = "";
     ["ackLeave", "ackTabs"].forEach((id) => { if ($(id)) $(id).checked = false; });
     tabsOK = false;
-    render(); showWiz(1); renderDevNote();
+    render(); showWiz(0); renderDevNote();
     $("resetPin").value = ""; m.textContent = "Erased. A new version of the exam is ready.";
     window.scrollTo({ top: 0 });
     // reload so every setup question (subscriptions, eating out, events, more wants...) is cleared and unlocked
@@ -4100,7 +4111,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
     if (PAGE_DAY === 2 && $("twoDayRule")) $("twoDayRule").innerHTML = $("twoDayRule").innerHTML.replace("Day 1 (this page)", "Day 1").replace("📅 Day 2 is the graded questions, on a separate page your teacher gives you next class.", "📅 Day 2 (this page) is the graded questions.");
     if (day2Gate()) { if ($("noDay1Note")) $("noDay1Note").remove(); $("wizProgress").insertAdjacentHTML("beforebegin", `<div class="msg ok" id="day2Note"><strong>📅 Welcome back for Day 2: Graded questions.</strong> Your Day 1 work is here. Read the rules, then your teacher can set up IEP/504 accommodations, then start.</div>`); showWiz(1); }
-    if (!S.started) showWiz(1); // number the setup steps from the start (Day 1: 3 steps, Day 2: 3 steps)
+    if (!S.started) showWiz(0); // number the setup steps from the start (Day 1: 3 steps, Day 2: 3 steps)
     // formula sheet numbers that change by law (payroll tax, standard deduction) come from data.js
     { const PR = window.EXAM_PAYROLL || {}, T = window.EXAM_TAX || {}, V = { ss: PR.ss, medicare: PR.medicare, fica: PR.total, ficaDec: PR.dec, std: T.STD ? "$" + T.STD.toLocaleString("en-US") : null, taxYear: T.year };
       document.querySelectorAll("[data-rate]").forEach((el) => { const v = V[el.dataset.rate]; if (v != null) el.textContent = v; }); }
