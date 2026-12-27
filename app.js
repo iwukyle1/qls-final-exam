@@ -159,7 +159,7 @@
   const goalOf = (c) => (c.startAs ? `, on your way to becoming ${article(c.title)} ${c.title.replace(/^\S+/, (w) => (w === w.toUpperCase() ? w : w.toLowerCase()))}` : "");
   // Day 1's budget comes after the choices that set it: the car payment (a first car when you start work, from the car
   // card) and the rent (living with your parents, a shared apartment, or your own 1-bedroom)
-  let CARPAY0 = { pay: 0, name: "" };
+  let CARPAY0 = { pay: 0, name: "" }, DOWN0 = { amt: 0, age: 0, name: "" }; // first car payment and the home down payment, for the budget
   function homeForBudget() {
     const ch = (S && S.choices) || {}, c = careerOf(); if (!c || PAGE_DAY !== 1) return null;
     let st = 18; try { st = window.EXAM_FINANCE(c).startAge || 18; } catch (e) { /* ignore */ }
@@ -176,7 +176,7 @@
   }
   function helper(rand, career) {
     return {
-      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(), hplan: hplanForBudget(), noMatch: PAGE_DAY === 1 && noMatch(career),
+      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(), hplan: hplanForBudget(), down: PAGE_DAY === 1 && DOWN0.amt > 0 ? Object.assign({}, DOWN0) : null, noMatch: PAGE_DAY === 1 && noMatch(career),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -307,7 +307,8 @@
     // the car payment in the budget comes from the car card, which needs the budget built first: build once more if it changed
     if (PAGE_DAY === 1 && !again && S && S.career) {
       let cp = { pay: 0, name: "" }; try { const L = lifePlan(styleRate()); cp = { pay: Math.round((L.carPay0 || 0) * 100) / 100, name: L.carPay0Name || "" }; } catch (e) { /* not ready */ }
-      if (Math.abs(cp.pay - CARPAY0.pay) > 0.004 || cp.name !== CARPAY0.name) { CARPAY0 = cp; build(true); }
+      let dp = { amt: 0, age: 0, name: "" }; try { const L = lifePlan(styleRate()); if (L.down0) dp = { amt: Math.round(L.down0.amt), age: L.down0.age, name: L.down0.name }; } catch (e) { /* not ready */ }
+      if (Math.abs(cp.pay - CARPAY0.pay) > 0.004 || cp.name !== CARPAY0.name || dp.amt !== DOWN0.amt || dp.age !== DOWN0.age) { CARPAY0 = cp; DOWN0 = dp; build(true); }
     }
   }
   // life choices: 1 point each for answering (locking in a choice). Only the cards this student sees count.
@@ -521,8 +522,8 @@
   // the least a student can spend: every minimum in the 4 rules plus eating out. If that's more than take-home pay,
   // they're living beyond their means and the gap goes on a credit card.
   // the minimum for one budget line, shown next to its box (the same minimums the budget checks)
-  const budMinOf = (q, k) => NEED_KEYS.includes(k) ? (q.mins && q.mins[k]) || 0 : k === "loan" ? q.payment || 0 : k === "save" ? q.saveMin || 0 : k === "ef" ? q.efMin || 0 : k === "eat" ? eatAll() : k === "subs" ? subsMin() : k === "fun" ? funMin() : k === "extra" ? extraMin() : 0;
-  const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + eatAll() + subsMin() + funMin() + extraMin()) * 100) / 100;
+  const budMinOf = (q, k) => NEED_KEYS.includes(k) ? (q.mins && q.mins[k]) || 0 : k === "loan" ? q.payment || 0 : k === "save" ? q.saveMin || 0 : k === "ef" ? q.efMin || 0 : k === "eat" ? eatAll() : k === "subs" ? subsMin() : k === "fun" ? funMin() : k === "extra" ? extraMin() : k === "big" ? q.bigMin || 0 : 0;
+  const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + (q.bigMin || 0) + eatAll() + subsMin() + funMin() + extraMin()) * 100) / 100;
   const budShort = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100);
   const CARD_APR = 0.24, CARD_LIMIT = 10000; // credit card interest and limit (limit in today's dollars, grows with prices)
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
@@ -533,12 +534,30 @@
     if (funMin() && budVals(S.answers[q.id]).fun < funMin()) m.push(`The events, vacations, and fun you picked cost about ${money0(funMin())} a month, so your entertainment & hobbies line must be at least ${money0(funMin())}.`);
     if (extraMin() && budVals(S.answers[q.id]).extra < extraMin()) m.push(`Your pet, shopping, personal care, and phone picks cost about ${money0(extraMin())} a month, so your shopping, pets & extras line must be at least ${money0(extraMin())}.`);
     if (q.homeSave > 0 && (budVals(S.answers[q.id]).save || 0) + (budVals(S.answers[q.id]).big || 0) < q.homeSave - 0.005) m.push(`You chose to live at home and invest the rent you save, so your savings & investing line must be at least ${money(q.homeSave)}.`);
+    if (q.bigMin > 0 && (budVals(S.answers[q.id]).big || 0) < q.bigMin - 0.005) m.push(`You plan to buy a ${q.downName} at ${q.downAge}, so you need about ${money0(q.downAmt)} for the down payment and closing costs. Your saving for a big purchase line must be at least ${money(q.bigMin)} a month.`);
     if (subsMin() && budVals(S.answers[q.id]).subs < subsMin() - 0.005) m.push(`The subscriptions you picked cost ${money(subsMin())} a month, so your subscriptions line must be at least ${money(subsMin())}.`);
     return m.length ? m : null; };
   // when the budget is over take-home pay: the lines above their minimum (the most over first), so students know which to lower
   const budOverLines = (q, v) => BUD.filter(([k]) => (v[k] || 0) > budMinOf(q, k) + 0.005).map(([k, n]) => ({ k, n: budName(k, n), amt: v[k] || 0, min: budMinOf(q, k), extra: (v[k] || 0) - budMinOf(q, k) })).sort((a, b) => b.extra - a.extra);
-  const budOverText = (q, v, over) => { const L = budOverLines(q, v); if (!L.length) return "";
-    const top = L[0]; return ` These lines are above their minimum: ${L.slice(0, 4).map((x) => `${x.n.replace(/^\S+\s/, "")} (${money(x.amt)}, minimum ${money(x.min)})`).join("; ")}. ${top.extra >= over - 0.005 ? `Lowering ${top.n.replace(/^\S+\s/, "")} by ${money(over)} would fix it.` : `Lower them by ${money(over)} in all.`}`; };
+  // over budget: cut wants first, then extra on needs or the loan; savings & investing (the path to a multimillionaire
+  // retirement) and the emergency fund come last
+  const CUT_ORDER = ["eat", "subs", "extra", "fun", "rent", "food", "transport", "insurance", "renters", "phone", "health", "clothes", "yearly", "loan", "big", "ef", "save"];
+  const budCutPlan = (q, v, over) => { const L = budOverLines(q, v).sort((a, b) => CUT_ORDER.indexOf(a.k) - CUT_ORDER.indexOf(b.k));
+    const nm = (x) => x.n.replace(/^\S+\s/, ""), keep = L.filter((x) => x.k !== "save" && x.k !== "ef" && x.k !== "big"), one = keep.find((x) => x.extra >= over - 0.005), room = keep.reduce((t, x) => t + x.extra, 0);
+    return { L, nm, one, room, fits: room >= over - 0.005 }; };
+  const budOverText = (q, v, over) => { const P = budCutPlan(q, v, over); if (!P.L.length) return "";
+    return ` These lines are above their minimum: ${P.L.slice(0, 5).map((x) => `${P.nm(x)} (${money(x.amt)}, minimum ${money(x.min)})`).join("; ")}. ${P.one ? `Lowering ${P.nm(P.one)} by ${money(over)} would fix it, and your savings stay the same.` : P.fits ? `Lower those lines by ${money(over)} in all, and keep your savings.` : `Your other lines are at or near their minimums. To keep your savings, lower a minimum: cut back on your spending choices, or unlock a choice like your car, where you live, or your health plan. Cut savings only as a last resort.`}`; };
+  // what the four money experts would say about a budget that doesn't fit
+  const budExpertsHTML = () => `<details class="lc-experts" open><summary>💬 What would money experts say?</summary>
+      <p><strong>Warren Buffett:</strong> Don't save what is left after spending; spend what is left after saving. Pay yourself first.</p>
+      <p><strong>Dave Ramsey:</strong> Cut your lifestyle, not your future: eat at home, drop the extras, and never pay for wants with a credit card.</p>
+      <p><strong>Ric Edelman:</strong> Keep saving at least 10% to 15% of every paycheck, automatically. When money is tight, trim spending instead.</p>
+      <p><strong>Suze Orman:</strong> Know the difference between a need and a want. Cut the wants first, and stop buying things you can't afford.</p></details>`;
+  const budOverHTML = (q, v, over) => { const P = budCutPlan(q, v, over);
+    const lead = P.L.length ? `<p class="small">Lines above their minimum: ${P.L.slice(0, 5).map((x) => `${esc(P.nm(x))} (${money(x.amt)}, minimum ${money(x.min)})`).join("; ")}.</p>` : "";
+    const fix = P.one ? `<p>✂️ <strong>Lower ${esc(P.nm(P.one))} by ${money(over)}</strong> and your savings stay the same.</p>` : P.fits ? `<p>✂️ <strong>Lower those lines by ${money(over)} in all</strong> and keep your savings.</p>`
+      : `<p>✂️ Your other lines are at or near their minimums. <strong>Don't cut your savings first</strong>: every dollar you invest now could grow to many dollars by Retirement Day, and that's how you become a multimillionaire. Instead, lower a minimum (below). Cut savings only as a last resort.</p>`;
+    return lead + fix + (P.one || P.fits ? "" : budCutHTML(q, over)) + budExpertsHTML(); };
   const budGateHTML = () => { if (!budGateTried) return ""; const m = budMinMiss();
     return m ? `<div class="msg error bud-gate">${budWhyHTML(m)}</div>` : `<div class="msg ok bud-gate">✅ Every minimum is met. You can go on.</div>`; };
   // why the student can't leave the budget page yet, as a list of what to fix
@@ -547,7 +566,7 @@
   // minimums that cost more than you take home: ways to save, with the numbers, and the way back to each choice that set
   // a minimum (the cards before the budget open again; the spending choices from setup can be changed right here)
   const CUT_COUNTS = [0, 1, 2, 3, 4, 5, 6, 7, 10, 14], CUT_EVENTS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25];
-  function budCutHTML(q) {
+  function budCutHTML(q, over) {
     const ch = S.choices || {}, H = homeForBudget(), tips = [], m0 = (x) => money0(Math.round(x)), done = (id) => !!(ch.final && ch.final[id]);
     const btn = (ids, t) => `<button class="btn small-btn" type="button" data-reopen="${ids}">↩ ${t}</button>`;
     if (H && !H.atHome) {
@@ -563,7 +582,7 @@
     const subsBox = (window.EXAM_SUBS || []).length ? `<div class="cut-subs"><strong>Subscriptions:</strong> ${(window.EXAM_SUBS || []).map((x) => `<label><input type="checkbox" data-cutsub="${x.id}"${((S && S.subs) || []).includes(x.id) ? " checked" : ""}> ${esc(x.name)} (${money(x.price)})</label>`).join(" ")}</div>` : "";
     const wants = `<p>🎉 <strong>Your spending choices from the start</strong> set some minimums: eating out &amp; drinks ${m0(eat)}, subscriptions ${money(subs)}, entertainment &amp; trips ${m0(fun)}${extra ? `, extras ${m0(extra)}` : ""} a month. Cut back here, and the minimums change right away:</p>
       <div class="lc-fields cut-fields">${sel("eatOut", CUT_COUNTS, S.eatOut, "Eat out (times a week)")}${sel("drinks", CUT_COUNTS, S.drinks, "Drinks out (a week)")}${sel("sports", CUT_EVENTS, S.sports, "Sporting events (a year)")}${sel("concerts", CUT_EVENTS, S.concerts, "Concerts (a year)")}${S.vacSetup ? vsel("vacStay", "Staycations") + vsel("vacUS", "U.S. trips") + vsel("vacIntl", "Trips abroad") : ""}</div>${subsBox}`;
-    return `<div class="msg bud-cut"><p>💡 <strong>Ways to make your budget work</strong> (you're short ${money(budShort(q))} a month):</p>${tips.length ? `<ul>${tips.map((t) => `<li>${t}</li>`).join("")}</ul><p class="muted small">Going back opens that choice again. Change it, lock it in again, then press Next to come back to your budget.</p>` : ""}${wants}</div>`;
+    return `<div class="msg bud-cut"><p>💡 <strong>${over != null ? "Ways to free up money without cutting your savings" : "Ways to make your budget work"}</strong> (you're short ${money(over != null ? over : budShort(q))} a month):</p>${tips.length ? `<ul>${tips.map((t) => `<li>${t}</li>`).join("")}</ul><p class="muted small">Going back opens that choice again. Change it, lock it in again, then press Next to come back to your budget.</p>` : ""}${wants}</div>`;
   }
   function budReturnHTML() {
     const c = S.returnTo && CHOICES.find((x) => x.id === S.returnTo);
@@ -574,13 +593,13 @@
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
-    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>${budCutHTML(q)}` : "";
+    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>${budCutHTML(q)}${budExpertsHTML()}` : "";
     const saveAll = Math.max(0, v.save) + Math.max(0, v.big || 0);
     // saving for a big purchase: what it grows to in a high-yield savings account (about 3.5% a year)
     const bigFV = (yrs) => { const r = 0.035 / 12, n = yrs * 12; return v.big * ((Math.pow(1 + r, n) - 1) / r); };
     const bigP = (v.big || 0) > 0 ? `<p class="bud-eat">🏡 <strong>Saving for a big purchase:</strong> at ${money(v.big)} a month in a high-yield savings account (about 3.5% interest), you'd have about <strong>${money0(Math.round(bigFV(2)))}</strong> in 2 years and <strong>${money0(Math.round(bigFV(5)))}</strong> in 5 years. After 5 years, that covers the down payment and closing costs (about 13%) on a home costing about ${money0(Math.round(bigFV(5) / 0.13 / 1000) * 1000)}, or a good part of a car. It counts toward your 10% savings.</p>` : "";
     const lowSave = q.saveGoal && budTotal(v) > 0 && saveAll < q.saveGoal - 0.005 ? `<div class="msg bud-lowsave">⚠️ <strong>You're living above your means.</strong> You're saving ${money(saveAll)} a month, less than 10% of your take-home pay (${money(q.saveGoal)}). Saving less now means less money in your 401(k) on Retirement Day. You can still go on.</div>` : "";
-    return budReturnHTML() + budGateHTML() + over + lowSave + bigP + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + (left < -0.005 && !sh ? `<div class="msg error bud-overline">⬇️ <strong>You've planned ${money(-left)} more than you take home.</strong>${esc(budOverText(q, v, -left))}</div>` : "") + budGroups(q) +
+    return budReturnHTML() + budGateHTML() + over + lowSave + bigP + `<div class="bud-left ${Math.abs(left) < 0.01 ? "zero" : left < 0 ? "over" : ""}"><span>Left to give a job:</span> <b>${money(left)}</b></div>` + (left < -0.005 && !sh ? `<div class="msg error bud-overline">⬇️ <strong>You've planned ${money(-left)} more than you take home.</strong>${budOverHTML(q, v, -left)}</div>` : "") + budGroups(q) +
       (v.loan > 0 ? `<div class="bud-payoff">${n ? `🎓 At ${money(v.loan)} a month, you'd be <strong>debt-free in ${yrsMos(n)}</strong> and pay about ${money0(Math.round(interest))} in interest.` : `🎓 ${money(v.loan)} a month isn't enough to cover the interest — your loan would never be paid off.`}</div>` : "");
   }
 
@@ -1546,6 +1565,9 @@
       H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Saving for repairs and improvements (1% of the home's value a year: a new furnace, roof, and so on)", priceB * maint / 12]]
         .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], [["Mortgage insurance (until you own 20%)", loan * 0.005 / 12]]);
       H.down = priceB * 0.13;
+      // buying a home later: the down payment and closing costs are saved in the budget (the whole amount, so the budget
+      // doesn't change if you marry later; a spouse who helps just means you get there with money to spare)
+      L.down0 = hAge > L.start + 0.5 ? { amt: H.down, age: hAge, name: { condo: "condo", town: "townhome", house: "house" }[hType] || "home" } : null;
       // once the mortgage is paid off, the payment you used to make gets invested
       const overAt = (age) => (Math.max(0, cost(age) - baseRent(age)) - (Math.round((age - hAge) * 12) >= n ? pmt : 0)) * sh(age);
       // can you afford it? Your share of what the home costs above your housing budget vs. what you have left to invest
@@ -2985,10 +3007,10 @@ ${d1Rows}
   });
   // a choice that sets a budget line (rent, car payment) rebuilds the budget; returns true if the page was redrawn
   function budSync(field) {
-    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_hplan|lc_cards|lc_car|carModel|carFin|carTerm)$/.test(field)) return false;
-    const bq0 = Q.find((x) => x.type === "budget"), was = bq0 ? JSON.stringify([bq0.mins, bq0.carPay, bq0.homeSave, bq0.rentNote, bq0.takeHome]) : "";
+    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_hplan|lc_home|homeType|homeAge|homeBeds|homeBaths|lc_cards|lc_car|carModel|carFin|carTerm)$/.test(field)) return false;
+    const bq0 = Q.find((x) => x.type === "budget"), was = bq0 ? JSON.stringify([bq0.mins, bq0.carPay, bq0.homeSave, bq0.rentNote, bq0.takeHome, bq0.bigMin]) : "";
     build(); const bq = Q.find((x) => x.type === "budget");
-    if (!bq || JSON.stringify([bq.mins, bq.carPay, bq.homeSave, bq.rentNote, bq.takeHome]) === was) return false;
+    if (!bq || JSON.stringify([bq.mins, bq.carPay, bq.homeSave, bq.rentNote, bq.takeHome, bq.bigMin]) === was) return false;
     render(); return true;
   }
   document.addEventListener("change", (e) => {
