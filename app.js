@@ -3285,7 +3285,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   $("retireGrid").addEventListener("click", (e) => {
     const b = e.target.closest("[data-retire]");
     if (!b || S.started || b.disabled) return;
-    S.retireAge = Number(b.dataset.retire); save(); renderRetire();
+    S.retireAge = Number(b.dataset.retire); save(); renderRetire(); renderSetupCalc();
   });
 
   // investment style picker (start page, step 4)
@@ -3295,7 +3295,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   }
   document.addEventListener("change", (e) => {
     if (e.target.name !== "examStyle" || !S || S.started) return;
-    S.style = e.target.value; save(); renderStyle();
+    S.style = e.target.value; save(); renderStyle(); renderSetupCalc();
   });
 
   // ---------- staying on the exam (full screen, no other tabs or windows) ----------
@@ -3862,6 +3862,30 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   const pcPlan = () => { let st = 22; try { st = window.EXAM_FINANCE(careerOf()).startAge || 22; } catch (e) { /* no career yet */ }
     return Object.assign({ age: st, retire: retireAge(), rate: Math.round(styleRate() * 10000) / 100, monthly: null }, S.pc || {}); };
   const pcNeed = (p) => { const i = p.rate / 1200, k = 12 * Math.max(1, p.retire - p.age); return i ? 2e6 / ((Math.pow(1 + i, k) - 1) / i) : 2e6 / k; };
+  // the return in the calculator starts at the student's investment style; if they change it, remind them it's an estimate
+  const pcRateNote = (p) => { const st = styleOf(), r0 = Math.round(styleRate() * 10000) / 100; if (!st || Math.abs((p.rate || 0) - r0) < 0.005) return "";
+    return `<p class="msg bud-lowsave">📌 <strong>Remember: ${p.rate}% is only an estimate.</strong> The calculator started at <strong>${r0}% a year</strong>, the expected growth for the plan you chose (${esc(st.expert || "")}: ${esc(st.name || st.key)}). Real returns change every year: some years are up a lot, some are down. The rest of the exam uses ${r0}%. <button class="btn small-btn" type="button" data-pcreset="1">↺ Go back to ${r0}%</button></p>`; };
+  // the same calculator on the start page, right after the retirement age and investment style
+  function setupCalcHTML() {
+    if (!styleOf() || !careerOf()) return "";
+    const p = pcPlan(), need = Math.ceil(pcNeed(p)), mo = p.monthly == null ? need : p.monthly;
+    return `<h3>🚀 Your multimillionaire calculator</h3>
+      <p>Mr. Stern and your teacher want you to be a <strong>multimillionaire</strong> on Retirement Day. With your retirement age and investment style, here's how much you'd need to invest each month. Play with the numbers.</p>
+      <div class="fut-inputs">
+        <label>Invest each month ($)<input class="pc-in" data-k="monthly" type="number" min="0" step="25" value="${Math.round(mo)}"></label>
+        <label>Starting at age<input class="pc-in" data-k="age" type="number" min="16" max="66" step="1" value="${p.age}"></label>
+        <label>Retiring at age<input class="pc-in" data-k="retire" type="number" min="50" max="75" step="1" value="${p.retire}"></label>
+        <label>Average yearly return (%)<input class="pc-in" data-k="rate" type="number" min="0" max="15" step="0.5" value="${p.rate}"></label>
+      </div><div class="pc-out" id="pcOut-setup">${setupCalcOut()}</div>`;
+  }
+  function setupCalcOut() {
+    const p = pcPlan(), need = Math.ceil(pcNeed(p)), mo = p.monthly == null ? need : p.monthly, yrs = Math.max(1, p.retire - p.age), total = fv(mo, p.rate, yrs), m0 = (x) => money0(Math.round(x));
+    return `<div class="fut-result">
+        <div class="tile mine"><span class="label">At age ${p.retire} you'd have</span><span class="amt">${m0(total)}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building…"}</p></div>
+        <div class="tile"><span class="label">To reach $2 million</span><span class="amt">${m0(need)} a month</span><p>starting at age ${p.age} and earning ${p.rate}% a year</p></div>
+      </div>${pcRateNote(p)}<p class="muted small">You'll see this again before you build your budget, so you can plan how much to put in savings &amp; investing. It doesn't count your employer's 401(k) match or raises.</p>`;
+  }
+  function renderSetupCalc() { const el = $("setupCalc"); if (el && PAGE_DAY === 1) el.innerHTML = setupCalcHTML(); }
   function preCalcHTML(q) {
     const p = pcPlan(), need = Math.ceil(pcNeed(p)), mo = p.monthly == null ? need : p.monthly;
     return `<h3>🚀 Before you budget: how much should you invest?</h3>
@@ -3883,14 +3907,25 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     return `<div class="fut-result">
         <div class="tile mine"><span class="label">At age ${p.retire} you'd have</span><span class="amt">${m0(total)}</span><p>${total >= 2e6 ? "🎉 Multimillionaire!" : total >= 1e6 ? "Millionaire! Keep going…" : "Keep building…"}</p></div>
         <div class="tile"><span class="label">To reach $2 million</span><span class="amt">${m0(need)} a month</span><p>starting at age ${p.age} and earning ${p.rate}% a year</p></div>
-      </div>${msg}<p class="muted small">This planner is simple. It doesn't count your employer's 401(k) match, raises, or the life choices you'll make later; the Retirement Day estimate at the top counts all of those.</p>`;
+      </div>${pcRateNote(p)}${msg}<p class="muted small">This planner is simple. It doesn't count your employer's 401(k) match, raises, or the life choices you'll make later; the Retirement Day estimate at the top counts all of those.</p>`;
   }
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (!S || S.locked || !t.classList) return;
     if (t.classList.contains("pc-in")) { const v = Number(t.value); S.pc = Object.assign({}, S.pc || {}, { [t.dataset.k]: isNaN(v) ? null : v }); save(); }
     else if (!t.classList.contains("bud-in")) return;
-    document.querySelectorAll('[id^="pcOut-"]').forEach((el) => { const q = Q.find((x) => x.id === el.id.slice(6)); if (q) el.innerHTML = preCalcOut(q); });
+    document.querySelectorAll('[id^="pcOut-"]').forEach((el) => { if (el.id === "pcOut-setup") { el.innerHTML = setupCalcOut(); return; } const q = Q.find((x) => x.id === el.id.slice(6)); if (q) el.innerHTML = preCalcOut(q); });
+    // the monthly amount follows "what you need for $2 million" until the student types their own
+    { const p = pcPlan(); if (p.monthly == null) document.querySelectorAll('.pc-in[data-k="monthly"]').forEach((i) => { if (i !== document.activeElement) i.value = String(Math.ceil(pcNeed(p))); }); }
+  });
+  // back to the investment style's rate
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-pcreset]"); if (!b || !S) return;
+    S.pc = Object.assign({}, S.pc || {}); delete S.pc.rate; save();
+    document.querySelectorAll('.pc-in[data-k="rate"]').forEach((i) => { i.value = String(Math.round(styleRate() * 10000) / 100); });
+    document.querySelectorAll('[id^="pcOut-"]').forEach((el) => { if (el.id === "pcOut-setup") { el.innerHTML = setupCalcOut(); return; } const q = Q.find((x) => x.id === el.id.slice(6)); if (q) el.innerHTML = preCalcOut(q); });
+    // the monthly amount follows "what you need for $2 million" until the student types their own
+    { const p = pcPlan(); if (p.monthly == null) document.querySelectorAll('.pc-in[data-k="monthly"]').forEach((i) => { if (i !== document.activeElement) i.value = String(Math.ceil(pcNeed(p))); }); }
   });
 
   // ---------- multimillionaire calculator (after submitting) ----------
@@ -4025,7 +4060,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       if ($("vacNote")) $("vacNote").innerHTML = !done ? "" : v ? `🏖️ Your trips cost about <strong>${money0(v)} a month</strong> spread over the year, so your entertainment &amp; hobbies line must include it. If you marry or have kids, their trips cost more; your wants pay for part of that and the rest comes out of what you invest.` : "No vacations. That leaves more of your wants money for other fun.";
     };
     renderVacSetup();
-    wiz4Hook = () => { renderCarAge(); renderVacSetup(); };
+    wiz4Hook = () => { renderCarAge(); renderVacSetup(); renderSetupCalc(); };
     [["vacStayIn", "vacStay"], ["vacUSIn", "vacUS"], ["vacIntlIn", "vacIntl"]].forEach(([id, key]) => { if ($(id)) $(id).addEventListener("change", (e) => { const v = e.target.value; S.choices = Object.assign({}, S.choices || {}); if (v === "") delete S.choices[key]; else S.choices[key] = Number(v); S.vacSetup = true; save(); renderVacSetup(); renderWants(); }); });
     // more wants: each answer adds to a budget line minimum (see mwParts)
     const mwNote = () => { if (!$("mwNote")) return; const p = mwParts(), t = p.reduce((s, x) => s + x[2], 0); $("mwNote").innerHTML = MW_KEYS.some((k) => mw(k) == null) ? "" : t ? `These add about <strong>${money0(t)} a month</strong>: ${p.map((x) => `${x[1]} ${money0(x[2])}`).join(", ")}. You'll see them in your budget later.` : "None of these: $0 a month. That leaves more of your money for other things."; };
