@@ -770,7 +770,7 @@
   const CHOICES = window.EXAM_CHOICES || [];
   // the union choice only shows for careers where both union and non-union employers hire
   const ilTeacher = () => careerOf().id === "teach" && stateCode(cityOf()) === "IL";
-  const showChoice = (c) => (!c.union || !!unionGroup(careerOf())) && (!c.teacher || !!penKind()) && (!c.carRep || carRepl(c.carWho).some((r) => r.n === c.carRep)) && (!c.degree || !!degGroup()) && (!c.resident || isMedPath()) && !(c.id === "lc_raise" && degGroup() === "teach") && !((c.id === "lc_car" || c.id === "lc_carfix") && carPick().never);
+  const showChoice = (c) => (!c.checkAge || (c.checkAge > (window.EXAM_FINANCE(careerOf()).startAge || 18) + 1 && c.checkAge < retireAge())) && (!c.union || !!unionGroup(careerOf())) && (!c.teacher || !!penKind()) && (!c.carRep || carRepl(c.carWho).some((r) => r.n === c.carRep)) && (!c.degree || !!degGroup()) && (!c.resident || isMedPath()) && !(c.id === "lc_raise" && degGroup() === "teach") && !((c.id === "lc_car" || c.id === "lc_carfix") && carPick().never);
   // vacations picked in setup aren't a Day 1 step (older saves still get the vacation life choice)
   const d1Card = (c) => showChoice(c) && !(c.setup && S && S.vacSetup);
   // some cards change their options with the student's life (divorce only if married, and so on)
@@ -1129,7 +1129,7 @@
     // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.bud = B; L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
+    L.bud = B; L.wantsAt = (age) => (B.wants || 0) * colUp(age); L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
     // living at home after school: your budget's rent (or its minimum), minus $300 a month to your parents, until 24
     // (at least 2 years), invested; rent and the $300 rise with prices
     { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
@@ -1164,6 +1164,9 @@
     L.pre = (age) => (age >= L.start && age < L.paid ? L.Mat(age) : 0);
     const s1 = Math.max(0, T0 - Exp0 - B.loan), s2 = Math.max(0, T0 - Exp0);
     L.flat = stream(s1 + Math.min(s1, E), L.start, L.paid) + stream(s2 + Math.min(s2, E), L.paid, R); // your budget with pay that never goes up
+    // the same plan's balance at age t (in that year's dollars), for the net worth box
+    L.flatAt = (t) => { const c1 = s1 + Math.min(s1, E), c2 = s2 + Math.min(s2, E), a1 = Math.min(t, L.paid), g = (y) => Math.pow(1 + i, 12 * Math.max(0, y));
+      return (t > L.start ? c1 * ann(a1 - L.start) * g(t - a1) : 0) + (t > L.paid ? c2 * ann(t - L.paid) : 0); };
     L.base = gsum(L.Mat, L.start, R);
     L.bal = (age) => (age > L.start ? gsum(L.Mat, L.start, Math.min(age, R)) / grow(R - Math.min(age, R)) : 0);
     // living beyond your means (question 7): the monthly gap goes on a credit card at 24%. Raises and paying off your
@@ -1567,6 +1570,7 @@
       let pmiMonths = 0; while (pmiRate > 0 && pmiMonths < n && bal(pmiMonths) > priceB * 0.8) pmiMonths++; // mortgage insurance (PMI) until you owe 80% of the price (you own 20%), then you ask the lender to drop it
       const cost = (age) => { const k = Math.round((age - hAge) * 12); return (k < n ? pmt : 0) + priceB * Math.pow(1 + APPR, Math.floor(age - hAge)) * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18) + (k < pmiMonths ? loan * pmiRate / 12 : 0); };
       const yrs = R - hAge, equity = priceB * Math.pow(1 + APPR, yrs) - bal(Math.round(yrs * 12));
+      H.mortBalAt = (age) => (age < hAge || (H.card && H.card.sold != null && age >= H.card.sold) ? 0 : bal(Math.round((age - hAge) * 12)) * sh(age)); // what you still owe on the mortgage (your share)
       H.pmt = pmt; H.hoaNow = hoa * up(hAge, 18); H.monthly = cost(hAge); H.equity = equity; H.value = priceB * Math.pow(1 + APPR, yrs); H.appr = APPR; H.mortLeft = bal(Math.round(yrs * 12)); H.ownPart = sh(R - 0.01); H.buyBudget = baseRent(hAge);
       H.parts = [["Mortgage payment (principal + interest)", pmt], ["Property tax", priceB * city.tax / 12], ["Homeowners insurance", priceB * 0.005 / 12], ["Saving for repairs and improvements (1% of the home's value a year: a new furnace, roof, and so on)", priceB * maint / 12]]
         .concat(hoa ? [["HOA fees", hoa * up(hAge, 18)]] : [], pmiRate > 0 ? [[`Mortgage insurance (PMI), about ${(pmiRate * 100).toFixed(2).replace(/0$/, "")}% of the loan a year, until you own 20% (about ${Math.max(1, Math.round(pmiMonths / 12))} years)`, loan * pmiRate / 12]] : []);
@@ -1704,6 +1708,19 @@
         return -gap - cobra - cut - fund * Math.pow(1.04, R - a) - L.cardCost(Math.max(0, need - fund), b);
       };
     }
+    // what you owe at an age: student loans, car loans (yours and your spouse's), and the mortgage
+    L.carDebtAt = (age) => {
+      let t = 0;
+      ["me", "sp"].forEach((who) => { let buys = []; try { buys = L.carBuys(L.carSegs(who), who); } catch (e) { buys = []; }
+        buys.forEach((x) => { if (!x.loan || age < x.b - 1e-9) return; const k = Math.round((age - x.b) * 12); if (k >= x.mos) return;
+          const r = (x.k === "new" ? APRn : APRu) / 1200, g = Math.pow(1 + r, k); t += Math.max(0, x.net * g - x.pay * (g - 1) / r); }); });
+      return t;
+    };
+    L.debtAt = (age) => { const loan = age >= L.start ? loanBalAt(age) : 0, car = L.carDebtAt(age), mort = L.home && L.home.buying && L.home.mortBalAt ? L.home.mortBalAt(age) : 0;
+      return { loan, car, mort, total: loan + car + mort }; };
+    L.loanFreeAge = L.paid;
+    L.payNow = (age) => payAt(L, age).pay; // your own take-home pay a month
+    L.payAll = (age) => payAt(L, age);
     return L;
   }
   function clampAge(v, lo, hi, def) { v = Math.round(Number(v)); return Number.isFinite(v) && v >= lo && v <= hi ? v : Math.min(hi, Math.max(lo, def)); }
@@ -1775,6 +1792,19 @@
   }
   // net worth can be negative (you owe more than you own). In real life lenders cut you off long before debt grows
   // without limit, so debt stops at about one year of pay; past that come collections and often bankruptcy.
+  // net worth at an age along the way (an estimate): your budget plan's balance by then, plus each choice made by then,
+  // counted as if its effect built up evenly from its age to Retirement Day. At Retirement Day it equals the full total.
+  function nwAt(t, LR) {
+    LR = LR || lifeResult(); if (!LR) return 0;
+    const L = LR.L, R = L.R, i = styleRate() / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
+    if (t >= R) return netWorth(LR).nw;
+    let v = L.flatAt(t);
+    LR.items.forEach((x) => { if (!x || !x.delta) return; const id = (x.c && x.c.id) || "";
+      const a = CHOICES.includes(x.c) ? choiceAge(x.c, L) : /ret/i.test(id) ? R : L.start;
+      if (t > a && R > a) v += x.delta * ann(t - a) / ann(R - a); });
+    return v;
+  }
+  window.examNwAt = (t) => { try { return nwAt(t); } catch (e) { return 0; } };
   function netWorth(LR) {
     const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
     return { nw: Math.max(t, -cap), raw: t, capped: t < -cap, cap };
@@ -2110,7 +2140,7 @@
     renderAnswered();
     renderRet();
     const box = $("efBox"); if (!box) return;
-    const bbx = $("bigBox"); if (bbx) bbx.hidden = true;
+    ["bigBox", "payBox", "debtBox", "nwBox"].forEach((id) => { const e = $(id); if (e) e.hidden = true; });
     if (PAGE_DAY === 2) { box.hidden = true; return; }
     const L = S && S.started ? lifePlan(styleRate()) : null;
     if (!L) { box.hidden = true; return; }
@@ -2122,7 +2152,7 @@
     const bal = L.efBal(age);
     $("efAmt").textContent = money0(Math.round(bal));
     const goal = L.efGoal(age), used = (S.choices || {}).lc_layoff === "fund" && L.layHit && age > L.layA;
-    $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.start ? `Starts at age ${L.start}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
+    $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.start ? `Starts at age ${L.start}` : L.efFull(age) ? `Age ${Math.round(age)} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${Math.round(age)} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
     // big purchase savings: the budget's "saving for a big purchase" line in a high-yield savings account (about 3.5%),
     // from the first paycheck until the home is bought (then the down payment comes out of it)
     const bb = $("bigBox");
@@ -2135,8 +2165,21 @@
       if (!(mo > 0)) note = buys ? `Not started yet · need ${money0(Math.round((bq && bq.bigMin) || 0))}/month` : "Not started yet (optional)";
       else if (age < L.start) note = `Starts at age ${L.start}`;
       else if (buys && age >= H.age) { const left = Math.max(0, fv(H.age - L.start) - H.down); bal = left; note = `Paid ${money0(Math.round(H.down))} down on your ${hName} at ${H.age}`; }
-      else { bal = fv(age - L.start); note = buys ? `Age ${age} · goal ${money0(Math.round(H.down))} by ${H.age}` : `Age ${age} · earning about 3.5%`; }
+      else { bal = fv(age - L.start); note = buys ? `Age ${Math.round(age)} · goal ${money0(Math.round(H.down))} by ${H.age}` : `Age ${Math.round(age)} · earning about 3.5%`; }
       $("bigAmt").textContent = money0(Math.round(bal)); $("bigNote").innerHTML = note;
+    }
+    // take-home pay, debt, and net worth at this age
+    if ($("payBox")) {
+      const P = payAt(L, age), D = L.debtAt ? L.debtAt(age) : { total: 0 };
+      $("payBox").hidden = false; $("payAmt").textContent = age < L.start ? "$0" : money0(P.pay) + "/mo";
+      $("payNote").innerHTML = age < L.start ? `Starts at age ${L.start}` : `Age ${Math.round(age)}${P.wed ? (P.spHome ? " · spouse at home" : ` · + spouse ${money0(P.spPay || 0)}`) : ""}`;
+      $("debtBox").hidden = false; $("debtAmt").textContent = money0(Math.round(D.total));
+      const parts = [D.loan > 0.5 ? `loans ${money0(Math.round(D.loan))}` : "", D.car > 0.5 ? `car ${money0(Math.round(D.car))}` : "", D.mort > 0.5 ? `mortgage ${money0(Math.round(D.mort))}` : ""].filter(Boolean);
+      $("debtNote").innerHTML = parts.length ? parts.join(" · ") : age >= L.start ? "Debt-free! 🎉" : "";
+      const bq2 = Q.find((x) => x.type === "budget"), budOK = !bq2 || S.locked || (budTotal(budVals(S.answers[bq2.id])) > 0 && !budMinMiss());
+      let nw = 0; try { nw = budOK ? nwAt(age) : 0; } catch (e) { nw = 0; }
+      $("nwBox").hidden = false; $("nwAmt").textContent = (nw < 0 ? "−" : "") + money0(Math.round(Math.abs(nw)));
+      $("nwNote").innerHTML = !budOK ? "Finish your budget first" : nw >= 1e6 ? `Age ${Math.round(age)} · a millionaire! 🎉` : `Age ${Math.round(age)} · goal: $1,000,000+`;
     }
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
@@ -2511,7 +2554,7 @@ ${d1Rows}
   // changes while a student works. Choices whose age the student picks (marriage, kids) use the usual ages.
   // Same-age order tells a life story: your first job and its benefits (union, health plan, pension, 401(k)), then where
   // you live, then your money habits (credit card, paying off debt, emergency fund), then fun (vacations, betting).
-  const D1_AGES = ["lc_resident", "lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_cards", "lc_home", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_degree", "lc_creep", "lc_car", ...Array.from({ length: 19 }, (_, i) => "lc_car" + (i + 2)), "lc_bill", "lc_marry", "lc_spcar", ...Array.from({ length: 19 }, (_, i) => "lc_spcar" + (i + 2)), "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55"];
+  const D1_AGES = ["lc_resident", "lc_hustle", "lc_union", "lc_hplan", "lc_pension", "lc_roth", "lc_match", "lc_parents", "lc_cards", "lc_home", "lc_payoff", "lc_efund", "lc_vacation", "lc_bet", "lc_bonus", "lc_family", "lc_raise", "lc_degree", "lc_creep", "lc_car", ...Array.from({ length: 19 }, (_, i) => "lc_car" + (i + 2)), "lc_bill", "lc_marry", "lc_spcar", ...Array.from({ length: 19 }, (_, i) => "lc_spcar" + (i + 2)), "lc_kids", "lc_insure", "lc_tip", "lc_carfix", "lc_advisor", "lc_layoff", "lc_divorce", "lc_crash", "lc_layoff55", "lc_check30", "lc_check40", "lc_check50"];
   // life insurance comes up when your first child is born, or when you marry, or at 30
   // (never before the marriage and kids cards, which come at 28)
   const insAge0 = () => { const ch = (S && S.choices) || {}, k = Number(ch.kids) || 0, ka = k ? famKidAges(k, ch, retireAge()) : [];
@@ -2521,7 +2564,7 @@ ${d1Rows}
     const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
       lc_resident: st - ((window.EXAM_RESIDENCY || {}).years || 3), lc_degree: (degPlan() || {}).age || st + 3, lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
-      lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45 };
+      lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45, lc_check30: 30.4, lc_check40: 40.4, lc_check50: 50.4 };
     if (c.carRep) return carRepAge(c.carWho, c.carRep) + (c.carWho === "sp" ? 0.002 : 0);
     return A[c.id] != null ? A[c.id] : 30;
   }
@@ -2862,6 +2905,7 @@ ${d1Rows}
     lc_raise: ["all", "Invest your promotion money instead of spending it."],
     lc_resident: ["ten", "Start investing during residency, even a small share of a small paycheck."],
     lc_bonus: ["invest", "Invest bonuses instead of spending them."],
+    lc_check30: ["up10", "Save a bigger share of your pay as it grows."], lc_check40: ["up10", "Save a bigger share of your pay as it grows."], lc_check50: ["up10", "Save a bigger share of your pay as it grows."],
     lc_divorce: ["mediate", "Use a mediator instead of a court fight with lawyers."],
     lc_advisor: ["diy", "Keep fees low: a 1% advisor fee every year adds up to a lot by retirement."],
     lc_bet: ["skip", "Skip betting apps. The odds always favor the house."],
