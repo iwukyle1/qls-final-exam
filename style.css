@@ -965,3 +965,4 @@ html { scroll-padding-top: 140px; }
 .pre-calc .warn-line { color: #8a4b00; }
 .pre-calc .ok-line { color: var(--ok); }
 .car-fields select { max-width: 100%; }
+.setup-calc:empty { display: none; }
