@@ -399,7 +399,8 @@
     if (extra > 0.005) { const cs = Math.min(extra, Math.max(0, save - (q.saveMin || 0))); save -= cs; ef = Math.max(q.efMin || 0, ef - (extra - cs)); }
     const exp = Math.max(mins, q.takeHome - loan - save - ef);
     const wants = has ? Math.max(0, WANT_KEYS.reduce((t, k) => t + (v[k] || 0), 0)) : Math.max(0, q.takeHome - mins - loan - save - ef);
-    return { take: q.takeHome, loan, save, ef, exp, wants, mine: has };
+    const wb = has ? { eat: Math.max(0, v.eat || 0), subs: Math.max(0, v.subs || 0), extra: Math.max(0, v.extra || 0), fun: Math.max(0, v.fun || 0) } : { eat: 0, subs: 0, extra: 0, fun: wants };
+    return { take: q.takeHome, loan, save, ef, exp, wants, wb, mine: has };
   }
   // months to pay off a loan with a monthly payment (null if the payment never pays it off)
   function payoffMonths(debt, ratePct, pay) {
@@ -1129,7 +1130,7 @@
     // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.bud = B; L.wantsAt = (age) => (B.wants || 0) * colUp(age); L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
+    L.bud = B; L.wantsAt = (age) => (B.wants || 0) * colUp(age); L.wantAt = (k, age) => (k && B.wb && k !== "mix" ? B.wb[k] || 0 : B.wants || 0) * colUp(age); L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
     // living at home after school: your budget's rent (or its minimum), minus $300 a month to your parents, until 24
     // (at least 2 years), invested; rent and the $300 rise with prices
     { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
@@ -1804,6 +1805,9 @@
       if (t > a && R > a) v += x.delta * ann(t - a) / ann(R - a); });
     return v;
   }
+  window.examChoices = () => (S && S.choices) || {};
+  window.examLocked = (id) => !!(S && S.choices && S.choices.final && S.choices.final[id]);
+  window.examMeal = () => { try { return eatMeal(); } catch (e) { return 20; } };
   window.examNwAt = (t) => { try { return nwAt(t); } catch (e) { return 0; } };
   function netWorth(LR) {
     const t = LR.total, L = LR.L, cap = window.EXAM_FINANCE(careerOf()).salary * L.payUp(L.R);
@@ -1930,7 +1934,7 @@
     // the result on Retirement Day stays hidden until the student locks in the choice
     const fin = lock || !!(ch.final && ch.final[c.id]), dis = fin ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const needSp = (c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked) || (c.id === "lc_car" && L && L.carModels && L.carModels.length && (ch.carModel == null || (key !== "lease" && (ch.carFin == null || ((Number(ch.carFin) === 1 || carAtStart()) && ch.carTerm == null)))))
+    const needSp = (c.checkAge && /^up/.test(key || "") && ch["cut" + c.checkAge] == null) || (c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked) || (c.id === "lc_car" && L && L.carModels && L.carModels.length && (ch.carModel == null || (key !== "lease" && (ch.carFin == null || ((Number(ch.carFin) === 1 || carAtStart()) && ch.carTerm == null)))))
       || (c.carRep && L && L.carModels && L.carModels.length && key !== "share" && (ch[CAR_WHO[c.carWho].model(c.carRep)] == null || (key !== "lease" && (ch[CAR_WHO[c.carWho].fin(c.carRep)] == null || (Number(ch[CAR_WHO[c.carWho].fin(c.carRep)]) === 1 && ch[CAR_WHO[c.carWho].term(c.carRep)] == null)))));
     // Day 1: a pick that leaves the student retiring in debt gets a warning before they lock it in, with a way to fix the budget
     const nwNow = !fin && PAGE_DAY === 1 && item && item.opt ? debtCheck() : null;
@@ -1941,7 +1945,7 @@
     const payLine = !efA || efA.pay == null ? "" : `💵 <strong>Your monthly take-home pay at age ${efA.age}:</strong> <strong>${L.m(efA.pay)}</strong><br>${efA.wed ? `💵 <strong>Your spouse's monthly take-home pay:</strong> ${efA.spHome ? "<strong>$0</strong> while staying home with the kids" : `<strong>${L.m(efA.spPay)}</strong>`}<br>` : ""}`;
     const efLine = !efA ? "" : payLine + `🛟 <strong>Your emergency fund at age ${efA.age}:</strong> ${efA.has ? (efA.ef > 0 ? `<strong>${L.m(efA.ef)}</strong> in a money market account` : "<strong>$0</strong> so far. It starts filling from your paychecks now") : "<strong>$0</strong>. You don't have one yet"}<br>`;
     const nwLine = nwAfter == null ? "" : `<p class="lc-nw ${nwAfter < 0 ? "in-debt" : ""}"><strong>After this choice:</strong><br>${efLine}📈 <strong>Your retirement account on Retirement Day:</strong> ${nwAfter < 0 ? `<strong>−${L.m(-nwAfter)}</strong>, so you'd retire in debt` : `<strong>${L.m(nwAfter)}</strong>`}${L.fam && L.fam.married ? " (your half of the household)" : ""}, counting every choice you've made so far.${nwAfter >= 1e6 ? (nwAfter >= 2e6 ? " You're on track to be a <strong>multimillionaire</strong>! 🎉" : " You're on track to be a millionaire! 🎉") : ""}</p>`;
-    const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">${c.id === "lc_car" ? "Choose your car and how you'll pay for it, then lock in your choice." : "Choose how you'll pay off your spouse's debts, then lock in your choice."}</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and ${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? "since it sets part of your budget, you can unlock it later if your budget doesn't work" : "you can't change it after that"}.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
+    const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">${c.checkAge ? "Choose what you'll cut back on, then lock in your choice." : c.id === "lc_car" || c.carRep ? "Choose your car and how you'll pay for it, then lock in your choice." : "Choose how you'll pay off your spouse's debts, then lock in your choice."}</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and ${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? "since it sets part of your budget, you can unlock it later if your budget doesn't work" : "you can't change it after that"}.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
       : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>${nwLine}${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? `<p class="lc-unlock"><button class="btn small-btn" type="button" data-reopen="${c.id}">🔓 Unlock to change this</button> <span class="muted small">This choice sets part of your budget, so you can change it to make your budget work. Lock it in again when you're done.</span></p>` : ""}` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`);
     let body = "";
     if (c.home && L) {
@@ -3104,7 +3108,7 @@ ${d1Rows}
       const c = Object.assign({}, S.choices || {});
       if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
       else if (t.dataset.lc === "kids") { if (t.value === "") delete c.kids; else { c.kids = Number(t.value); c.kidAges = famKidAges(c.kids, c, retireAge()); } }
-      else if (t.value === "" && /^(vac|car|spModel|spFin|spTerm|downPct)/.test(t.dataset.lc)) delete c[t.dataset.lc];
+      else if (t.value === "" && /^(vac|car|spModel|spFin|spTerm|downPct|cut\d)/.test(t.dataset.lc)) delete c[t.dataset.lc];
       else c[t.dataset.lc] = Number(t.value);
       S.choices = c; save(); if (!budSync(t.dataset.lc)) refreshChoices(); return;
     }
