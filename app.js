@@ -2110,6 +2110,7 @@
     renderAnswered();
     renderRet();
     const box = $("efBox"); if (!box) return;
+    const bbx = $("bigBox"); if (bbx) bbx.hidden = true;
     if (PAGE_DAY === 2) { box.hidden = true; return; }
     const L = S && S.started ? lifePlan(styleRate()) : null;
     if (!L) { box.hidden = true; return; }
@@ -2122,6 +2123,21 @@
     $("efAmt").textContent = money0(Math.round(bal));
     const goal = L.efGoal(age), used = (S.choices || {}).lc_layoff === "fund" && L.layHit && age > L.layA;
     $("efNote").innerHTML = !L.efM ? "Not started yet" : age < L.start ? `Starts at age ${L.start}` : L.efFull(age) ? `Age ${age} · full (${L.efM} months of costs), earning about 4%${used ? " · refilled after your job loss" : ""}` : `Age ${age} · ${used ? "refilling after your job loss" : "building"} toward ${money0(Math.round(goal))}`;
+    // big purchase savings: the budget's "saving for a big purchase" line in a high-yield savings account (about 3.5%),
+    // from the first paycheck until the home is bought (then the down payment comes out of it)
+    const bb = $("bigBox");
+    if (bb) {
+      const bq = Q.find((x) => x.type === "budget"), mo = bq ? Math.max(0, budVals(S.answers[bq.id]).big || 0) : 0, H = L.home || {};
+      const fv = (yrs) => { const r = 0.035 / 12, n = Math.max(0, Math.round(yrs * 12)); return mo * ((Math.pow(1 + r, n) - 1) / r); };
+      const buys = H.buying && H.age > L.start + 0.5, hName = { condo: "condo", town: "townhome", house: "house" }[H.type] || "home";
+      bb.hidden = false;
+      let bal = 0, note = "";
+      if (!(mo > 0)) note = buys ? `Not started yet · need ${money0(Math.round((bq && bq.bigMin) || 0))}/month` : "Not started yet (optional)";
+      else if (age < L.start) note = `Starts at age ${L.start}`;
+      else if (buys && age >= H.age) { const left = Math.max(0, fv(H.age - L.start) - H.down); bal = left; note = `Paid ${money0(Math.round(H.down))} down on your ${hName} at ${H.age}`; }
+      else { bal = fv(age - L.start); note = buys ? `Age ${age} · goal ${money0(Math.round(H.down))} by ${H.age}` : `Age ${age} · earning about 3.5%`; }
+      $("bigAmt").textContent = money0(Math.round(bal)); $("bigNote").innerHTML = note;
+    }
   }
   const story = (t) => { const c = careerOf(), F = window.EXAM_FINANCE(c); return t.replace(/\{retireAge\}/g, String(retireAge())).replace(/\{aCareer\}/g, esc(aCareer(c))).replace(/\{path\}/g, esc(F.pathLabel)).replace(/\{debt\}/g, money0(F.debt)).replace(/\{salary\}/g, money0(F.salary)).replace(/\{takeHome\}/g, money0(F.takeHome)).replace(/\{goal\}/g, esc(goalOf(careerOf()))).replace(/\{aJob\}/g, esc(aJob(careerOf()))).replace(/\{job\}/g, esc(jobOf(careerOf()))); };
   // "Show formula" button on calculation questions (the formula stays open once shown).
