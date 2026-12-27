@@ -168,9 +168,15 @@
     const share = 1000 * K * ((city.rent2 || 2011) / (chiOf().rent2 || 2011)) * upSt; // your half of a 2-bedroom (the same as the housing card)
     return { atHome: ["invest", "spend"].includes(ch.lc_parents), invest: ch.lc_parents === "invest", single: ch.aptType === "single", parents: 300 * K * upSt, rent1, share, util: 100 * K * ((city.goods || 107.3) / (chiOf().goods || 107.3)) };
   }
+  // the health plan picked before the budget: its premium compared with a PPO, and its typical care (copays, prescriptions)
+  const HPLAN_F = { ppo: { prem: 1, oop: 1, name: "PPO" }, hmo: { prem: 0.9, oop: 0.75, name: "HMO" }, hsa: { prem: 0.65, oop: 1.35, name: "high-deductible (HSA) plan" } };
+  function hplanForBudget() {
+    const k = ((S && S.choices) || {}).lc_hplan, c = careerOf(); if (PAGE_DAY !== 1 || !c || !HPLAN_F[k]) return null;
+    const F = window.EXAM_FINANCE(c); return { key: k, name: HPLAN_F[k].name, premDiff: F.health.medical * (1 - HPLAN_F[k].prem), oopF: HPLAN_F[k].oop };
+  }
   function helper(rand, career) {
     return {
-      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(), noMatch: PAGE_DAY === 1 && noMatch(career),
+      rand, growth: styleRate(), style: styleOf(), job: esc(jobOf(career)), aJob: esc(aJob(career)), wage: career.wage, inSchool: !!career.inSchool, maxHours: career.inSchool ? SCHOOL_JOB.maxHours || 20 : 40, fin: window.EXAM_FINANCE(career), retireAge: retireAge(), city: esc(cityOf().name), rentF: (cityOf().rent2 || 2011) / (chiOf().rent2 || 2011), goodsF: (cityOf().goods || 107.3) / (chiOf().goods || 107.3), car: (() => { const p = carPlanned(); return { noCar: !!(p.never || (p.age != null && p.age > p.st)), never: !!p.never, age: p.age, pay: CARPAY0.pay, payName: CARPAY0.name }; })(), home: homeForBudget(), hplan: hplanForBudget(), noMatch: PAGE_DAY === 1 && noMatch(career),
       int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)),
       step: (lo, hi, st) => roundTo(lo + Math.floor(rand() * (Math.round((hi - lo) / st) + 1)) * st, 4),
       pick: (arr) => arr[Math.floor(rand() * arr.length)],
@@ -341,7 +347,7 @@
   }
   // ---------- budget plan ----------
   const BUD = [
-    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation (gas, upkeep, fares)"], ["insurance", "🛡️ Car & renters insurance"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
+    ["rent", "🏠 Rent & utilities"], ["food", "🛒 Food & groceries"], ["transport", "🚗 Transportation (gas, upkeep, fares)"], ["insurance", "🚗 Car insurance"], ["renters", "🛡️ Renters insurance"], ["phone", "📱 Phone & internet"], ["health", "🩺 Health & dental care"],
     ["clothes", "👕 Clothes & personal care"], ["yearly", "🗓️ Once-a-year costs (gifts, car registration, new phone)"],
     ["loan", "🎓 Student loan payment"], ["save", "📈 Savings & investing"], ["ef", "🛟 Emergency fund"], ["big", "🏡 Saving for a big purchase (house down payment, car)"],
     ["eat", "🍔 Eating out, drinks & delivery"], ["subs", "📺 Subscriptions"], ["extra", "🛍️ Shopping, pets & extras"], ["fun", "🎉 Entertainment & hobbies"],
@@ -351,9 +357,9 @@
     if (k === "transport" && bq && bq.carPay > 0) return `🚗 Transportation (car payment for your ${bq.carName}, gas, upkeep)`;
     if (k === "rent" && bq && bq.rentNote && /parents/.test(bq.rentNote)) return "🏠 Rent (paid to your parents)";
     return budName0(k, n); };
-  const budName0 = (k, n) => (k === "transport" || k === "insurance") && typeof noCarAtStart === "function" && S && S.career && noCarAtStart() ? (k === "transport" ? "🚌 Transportation (transit pass & rideshares)" : "🛡️ Renters insurance") : n;
-  const NEED_KEYS = ["rent", "food", "transport", "insurance", "phone", "health", "clothes", "yearly"], WANT_KEYS = ["eat", "subs", "extra", "fun"];
-  const NEED_NAMES = { rent: "rent & utilities", food: "food", transport: "transportation", insurance: "car & renters insurance", phone: "phone & internet", health: "health & dental care", clothes: "clothes & personal care", yearly: "once-a-year costs" };
+  const budName0 = (k, n) => (k === "transport" || k === "insurance") && typeof noCarAtStart === "function" && S && S.career && noCarAtStart() ? (k === "transport" ? "🚌 Transportation (transit pass & rideshares)" : "🚗 Car insurance (no car yet)") : n;
+  const NEED_KEYS = ["rent", "food", "transport", "insurance", "renters", "phone", "health", "clothes", "yearly"], WANT_KEYS = ["eat", "subs", "extra", "fun"];
+  const NEED_NAMES = { rent: "rent & utilities", food: "food", transport: "transportation", insurance: "car insurance", renters: "renters insurance", phone: "phone & internet", health: "health & dental care", clothes: "clothes & personal care", yearly: "once-a-year costs" };
   // subscriptions the student picked in the setup, and what they cost each month (2026 prices)
   const subsList = () => { const L = window.EXAM_SUBS || [], on = (S && S.subs) || []; return L.filter((x) => on.includes(x.id)); };
   const subsMin = () => Math.round(subsList().reduce((t, x) => t + x.price, 0) * 100) / 100; // today's prices, the same ones shown in the setup
@@ -470,8 +476,8 @@
   const CAR_CYC = { lease: 3, new: 10, used: 8 }, CAR_NREP = 19;
   const sfx = (n) => (n === 1 ? "" : String(n));
   const CAR_WHO = {
-    me: { id: (n) => "lc_car" + sfx(n), model: (n) => "carModel" + sfx(n), fin: (n) => "carFin" + sfx(n) },
-    sp: { id: (n) => "lc_spcar" + sfx(n), model: (n) => "spModel" + sfx(n), fin: (n) => "spFin" + sfx(n) },
+    me: { id: (n) => "lc_car" + sfx(n), model: (n) => "carModel" + sfx(n), fin: (n) => "carFin" + sfx(n), term: (n) => "carTerm" + sfx(n) },
+    sp: { id: (n) => "lc_spcar" + sfx(n), model: (n) => "spModel" + sfx(n), fin: (n) => "spFin" + sfx(n), term: (n) => "spTerm" + sfx(n) },
   };
   // the wedding age and, if there's a divorce, when your spouse's car stops being part of your costs
   function marryInfo() {
@@ -538,6 +544,27 @@
   // why the student can't leave the budget page yet, as a list of what to fix
   const budWhyHTML = (m) => `🚧 <strong>You can't go to the next page yet. Here's why:</strong><ul class="bud-why">${m.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>Every minimum must be met, and every dollar needs a job ("Left to give a job" must be $0.00).`;
   // a life choice sent the student here to fix their budget: a button back to that choice
+  // minimums that cost more than you take home: ways to save, with the numbers, and the way back to each choice that set
+  // a minimum (the cards before the budget open again; the spending choices from setup can be changed right here)
+  const CUT_COUNTS = [0, 1, 2, 3, 4, 5, 6, 7, 10, 14], CUT_EVENTS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25];
+  function budCutHTML(q) {
+    const ch = S.choices || {}, H = homeForBudget(), tips = [], m0 = (x) => money0(Math.round(x)), done = (id) => !!(ch.final && ch.final[id]);
+    const btn = (ids, t) => `<button class="btn small-btn" type="button" data-reopen="${ids}">↩ ${t}</button>`;
+    if (H && !H.atHome) {
+      const own = H.rent1 + H.util, sh = (H.share || 0) + H.util;
+      if (H.single && own > sh + 10) tips.push(`🏠 <strong>Share an apartment with roommates</strong> instead of living alone: about ${m0(own - sh)} a month less. ${btn("lc_home", "Change where you live")}`);
+      if (sh > H.parents + 10) tips.push(`🏡 <strong>Live with your parents for a while</strong>: you'd pay them about ${m0(H.parents)} a month instead of about ${m0(H.single ? own : sh)} in rent. ${btn("lc_parents,lc_home", "Change where you live")}`);
+    }
+    if (q.carPay > 0) tips.push(`🚗 <strong>Your car payment is ${money(q.carPay)} a month.</strong> A cheaper car, a used car, or a longer loan lowers it. ${btn("lc_car", "Change your car")}`);
+    if (ch.lc_hplan === "ppo") tips.push(`🩺 <strong>An HMO or a high-deductible plan</strong> costs less each month than a PPO. ${btn("lc_hplan", "Change your health plan")}`);
+    const eat = eatMin(), subs = subsMin(), fun = funMin(), extra = extraMin();
+    const sel = (key, list, cur, lab) => `<label>${lab} <select data-cut="${key}">${list.map((n) => `<option value="${n}"${Number(cur) === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>`;
+    const vsel = (key, lab) => `<label>${lab} <select data-cut="${key}">${VAC_FREQ.map(([y, t]) => `<option value="${y}"${Number(ch[key]) === y ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    const subsBox = (window.EXAM_SUBS || []).length ? `<div class="cut-subs"><strong>Subscriptions:</strong> ${(window.EXAM_SUBS || []).map((x) => `<label><input type="checkbox" data-cutsub="${x.id}"${((S && S.subs) || []).includes(x.id) ? " checked" : ""}> ${esc(x.name)} (${money(x.price)})</label>`).join(" ")}</div>` : "";
+    const wants = `<p>🎉 <strong>Your spending choices from the start</strong> set some minimums: eating out &amp; drinks ${m0(eat)}, subscriptions ${money(subs)}, entertainment &amp; trips ${m0(fun)}${extra ? `, extras ${m0(extra)}` : ""} a month. Cut back here, and the minimums change right away:</p>
+      <div class="lc-fields cut-fields">${sel("eatOut", CUT_COUNTS, S.eatOut, "Eat out (times a week)")}${sel("drinks", CUT_COUNTS, S.drinks, "Drinks out (a week)")}${sel("sports", CUT_EVENTS, S.sports, "Sporting events (a year)")}${sel("concerts", CUT_EVENTS, S.concerts, "Concerts (a year)")}${S.vacSetup ? vsel("vacStay", "Staycations") + vsel("vacUS", "U.S. trips") + vsel("vacIntl", "Trips abroad") : ""}</div>${subsBox}`;
+    return `<div class="msg bud-cut"><p>💡 <strong>Ways to make your budget work</strong> (you're short ${money(budShort(q))} a month):</p>${tips.length ? `<ul>${tips.map((t) => `<li>${t}</li>`).join("")}</ul><p class="muted small">Going back opens that choice again. Change it, lock it in again, then press Next to come back to your budget.</p>` : ""}${wants}</div>`;
+  }
   function budReturnHTML() {
     const c = S.returnTo && CHOICES.find((x) => x.id === S.returnTo);
     return c && PAGE_DAY === 1 ? `<div class="msg bud-return">✏️ You came here to adjust your budget for <strong>${c.emoji || ""} ${esc(c.title)}</strong>. Change any line, then <button class="btn primary small-btn" type="button" data-retstep="${c.id}">↩ Go back to that choice</button></div>` : "";
@@ -547,7 +574,7 @@
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
-    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>` : "";
+    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>${budCutHTML(q)}` : "";
     const saveAll = Math.max(0, v.save) + Math.max(0, v.big || 0);
     // saving for a big purchase: what it grows to in a high-yield savings account (about 3.5% a year)
     const bigFV = (yrs) => { const r = 0.035 / 12, n = yrs * 12; return v.big * ((Math.pow(1 + r, n) - 1) / r); };
@@ -856,7 +883,7 @@
     const CP = carPick(), CS = CP.never ? R : CP.age != null ? Math.min(CP.age, R) : f.free;
     L.carStart = CS; L.carNever = !!CP.never;
     { const BR = window.EXAM_BUDGET_RULES || {}, gF = (cityOf().goods || 107.3) / (chiOf().goods || 107.3);
-      L.carRun = noCarAtStart() && !CP.never ? Math.max(0, ((BR.transport || 220) + (BR.insurance || 145) - (BR.noCarTransport || 125) - (BR.renters || 15)) * K * gF) : 0; }
+      L.carRun = noCarAtStart() && !CP.never ? Math.max(0, ((BR.transport || 220) + (BR.insurance || 130) - (BR.noCarTransport || 125)) * K * gF) : 0; }
     L.carRunAt = (age) => L.carRun * up(age, 18);
     const carBuyAge = (k, age) => { const c = CAR[k]; return CS + Math.floor((age - CS) / c.cycle + 1e-9) * c.cycle; };
     // the car the student picks (EXAM_CARS), paid with an auto loan or cash; a lease is always monthly. Older saves with no
@@ -877,7 +904,9 @@
     L.carPrice = (ix, k, age) => CL[ix].price * (k === "used" ? keep(ix, 3) : 1) * K * up(age, 18); // the price when you buy it (3% a year)
     const amort = (P, apr, n) => { const r = apr / 1200; return r ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n; };
     L.carLease = (ix, age) => { const P = L.carPrice(ix, "new", age), res = P * keep(ix, 3); return (P - res) / 36 + (P + res) * (APRn / 2400); };
-    L.carLoan = (ix, k, age, P) => amort(P != null ? P : L.carPrice(ix, k, age), k === "new" ? APRn : APRu, k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60);
+    // the loan length is the student's choice: 4, 5 or 6 years (48, 60 or 72 months); not picked yet = 6 years new, 5 used
+    L.termOf = (v, k) => ([48, 60, 72].includes(Number(v)) ? Number(v) : k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60);
+    L.carLoan = (ix, k, age, P, mos) => amort(P != null ? P : L.carPrice(ix, k, age), k === "new" ? APRn : APRu, L.termOf(mos, k));
     // when you replace a car you own, you trade in the old one: what it's worth lowers what you pay for the next car
     const netPrice = (k, b, fit, first) => { const ix = fit ? L.carFit(mIx, b) : mIx, P = L.carPrice(ix, k, b), cyc = CAR[k].cycle;
       if (first) return { ix, P, net: P, trade: 0 };
@@ -891,9 +920,9 @@
       const N = netPrice(k, b, fit, first);
       // you have no savings yet when you start work, so a first car then is always an auto loan; later cars can be cash
       if (L.carFin === "cash" && !(first && carAtStart() && b <= CS + 1e-9)) return mo === 0 ? N.net : 0;
-      return mo < CAR[k].years * 12 ? L.carLoan(N.ix, k, b, N.net) : 0; };
+      return mo < L.termOf(chc.carTerm, k) ? L.carLoan(N.ix, k, b, N.net, chc.carTerm) : 0; };
     const carPay = (k, age) => { const b = carBuyAge(k, age); return payFor(k, age, b, true, b <= CS + 1e-9); };
-    L.carPayAt = (k, age) => (mIx == null || !CL.length ? CAR[k].pay * up(age, 18) : k === "lease" ? L.carLease(L.carFit(mIx, age), age) : L.carLoan(L.carFit(mIx, age), k, age));
+    L.carPayAt = (k, age) => (mIx == null || !CL.length ? CAR[k].pay * up(age, 18) : k === "lease" ? L.carLease(L.carFit(mIx, age), age) : L.carLoan(L.carFit(mIx, age), k, age, null, chc.carTerm));
     // the option text for the car you picked
     L.carDesc = (k) => {
       const years = { new: 10, used: 8 }[k];
@@ -901,8 +930,8 @@
       if (mIx == null || !CL.length) return k === "lease" ? `Lease a new car every 3 years (about ${L.m(L.carPayAt("lease", L.carStart))} a month to start, and the payments never end).` : k === "new" ? `Buy a new car every 10 years (about ${L.m(L.carPayAt("new", L.carStart))} a month for 6 years on the first one).` : `Buy a reliable used car every 8 years (about ${L.m(L.carPayAt("used", L.carStart))} a month for 5 years on the first one).`;
       const ix = L.carFit(mIx, L.carStart), m = CL[ix], a = L.carStart, swap = ix !== mIx ? ` (a ${CL[mIx].name} won't fit your family)` : "";
       if (k === "lease") return `Lease a new ${m.name}${swap} for 3 years: about ${L.m(L.carLease(ix, a))} a month. When the lease ends, you'll choose your next car. (You can't pay cash for a lease.)`;
-      const loanTxt = `a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a))} a month)`;
-      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" && carAtStart() ? `${L.m(price)} with ${loanTxt}, since you have no savings yet when you start work` : L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? `${L.m(price)} with a ${k === "new" ? (CR8.newMonths || 72) / 12 : (CR8.usedMonths || 60) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a))} a month, ${L.m(L.carLoan(ix, k, a) * (k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60) - price)} in interest)` : `${L.m(price)} (choose cash or a loan above)`;
+      const loanTxt = `a ${L.termOf(chc.carTerm, k) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a, null, chc.carTerm))} a month)`;
+      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" && carAtStart() ? `${L.m(price)} with ${loanTxt}, since you have no savings yet when you start work` : L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? `${L.m(price)} with a ${L.termOf(chc.carTerm, k) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a, null, chc.carTerm))} a month, ${L.m(L.carLoan(ix, k, a, null, chc.carTerm) * L.termOf(chc.carTerm, k) - price)} in interest)` : `${L.m(price)} (choose cash or a loan above)`;
       return `Buy a ${k === "used" ? "3-year-old used" : "new"} ${m.name}${swap} and keep it ${years} years: ${how}. Then you'll choose your next car, and trading in this one lowers its price.`;
     };
     // once you're married, your spouse needs a car too (the same plan as yours, starting at the wedding), and you share
@@ -914,14 +943,14 @@
     const INS = window.EXAM_CAR_INS || { age: [] }, BRi = window.EXAM_BUDGET_RULES || {};
     L.insAgeF = (age) => { const r = (INS.age || []).find(([a, b]) => age >= a && age < b); return r ? r[2] : 1; };
     L.insCarF = (ix) => (CL[ix] && CL[ix].ins ? CL[ix].ins / 1.21 : 1);
-    L.insBase = ((BRi.insurance || 145) - (BRi.renters || 15)) * K * ((cityOf().goods || 107.3) / (chiOf().goods || 107.3));
+    L.insBase = (BRi.insurance || 130) * K * ((cityOf().goods || 107.3) / (chiOf().goods || 107.3));
     L.insAt = (age, ix) => L.insBase * up(age, 18) * L.insAgeF(age) * L.insCarF(ix != null ? ix : mIx == null ? -1 : L.carFit(mIx, age)); // car insurance a month at an age
     L.insExtra = (age) => L.insAt(age) - L.insBase * up(age, 18); // more (or less) than the budget's insurance line
     // a first car when you start work: its payment (loan or lease) is a line in your budget. The budget's line keeps
     // going (rising 3% a year like the rest of your budget), so only what your cars cost beyond it comes out of investing.
     { const k0 = chc.lc_car, ok = carAtStart() && mIx != null && ["new", "used", "lease"].includes(k0) && (k0 === "lease" || !!L.carFin); // the first car is always a loan (no savings yet)
       const ix0 = ok ? mIx : null; // at the age you start work, it's just you, so any car fits
-      L.carPay0 = ok ? (k0 === "lease" ? L.carLease(ix0, CS) : L.carLoan(ix0, k0, CS)) : 0;
+      L.carPay0 = ok ? (k0 === "lease" ? L.carLease(ix0, CS) : L.carLoan(ix0, k0, CS, null, chc.carTerm)) : 0;
       L.carAtStart = carAtStart();
       L.carPay0Name = ok ? `${k0 === "lease" ? "leased" : k0 === "used" ? "used" : "new"} ${CL[ix0].name}` : ""; }
     { const bqc = Q.find((q) => q.type === "budget"), P0 = (bqc && bqc.carPay) || 0;
@@ -939,22 +968,22 @@
     const finOf = (v, d) => (Number(v) === 2 ? "cash" : Number(v) === 1 ? "loan" : d);
     const W8 = CAR_WHO;
     const chainOf = (who) => {
-      if (who === "me") return { b: CS, end: R, k0: chc.lc_car, ix0: mIx, fin0: L.carFin };
+      if (who === "me") return { b: CS, end: R, k0: chc.lc_car, ix0: mIx, fin0: L.carFin, mos0: chc.carTerm };
       const Fm = L.fam || {}; if (!Fm.married) return null; const end = L.divorced ? L.divAge : R; if (Fm.mAge >= end) return null;
-      return { b: Fm.mAge, end, k0: chc.lc_spcar, ix0: numOr(chc.spModel, mIx == null ? 0 : mIx), fin0: finOf(chc.spFin, null) };
+      return { b: Fm.mAge, end, k0: chc.lc_spcar, ix0: numOr(chc.spModel, mIx == null ? 0 : mIx), fin0: finOf(chc.spFin, null), mos0: chc.spTerm };
     };
     L.carSegs = (who, k0, cut, over) => {
       const W = W8[who], st = chainOf(who); if (!st || (cut != null && cut <= 1)) return [];
       let first;
-      if (over && over.n === 1) first = { b: st.b, k: over.k, ix: numOr(over.ix, st.ix0), fin: over.fin || st.fin0, n: 1 };
-      else { const kk = k0 != null ? k0 : st.k0; if (!CAR[kk] && kk !== "share") return []; first = { b: st.b, k: kk, ix: st.ix0, fin: st.fin0, n: 1 }; }
+      if (over && over.n === 1) first = { b: st.b, k: over.k, ix: numOr(over.ix, st.ix0), fin: over.fin || st.fin0, mos: over.mos, n: 1 };
+      else { const kk = k0 != null ? k0 : st.k0; if (!CAR[kk] && kk !== "share") return []; first = { b: st.b, k: kk, ix: st.ix0, fin: st.fin0, mos: st.mos0, n: 1 }; }
       const out = [first]; if (first.k === "share" || (over && over.n === 1)) return out;
       let a = st.b, prev = first;
       for (let n = 2; n <= CAR_NREP + 1; n++) {
         a += CAR[prev.k].cycle; if (a > st.end - 1 + 1e-9 || (cut != null && n >= cut)) break;
         let sg;
-        if (over && over.n === n) sg = { b: a, k: over.k, ix: numOr(over.ix, prev.ix), fin: over.fin || prev.fin, n };
-        else { const kk = chc[W.id(n)]; if (!CAR[kk] && kk !== "share") break; sg = { b: a, k: kk, ix: numOr(chc[W.model(n)], prev.ix), fin: finOf(chc[W.fin(n)], prev.fin), n }; }
+        if (over && over.n === n) sg = { b: a, k: over.k, ix: numOr(over.ix, prev.ix), fin: over.fin || prev.fin, mos: over.mos, n };
+        else { const kk = chc[W.id(n)]; if (!CAR[kk] && kk !== "share") break; sg = { b: a, k: kk, ix: numOr(chc[W.model(n)], prev.ix), fin: finOf(chc[W.fin(n)], prev.fin), mos: chc[W.term(n)], n }; }
         out.push(sg); prev = sg; if (sg.k === "share" || (over && over.n === n)) break;
       }
       return out;
@@ -968,17 +997,17 @@
         for (let b = sg.b; b < end - 1e-9; b += cyc) {
           const pv = buys[buys.length - 1], ix = who === "sp" ? sg.ix : L.carFit(sg.ix, b), P = L.carPrice(ix, sg.k, b);
           const trade = pv && pv.k !== "lease" && pv.k !== "share" ? L.carPrice(pv.ix, pv.k, b) * keep(pv.ix, b - pv.b) : 0;
-          buys.push({ b, k: sg.k, ix, fin: sg.fin, P, trade, net: Math.max(0, P - trade), sale: sg.k === "lease" ? trade : 0, first: !pv, n: sg.n }); } });
+          buys.push({ b, k: sg.k, ix, fin: sg.fin, mos: L.termOf(sg.mos, sg.k), P, trade, net: Math.max(0, P - trade), sale: sg.k === "lease" ? trade : 0, first: !pv, n: sg.n }); } });
       buys.forEach((x, j) => { x.end = j + 1 < buys.length ? buys[j + 1].b : stop;
         // you have no savings yet when you start work, so a first car then is always an auto loan; later cars can be cash
         x.loan = x.k !== "lease" && x.k !== "share" && !(x.fin === "cash" && !(who !== "sp" && x.first && carAtStart() && x.b <= CS + 1e-9));
-        x.pay = x.k === "share" ? 0 : x.k === "lease" ? L.carLease(x.ix, x.b) : x.loan ? L.carLoan(x.ix, x.k, x.b, x.net) : 0; });
+        x.pay = x.k === "share" ? 0 : x.k === "lease" ? L.carLease(x.ix, x.b) : x.loan ? L.carLoan(x.ix, x.k, x.b, x.net, x.mos) : 0; });
       return buys;
     };
     const buyPay = (x, age) => { if (age < x.b - 1e-9) return 0; const mo = Math.round((age - x.b) * 12);
       if (x.k === "share") return mo === 0 ? -x.sale : 0; // sharing one car: sell your spouse's car
       if (x.k === "lease") return (age < x.end - 1e-9 ? x.pay : 0) - (mo === 0 ? x.sale : 0); // switching to a lease: you sell the car you owned
-      if (x.loan) return mo < CAR[x.k].years * 12 ? x.pay : 0;
+      if (x.loan) return mo < x.mos ? x.pay : 0;
       return mo === 0 ? x.net : 0; };
     const tlCost = (who, segs) => {
       if (!segs.length) return 0;
@@ -993,18 +1022,18 @@
     const chainOK = (who) => CL.length && (who === "sp" ? !!chainOf("sp") : mIx != null && !!CAR[chc.lc_car]);
     // a car card's option: what it costs compared with keeping the plan you had (so the cards add up)
     L.carRepEff = (who, n, k) => { if (!chainOK(who)) return 0; const W = W8[who];
-      const base = tlCost(who, L.carSegs(who, null, n)), segs = L.carSegs(who, null, null, { n, k, ix: chc[W.model(n)], fin: finOf(chc[W.fin(n)], null) });
+      const base = tlCost(who, L.carSegs(who, null, n)), segs = L.carSegs(who, null, null, { n, k, ix: chc[W.model(n)], fin: finOf(chc[W.fin(n)], null), mos: chc[W.term(n)] });
       if (!segs.some((x) => x.n === n)) return 0;
       return -(tlCost(who, segs) - base); };
     // what a car card needs to show: the age, the car you have now, and your family size
     L.carRep = (who, n) => { if (!chainOK(who)) return null; const W = W8[who], st = chainOf(who);
-      const ix = numOr(chc[W.model(n)], null), fin = finOf(chc[W.fin(n)], null);
-      if (n === 1) return { who, n, age: st.b, prevK: null, cur: null, curName: null, need: L.famAt(st.b), ix, fin, trade: 0 };
+      const ix = numOr(chc[W.model(n)], null), fin = finOf(chc[W.fin(n)], null), mos = chc[W.term(n)];
+      if (n === 1) return { who, n, age: st.b, prevK: null, cur: null, curName: null, need: L.famAt(st.b), ix, fin, mos, trade: 0 };
       const segs = L.carSegs(who, null, n), last = segs[segs.length - 1];
       if (segs.length !== n - 1 || last.k === "share") return null;
       const age = last.b + CAR[last.k].cycle; if (age > st.end - 1 + 1e-9) return null;
       const buys = L.carBuys(segs, who).filter((x) => x.b < age - 1e-9), cur = buys[buys.length - 1];
-      return { who, n, age, prevK: last.k, cur, curName: CL[cur.ix].name, need: L.famAt(age), ix, fin,
+      return { who, n, age, prevK: last.k, cur, curName: CL[cur.ix].name, need: L.famAt(age), ix, fin, mos,
         trade: cur.k === "lease" ? 0 : L.carPrice(cur.ix, cur.k, age) * keep(cur.ix, age - cur.b) }; };
     // the question on a car card
     L.carRepAsk = (who, n) => { const r = L.carRep(who, n), sp = who === "sp", yr = sp ? "your spouse's" : "your";
@@ -1021,17 +1050,17 @@
       if (r.ix == null) return { lease: "Lease a new car for 3 years" + pick + ".", new: "Buy a new car and keep it 10 years" + pick + ".", used: "Buy a 3-year-old used car and keep it 8 years" + pick + "." }[k];
       const m = CL[r.ix], a = r.age, half = sp ? " (you pay half)" : "";
       if (k === "lease") return `Lease a new ${m.name} for 3 years: about ${L.m(L.carLease(r.ix, a))} a month${half}, and you'll choose again when the lease ends. (You can't pay cash for a lease.)${r.trade ? ` You sell the ${r.curName} for about ${L.m(r.trade)}, which goes back into your investments.` : ""}`;
-      const P = L.carPrice(r.ix, k, a), net = Math.max(0, P - r.trade), mos = k === "new" ? CR8.newMonths || 72 : CR8.usedMonths || 60;
+      const P = L.carPrice(r.ix, k, a), net = Math.max(0, P - r.trade), mos = L.termOf(r.mos, k);
       const tr = r.trade ? ` After trading in the ${r.curName} (worth about ${L.m(r.trade)}), you owe ${L.m(net)}.` : r.cur && r.cur.k === "lease" ? " The lease ended, so there's nothing to trade in." : "";
-      const how = r.fin === "cash" ? `pay ${L.m(net)} in cash, all at once, out of your investments${half}` : r.fin === "loan" ? `a ${mos / 12}-year auto loan at ${k === "new" ? APRn : APRu}%: about ${L.m(L.carLoan(r.ix, k, a, net))} a month${half}` : "pick cash or a loan above";
+      const how = r.fin === "cash" ? `pay ${L.m(net)} in cash, all at once, out of your investments${half}` : r.fin === "loan" ? `a ${mos / 12}-year auto loan at ${k === "new" ? APRn : APRu}%: about ${L.m(L.carLoan(r.ix, k, a, net, mos))} a month${half}, ${L.m(L.carLoan(r.ix, k, a, net, mos) * mos - net)} in interest` : "pick cash or a loan above";
       return `Buy a ${k === "used" ? "3-year-old used" : "new"} ${m.name} for about ${L.m(P)} and keep it ${CAR[k].cycle} years.${tr} How you pay: ${how}.`; };
     L.carCount = (k) => Math.ceil((R - CS) / CAR[k].cycle);
     L.carCyc = (k) => CAR[k].cycle;
     // your monthly budget at the age you get a car, with each car plan's payment in it (the payment comes out of what you invest)
-    L.carBudget = (age, ix) => {
+    L.carBudget = (age, ix, mos) => {
       if (!(L.Sat && L.th)) return "";
       const th = L.th(age), live = Exp0 * colUp(age), loan = loanAt(age), left = Math.max(0, th - live - loan), m0 = (x) => money0(Math.round(x));
-      const rows = [["used", "🚙 Used car"], ["new", "🚗 New car"], ["lease", "📄 Lease"]].map(([k, n]) => { const p = ix != null && CL[ix] ? (k === "lease" ? L.carLease(ix, age) : L.carLoan(ix, k, age)) : L.carPayAt(k, age); return `<tr><td>${n}</td><td>${m0(p)}</td><td><strong>${m0(Math.max(0, left - p))}</strong>${p > left ? ` <span class="bud-warn">(${m0(p - left)} short)</span>` : ""}</td></tr>`; }).join("");
+      const rows = [["used", "🚙 Used car"], ["new", "🚗 New car"], ["lease", "📄 Lease"]].map(([k, n]) => { const p = ix != null && CL[ix] ? (k === "lease" ? L.carLease(ix, age) : L.carLoan(ix, k, age, null, mos)) : L.carPayAt(k, age); return `<tr><td>${n}</td><td>${m0(p)}</td><td><strong>${m0(Math.max(0, left - p))}</strong>${p > left ? ` <span class="bud-warn">(${m0(p - left)} short)</span>` : ""}</td></tr>`; }).join("");
       return `<div class="car-budget"><p><strong>🧾 Your monthly budget at age ${age}</strong> (your budget${budAt() ? " " + budAt() : ""}, with raises and prices since then): take-home pay <strong>${m0(th)}</strong> − living costs (needs + wants) ${m0(live)}${loan ? ` − student loan ${m0(loan)}` : ""} = <strong>${m0(left)} a month to save and invest</strong>. A car payment comes out of that:</p>
         <table class="cs-table"><thead><tr><th>Car plan</th><th>Car payment</th><th>Left to save &amp; invest each month</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     };
@@ -1205,7 +1234,12 @@
       // married with kids at home: the family plan costs more, so the difference between plans is bigger (your half)
       famF: (age) => { const Fm = L.fam || {}; return Fm.married && age >= Fm.mAge && (Fm.kAges || []).some((b) => age >= b && age - b < 18) ? HP.family / HP.single / 2 : 1; },
       diff: (k, age) => (L.hp.prem("ppo", age) - L.hp.prem(k, age)) * L.hp.famF(age) + (L.hp.oop("ppo", age) - L.hp.oop(k, age) * (1 - HPLAN[k].tax)) + L.hp.seed(k, age),
-      eff: (k0) => gsum((age) => L.hp.diff(L.hp.planAt(k0, age), age), L.start, R),
+      // the budget (made with the plan you picked) already has its premium and typical care in it, growing with your pay
+      // and prices; only the rest of the difference (later premium growth, HSA money and taxes, switching plans) counts here
+      covered: (k0, age) => { const bq = (Q || []).find((x) => x.type === "budget"); if (!bq || !bq.hpKey || !HPLAN[k0]) return 0;
+        const pd = F.health.medical * (1 - HPLAN[k0].prem), cd = (bq.hpBase || 0) - Math.round((bq.hpBase || 0) * HPLAN[k0].oop / 5) * 5;
+        return pd * L.th(age) / T0 + cd * colUp(age); },
+      eff: (k0) => gsum((age) => L.hp.diff(L.hp.planAt(k0, age), age) - L.hp.covered(k0, age), L.start, R),
     };
     // health costs grow faster than most pay; whatever outgrows your raises comes out of what you invest
     const hc = (age) => { const t = Math.max(0, age - L.start), pay = payUp(age);
@@ -1744,6 +1778,9 @@
     const a = e.target.closest && e.target.closest("[data-adjbud]");
     if (a) { S.returnTo = a.dataset.adjbud; save(); const b = STEPS.findIndex((x) => x.kind === "q" && x.q.type === "budget"); if (b >= 0) { S.stepAt = STEPS[b].id; save(); applyStep(true); }
       const q = Q.find((x) => x.type === "budget"), live = q && $("budlive-" + q.id); if (live) live.innerHTML = budgetLive(q); return; }
+    const ro = e.target.closest && e.target.closest("[data-reopen]");
+    if (ro) { const ids = ro.dataset.reopen.split(","); S.choices = Object.assign({}, S.choices || {}); S.choices.final = Object.assign({}, S.choices.final || {}); ids.forEach((id) => delete S.choices.final[id]);
+      save(); render(); const i = STEPS.findIndex((x) => x.id === ids[0]); if (i >= 0) goStep(i); return; }
     const r = e.target.closest && e.target.closest("[data-retstep]");
     if (r) { const i = STEPS.findIndex((x) => x.id === r.dataset.retstep); if (budMinMiss()) return budGateStop(); delete S.returnTo; save(); const bq = Q.find((x) => x.type === "budget"), bl = bq && $("budlive-" + bq.id); if (bl) bl.innerHTML = budgetLive(bq); refreshChoices(); if (i >= 0) goStep(i); }
   });
@@ -1751,9 +1788,10 @@
   // a student without a car can get one at a life event (they pick the car, new/used/lease, and how to pay on the car card)
   // which car (it has to seat your family at that age) and how you'll pay: on the car card, and wherever a car can be bought
   function carFieldsHTML(L, dis, age, n, who) {
-    const sp = who === "sp", W = CAR_WHO[sp ? "sp" : "me"], fM = n ? W.model(n) : "carModel", fF = n ? W.fin(n) : "carFin", sx = n ? String(n) : "", ch = S.choices || {}, need = sp ? 1 : L.famAt(age), noCash = !sx && carAtStart() && age <= L.start, mi = ch[fM] == null ? "" : String(ch[fM]), fi = ch[fF] == null ? "" : String(ch[fF]);
+    const sp = who === "sp", W = CAR_WHO[sp ? "sp" : "me"], fM = n ? W.model(n) : "carModel", fF = n ? W.fin(n) : "carFin", fT = n ? W.term(n) : "carTerm", ti = (S.choices || {})[fT] == null ? "" : String((S.choices || {})[fT]), sx = n ? String(n) : "", ch = S.choices || {}, need = sp ? 1 : L.famAt(age), noCash = !sx && carAtStart() && age <= L.start, mi = ch[fM] == null ? "" : String(ch[fM]), fi = ch[fF] == null ? "" : String(ch[fF]);
     return `<div class="lc-fields car-fields"><label>${sp ? "Which car for your spouse?" : "Which car?"} <select data-lc="${fM}"${dis}><option value=""${mi === "" ? " selected" : ""}>Choose…</option>${L.carModels.map((m, j) => `<option value="${j}"${mi === String(j) ? " selected" : ""}${m.seats < need ? " disabled" : ""}>${esc(m.name)}: ${m.kind}, seats ${m.seats}, about ${L.m(L.carPrice(j, "new", 18))} new or ${L.m(L.carPrice(j, "used", 18))} used today${m.seats < need ? ` (too small for your family of ${need})` : ""}</option>`).join("")}</select></label>
-          <label>How will you pay if you buy? <select data-lc="${fF}"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>Take out an auto loan</option>${noCash ? "" : `<option value="2"${fi === "2" ? " selected" : ""}>Pay cash</option>`}</select></label></div>${noCash ? `<p class="muted small">💵 You start work with no savings, so you can't pay cash for this first car: it takes an auto loan. When it's time for your next car, you'll choose again, and you may have saved enough to pay cash.</p>` : sx ? `<p class="muted small">💵 <strong>Cash</strong> means no interest, but the whole price comes out of your investments at once. 🏦 <strong>A loan</strong> spreads out the cost, but you pay interest${L.carAPR.credit ? ` (with your ${L.carAPR.credit.name} credit score: ${L.carAPR.new}% on a new car, ${L.carAPR.used}% on a used one)` : ""}.</p>` : ""}`;
+          <label>How will you pay if you buy? <select data-lc="${fF}"${dis}><option value=""${fi === "" ? " selected" : ""}>Choose…</option><option value="1"${fi === "1" ? " selected" : ""}>Take out an auto loan</option>${noCash ? "" : `<option value="2"${fi === "2" ? " selected" : ""}>Pay cash</option>`}</select></label>
+          <label>Loan length (if you take a loan) <select data-lc="${fT}"${dis}><option value=""${ti === "" ? " selected" : ""}>Choose…</option>${[[48, "4 years"], [60, "5 years"], [72, "6 years"]].map(([v, t]) => `<option value="${v}"${ti === String(v) ? " selected" : ""}>${t} (${v} payments)</option>`).join("")}</select></label></div><p class="muted small">📅 <strong>A shorter loan</strong> means bigger payments but less interest, and the car is paid off sooner. <strong>A longer loan</strong> means smaller payments but more interest.</p>${noCash ? `<p class="muted small">💵 You start work with no savings, so you can't pay cash for this first car: it takes an auto loan. When it's time for your next car, you'll choose again, and you may have saved enough to pay cash.</p>` : sx ? `<p class="muted small">💵 <strong>Cash</strong> means no interest, but the whole price comes out of your investments at once. 🏦 <strong>A loan</strong> spreads out the cost, but you pay interest${L.carAPR.credit ? ` (with your ${L.carAPR.credit.name} credit score: ${L.carAPR.new}% on a new car, ${L.carAPR.used}% on a used one)` : ""}.</p>` : ""}`;
   }
   function carSwitch(field, dis, L) {
     const e = carEvents().find((x) => x.field === field); if (!e) return "";
@@ -1831,8 +1869,8 @@
     // the result on Retirement Day stays hidden until the student locks in the choice
     const fin = lock || !!(ch.final && ch.final[c.id]), dis = fin ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const needSp = (c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked) || (c.id === "lc_car" && L && L.carModels && L.carModels.length && (ch.carModel == null || (key !== "lease" && ch.carFin == null)))
-      || (c.carRep && L && L.carModels && L.carModels.length && key !== "share" && (ch[CAR_WHO[c.carWho].model(c.carRep)] == null || (key !== "lease" && ch[CAR_WHO[c.carWho].fin(c.carRep)] == null)));
+    const needSp = (c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked) || (c.id === "lc_car" && L && L.carModels && L.carModels.length && (ch.carModel == null || (key !== "lease" && (ch.carFin == null || ((Number(ch.carFin) === 1 || carAtStart()) && ch.carTerm == null)))))
+      || (c.carRep && L && L.carModels && L.carModels.length && key !== "share" && (ch[CAR_WHO[c.carWho].model(c.carRep)] == null || (key !== "lease" && (ch[CAR_WHO[c.carWho].fin(c.carRep)] == null || (Number(ch[CAR_WHO[c.carWho].fin(c.carRep)]) === 1 && ch[CAR_WHO[c.carWho].term(c.carRep)] == null)))));
     // Day 1: a pick that leaves the student retiring in debt gets a warning before they lock it in, with a way to fix the budget
     const nwNow = !fin && PAGE_DAY === 1 && item && item.opt ? debtCheck() : null;
     const debtWarn = nwNow != null && nwNow < 0 ? `<div class="msg error lc-debt">⚠️ <strong>Heads up: with this choice, you'd retire in debt</strong> (${L ? "−" + L.m(-nwNow) : ""} on Retirement Day). Your choices so far cost more than your budget saves. You can pick a different option, or adjust your budget (spend less on wants, or save more) and come back. <button class="btn small-btn" type="button" data-adjbud="${c.id}">✏️ Adjust my budget</button></div>` : "";
@@ -1842,8 +1880,8 @@
     const payLine = !efA || efA.pay == null ? "" : `💵 <strong>Your monthly take-home pay at age ${efA.age}:</strong> <strong>${L.m(efA.pay)}</strong><br>${efA.wed ? `💵 <strong>Your spouse's monthly take-home pay:</strong> ${efA.spHome ? "<strong>$0</strong> while staying home with the kids" : `<strong>${L.m(efA.spPay)}</strong>`}<br>` : ""}`;
     const efLine = !efA ? "" : payLine + `🛟 <strong>Your emergency fund at age ${efA.age}:</strong> ${efA.has ? (efA.ef > 0 ? `<strong>${L.m(efA.ef)}</strong> in a money market account` : "<strong>$0</strong> so far. It starts filling from your paychecks now") : "<strong>$0</strong>. You don't have one yet"}<br>`;
     const nwLine = nwAfter == null ? "" : `<p class="lc-nw ${nwAfter < 0 ? "in-debt" : ""}"><strong>After this choice:</strong><br>${efLine}📈 <strong>Your retirement account on Retirement Day:</strong> ${nwAfter < 0 ? `<strong>−${L.m(-nwAfter)}</strong>, so you'd retire in debt` : `<strong>${L.m(nwAfter)}</strong>`}${L.fam && L.fam.married ? " (your half of the household)" : ""}, counting every choice you've made so far.${nwAfter >= 1e6 ? (nwAfter >= 2e6 ? " You're on track to be a <strong>multimillionaire</strong>! 🎉" : " You're on track to be a millionaire! 🎉") : ""}</p>`;
-    const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">${c.id === "lc_car" ? "Choose your car and how you'll pay for it, then lock in your choice." : "Choose how you'll pay off your spouse's debts, then lock in your choice."}</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and you can't change it after that.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
-      : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>${nwLine}` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`);
+    const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">${c.id === "lc_car" ? "Choose your car and how you'll pay for it, then lock in your choice." : "Choose how you'll pay off your spouse's debts, then lock in your choice."}</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and ${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? "since it sets part of your budget, you can unlock it later if your budget doesn't work" : "you can't change it after that"}.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
+      : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>${nwLine}${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? `<p class="lc-unlock"><button class="btn small-btn" type="button" data-reopen="${c.id}">🔓 Unlock to change this</button> <span class="muted small">This choice sets part of your budget, so you can change it to make your budget work. Lock it in again when you're done.</span></p>` : ""}` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`);
     let body = "";
     if (c.home && L) {
       const H = L.home, CITIES = window.EXAM_CITIES || [], radios = (name, cur, list) => `<div class="lc-options">${list.map(([k, t]) => `<label class="lc-opt${cur === k ? " picked" : ""}"><input type="radio" name="lcs-${name}" value="${k}"${cur === k ? " checked" : ""}${dis}> <span>${t}</span></label>`).join("")}</div>`;
@@ -1929,7 +1967,7 @@
           <p class="muted small">🛡️ <strong>Car insurance</strong> depends on your age and your car. Drivers under 25 pay the most, and prices drop as you get older (Experian 2026). ${mi !== "" ? `For a ${esc(L.carModels[L.carFit(Number(mi), L.carStart)].name)}, expect about <strong>${L.m(L.insAt(L.carStart))} a month at age ${L.carStart}</strong>. In today's dollars, that's about ${L.m(L.insAt(L.carStart) / L.up(L.carStart, 18))} a month${L.carStart < 50 ? `, dropping to about ${L.m(L.insAt(50) / L.up(50, 18))} by age 50` : ""}. ` : ""}Electric and luxury cars cost the most to insure (a Tesla Model Y costs about 80% more than a Honda CR-V); family SUVs and minivans cost the least. Anything above the insurance line in your budget comes out of what you invest.</p>` + body;
       }
       if (c.carRep && L && L.carModels && L.carModels.length) { const r = L.carRep(c.carWho, c.carRep);
-        if (r) body = carFieldsHTML(L, dis, r.age, c.carRep, c.carWho) + `<p class="muted small">🏷️ Prices are for age ${r.age}: car prices rise about 3% a year. ${c.carWho === "sp" ? `👨‍👩‍👧 Only one of your cars has to fit your whole family (at ${r.age} that's ${r.need} people).` : `👨‍👩‍👧 <strong>Your car has to fit your family:</strong> at ${r.age} that's ${r.need === 1 ? "just you" : `${r.need} people`}.`}${r.ix != null ? ` 🛡️ Car insurance for a ${esc(L.carModels[r.ix].name)} at ${r.age}: about ${L.m(L.insAt(r.age, r.ix))} a month.` : ""}</p>${L.carBudget ? L.carBudget(r.age, r.ix) : ""}` + body; }
+        if (r) body = carFieldsHTML(L, dis, r.age, c.carRep, c.carWho) + `<p class="muted small">🏷️ Prices are for age ${r.age}: car prices rise about 3% a year. ${c.carWho === "sp" ? `👨‍👩‍👧 Only one of your cars has to fit your whole family (at ${r.age} that's ${r.need} people).` : `👨‍👩‍👧 <strong>Your car has to fit your family:</strong> at ${r.age} that's ${r.need === 1 ? "just you" : `${r.need} people`}.`}${r.ix != null ? ` 🛡️ Car insurance for a ${esc(L.carModels[r.ix].name)} at ${r.age}: about ${L.m(L.insAt(r.age, r.ix))} a month.` : ""}</p>${L.carBudget ? L.carBudget(r.age, r.ix, r.mos) : ""}` + body; }
       if (c.age && c.age.show(ch) && L) body += `<div class="lc-fields"><label>${c.age.label} <input type="number" min="${c.age.min}" max="${Math.min(c.age.max, L.R - 1)}" step="1" data-lc="${c.age.key}" value="${L.fam.mAge}"${dis}></label></div>`;
       if (c.id === "lc_marry" && L && L.fam.married) {
         const Fm = L.fam, pct = (r) => `${(r * 100).toFixed(2).replace(/0$/, "")}%`;
@@ -2435,7 +2473,7 @@ ${d1Rows}
   }
   // a first car at the age you start work (not from a life event) goes in your first budget
   const carAtStart = () => { if (!careerOf()) return false; const p = carPick(); return !p.never && !p.life && p.age != null && p.age <= p.st; };
-  const preBudgetIds = () => (isMedPath() ? ["lc_resident"] : []).concat(["lc_parents", "lc_home"]).concat(carAtStart() ? ["lc_cards", "lc_car"] : []);
+  const preBudgetIds = () => (isMedPath() ? ["lc_resident"] : []).concat(["lc_parents", "lc_home", "lc_hplan"]).concat(carAtStart() ? ["lc_cards", "lc_car"] : []);
   function d1Order() {
     const bq = Q.find(isD1Q), bi = Math.max(0, SECTIONS.findIndex((x) => x.id === (bq ? bq.section : "budget")));
     const secAt = (age) => { let k = bi; SECTIONS.forEach((x, j) => { if (j > bi && x.id !== "retire" && x.age <= age) k = j; }); return SECTIONS[k].id; };
@@ -2947,10 +2985,10 @@ ${d1Rows}
   });
   // a choice that sets a budget line (rent, car payment) rebuilds the budget; returns true if the page was redrawn
   function budSync(field) {
-    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_cards|lc_car|carModel|carFin)$/.test(field)) return false;
-    const bq0 = Q.find((x) => x.type === "budget"), was = bq0 ? JSON.stringify([bq0.mins, bq0.carPay, bq0.homeSave, bq0.rentNote]) : "";
+    if (PAGE_DAY !== 1 || !/^(lc_parents|aptType|lc_hplan|lc_cards|lc_car|carModel|carFin|carTerm)$/.test(field)) return false;
+    const bq0 = Q.find((x) => x.type === "budget"), was = bq0 ? JSON.stringify([bq0.mins, bq0.carPay, bq0.homeSave, bq0.rentNote, bq0.takeHome]) : "";
     build(); const bq = Q.find((x) => x.type === "budget");
-    if (!bq || JSON.stringify([bq.mins, bq.carPay, bq.homeSave, bq.rentNote]) === was) return false;
+    if (!bq || JSON.stringify([bq.mins, bq.carPay, bq.homeSave, bq.rentNote, bq.takeHome]) === was) return false;
     render(); return true;
   }
   document.addEventListener("change", (e) => {
@@ -2961,12 +2999,14 @@ ${d1Rows}
       save(); if (!budSync(t.name.slice(3))) refreshChoices();
       return;
     }
+    if (t.dataset && t.dataset.cut) { const k = t.dataset.cut, v = Number(t.value); if (/^vac/.test(k)) { S.choices = Object.assign({}, S.choices || {}, { [k]: v }); } else S[k] = v; save(); render(); return; }
+    if (t.dataset && t.dataset.cutsub) { const on = new Set((S && S.subs) || []); if (t.checked) on.add(t.dataset.cutsub); else on.delete(t.dataset.cutsub); S.subs = [...on]; save(); render(); return; }
     if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); if (/^car(Wed|Kids)$/.test(t.name.slice(4))) render(); else if (!budSync(t.name.slice(4))) refreshChoices(); return; }
     if (t.dataset && t.dataset.lc) {
       const c = Object.assign({}, S.choices || {});
       if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
       else if (t.dataset.lc === "kids") { if (t.value === "") delete c.kids; else { c.kids = Number(t.value); c.kidAges = famKidAges(c.kids, c, retireAge()); } }
-      else if (t.value === "" && /^(vac|car|spModel|spFin)/.test(t.dataset.lc)) delete c[t.dataset.lc];
+      else if (t.value === "" && /^(vac|car|spModel|spFin|spTerm)/.test(t.dataset.lc)) delete c[t.dataset.lc];
       else c[t.dataset.lc] = Number(t.value);
       S.choices = c; save(); if (!budSync(t.dataset.lc)) refreshChoices(); return;
     }
@@ -3064,9 +3104,9 @@ ${d1Rows}
     const CITIES = window.EXAM_CITIES || [], k = Number(S.city) || 0, C = cityOf(), pct = (x) => `${Math.abs(Math.round((x - 1) * 100))}%`;
     sel.innerHTML = CITIES.map((x, i) => `<option value="${i}"${i === k ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     sel.disabled = !!S.started;
-    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 220, insurance: 145, phone: 150, health: 136, clothes: 120, yearly: 80 };
+    const CHI = CITIES[0] || C, BR0 = window.EXAM_BUDGET_RULES || { rent: 1100, food: 400, transport: 220, insurance: 130, renters: 15, phone: 150, health: 136, clothes: 120, yearly: 80 };
     const DK = Number((window.EXAM_DATA || {}).cpiFactor) > 0 ? Number(window.EXAM_DATA.cpiFactor) : 1, gC = CHI.goods || 107.3, rC = CHI.rent2 || 2011;
-    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, insurance: (BR0.insurance || 0) * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC, clothes: (BR0.clothes || 0) * DK * (X.goods || gC) / gC, yearly: (BR0.yearly || 0) * DK * (X.goods || gC) / gC });
+    const mins = (X) => ({ rent: BR0.rent * DK * (X.rent2 || rC) / rC, food: BR0.food * DK * (X.goods || gC) / gC, transport: BR0.transport * DK * (X.goods || gC) / gC, insurance: (BR0.insurance || 0) * DK * (X.goods || gC) / gC, renters: (BR0.renters || 15) * DK * (X.goods || gC) / gC, phone: BR0.phone * DK * (X.goods || gC) / gC, health: (BR0.health || 136) * DK * (X.goods || gC) / gC, clothes: (BR0.clothes || 0) * DK * (X.goods || gC) / gC, yearly: (BR0.yearly || 0) * DK * (X.goods || gC) / gC });
     const mH = mins(C), mC = mins(CHI), r10 = (x) => money0(Math.floor(x / 10) * 10);
     // housing rises with pay so needs come to about half of take-home pay (see EXAM_HOUSING)
     const picked0 = S.career && (S.career !== "custom" || (S.custom && S.custom.title && S.custom.title.length > 1));
@@ -3107,7 +3147,8 @@ ${d1Rows}
         <tr><td>🏠 Housing (rent &amp; utilities)${upH ? `<br><span class="small">set so your needs come to about half of your take-home pay</span>` : picked0 ? `<br><span class="small">your share of a 2-bedroom (at your pay, needs are more than half of what you take home)</span>` : `<br><span class="small">your share of a 2-bedroom; needs go up with your pay</span>`}</td><td>at least ${r10(hH)}</td>${here ? `<td>${r10(hC)}</td>` : ""}</tr>
         <tr><td>🍎 Food</td><td>at least ${r10(mH.food)}</td>${here ? `<td>${r10(mC.food)}</td>` : ""}</tr>
         <tr><td>🚗 Transportation (gas, upkeep, fares)</td><td>at least ${r10(mH.transport)}</td>${here ? `<td>${r10(mC.transport)}</td>` : ""}</tr>
-        <tr><td>🛡️ Car &amp; renters insurance</td><td>at least ${r10(mH.insurance)}</td>${here ? `<td>${r10(mC.insurance)}</td>` : ""}</tr>
+        <tr><td>🚗 Car insurance</td><td>at least ${r10(mH.insurance)}</td>${here ? `<td>${r10(mC.insurance)}</td>` : ""}</tr>
+        <tr><td>🛡️ Renters insurance</td><td>at least ${money0(Math.round(mH.renters / 5) * 5)}</td>${here ? `<td>${money0(Math.round(mC.renters / 5) * 5)}</td>` : ""}</tr>
         <tr><td>📱 Phone &amp; internet</td><td>at least ${r10(mH.phone)}</td>${here ? `<td>${r10(mC.phone)}</td>` : ""}</tr>
         <tr><td>🩺 Health &amp; dental care (copays, prescriptions, dentist)</td><td>at least ${r10(mH.health)}</td>${here ? `<td>${r10(mC.health)}</td>` : ""}</tr>
         <tr><td>👕 Clothes &amp; personal care (haircuts, toiletries, laundry)</td><td>at least ${r10(mH.clothes)}</td>${here ? `<td>${r10(mC.clothes)}</td>` : ""}</tr>
@@ -3942,7 +3983,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
       sel.innerHTML = opts.join(""); sel.value = [...sel.options].some((o) => o.value === cur) ? cur : ""; if (sel.value === "" && cur) { S.carAge = null; save(); }
       if (S.started) sel.disabled = true;
       const BR = window.EXAM_BUDGET_RULES || {}, gF = (cityOf().goods || 107.3) / (chiOf().goods || 107.3), r5 = (x) => Math.round(x * K * gF / 5) * 5, f10 = (x) => Math.floor(x * K * gF / 10) * 10; // the same rounding as the budget
-      const p = carPlanned(), transit = money0(r5(BR.noCarTransport || 125)), car = money0(f10(BR.transport || 220) + f10(BR.insurance || 145)), noCar = money0(r5(BR.noCarTransport || 125) + r5(BR.renters || 15));
+      const p = carPlanned(), transit = money0(r5(BR.noCarTransport || 125)), car = money0(f10(BR.transport || 220) + f10(BR.insurance || 130)), noCar = money0(r5(BR.noCarTransport || 125) + r5(BR.renters || 15));
       $("carNote").innerHTML = S.carAge == null ? "" : p.never ? `🚌 You'll get around by public transit and rideshares your whole life: about <strong>${transit} a month</strong> (a 30-day transit pass plus 2 rideshares). No car payments, gas, or car insurance. Your budget will include it.`
         : p.age === st ? `🚗 You'll have a car from your first day of work. Your budget pays for gas, upkeep, and car insurance (about ${car} a month), and later you'll choose new, used, or lease. Car payments come out of what you invest.`
         : `🚌 Until age ${p.age}, you'll get around by public transit and rideshares: about <strong>${transit} a month</strong> (a 30-day transit pass plus 2 rideshares), and you'll need only renters insurance. Your budget will include that (${noCar} a month, instead of about ${car} for a car's gas, upkeep, and insurance). At ${p.age} you'll choose new, used, or lease.`;
