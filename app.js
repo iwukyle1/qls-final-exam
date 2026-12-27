@@ -2890,7 +2890,7 @@ ${d1Rows}
     const f = fq.finale, R = retireAge(), FV0 = f.FV != null ? f.FV : fq.answer, d0 = (x) => money(Math.round(x)).replace(/\.00$/, "");
     const E = f.E != null ? f.E : f.match, Mo = f.S + E;
     const i = styleRate() / 12, ann = (y) => (y > 0 ? (Math.pow(1 + i, 12 * y) - 1) / i : 0);
-    let h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
+    let h = `<p>You started work as ${esc(aCareer(careerOf()))} at ${(window.EXAM_FINANCE(careerOf()) || {}).startAge || 18}. You paid off your ${money0(f.debt)} in student loans by age ${f.free}${f.extra > 0 ? `, which meant ${d0(f.extra)} a month less for wants for 10 years` : `, and invested the ${d0(f.left || 0)} a month left from your 20% while you did`}. Then you invested ${d0(f.S)} a month, your employer added a ${d0(E)} match, and you never stopped until age ${R}.</p>`;
     const LR = lifeResult(), chosen = LR ? LR.items.filter((x) => x.opt && !x.auto) : [];
     let invRD = null; // your 401(k) and other investments on Retirement Day
     histCache = null;
@@ -2898,7 +2898,7 @@ ${d1Rows}
     const hh = LR && LR.L.fam.married && !div;
     if (LR) { // your budget from question 7 is your plan for life
       const B = LR.L.bud, pa = LR.L.paid, y = Math.floor(pa + 1e-9), mo = Math.round((pa - y) * 12), paTxt = mo ? `${y} and ${mo} month${mo === 1 ? "" : "s"}` : y;
-      h = `<p>You started as ${esc(aJob(careerOf()))}${esc(goalOf(careerOf()))} at 18. Your budget${budAt() ? " " + budAt() : ""} became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
+      h = `<p>You started work as ${esc(aCareer(careerOf()))} at ${(window.EXAM_FINANCE(careerOf()) || {}).startAge || 18}. Your budget${budAt() ? " " + budAt() : ""} became your plan for life: you paid ${d0(B.loan)} a month on your ${money0(f.debt)} in student loans and were debt-free by age ${paTxt}, put ${d0(B.ef)} a month into your emergency fund until it was full, and lived on ${d0(B.exp)} a month for needs and wants (going up about 3% a year). Everything else, starting with your ${d0(B.save)} a month for savings &amp; investing, went into your 401(k) with your employer's match until age ${R}.</p>`;
     }
     if (LR) {
       FV = LR.L8.flat;
