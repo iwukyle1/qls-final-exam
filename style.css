@@ -586,7 +586,8 @@ html { scroll-padding-top: 190px; }
 .bud-rules li { margin-bottom: 4px; }
 .bud { margin: 10px 0 0 44px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; }
 .bud-table { border-collapse: collapse; }
-.bud-table th { text-align: left; font-weight: 600; padding: 4px 12px 4px 0; white-space: nowrap; }
+.bud-table th { text-align: left; font-weight: 600; padding: 4px 12px 4px 0; max-width: 330px; line-height: 1.25; }
+.bud-table td { white-space: nowrap; vertical-align: middle; }
 .bud-table td { padding: 3px 0; }
 .bud-in { width: 120px; font: inherit; padding: 6px 8px; border: 2px solid #b8c3d6; border-radius: 7px; margin-left: 3px; }
 .bud-in:focus { outline: none; border-color: var(--brand); }
