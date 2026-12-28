@@ -672,26 +672,29 @@ const BONUS_OPTS = (() => {
   }));
   return out;
 })();
-// where the extra savings comes from at a check-in (a select stores the number)
-const CUT_CATS = { 1: ["eat", "eating out, drinks, and delivery"], 2: ["subs", "subscriptions"], 3: ["extra", "shopping, pets, and extras"], 4: ["fun", "entertainment, hobbies, concerts, and games"], 5: ["mix", "a little from each of my wants"] };
-const cutKey = (L, A) => { const n = Number((window.examChoices ? window.examChoices() : {})["cut" + A]); return CUT_CATS[n] ? CUT_CATS[n][0] : "mix"; };
-// the "what will you cut back on?" picker and what you'd give up, on a check-in card (only when saving more)
+// the "what will you cut back on?" list on a check-in card (only when saving more): each want the student picked in
+// setup (meals out a week, concerts a year, dates a month, subscriptions, ...), with how many to keep from now on
+const PER_TXT = { week: "a week", month: "a month", year: "a year" };
 const cutBox = (L, A, P, W) => {
   const ch = window.examChoices ? window.examChoices() : {}, pick = ch["lc_check" + A], lock = window.examLocked && window.examLocked("lc_check" + A);
   if (!/^up/.test(pick || "")) return "";
-  const pct = pick === "up10" ? 0.1 : 0.05, want = pct * P.pay, n = Number(ch["cut" + A]), k = CUT_CATS[n] ? CUT_CATS[n][0] : null;
-  const cats = [1, 2, 3, 4, 5].map((j) => { const [kk, nm] = CUT_CATS[j], amt = L.wantAt(kk, A); return `<option value="${j}"${n === j ? " selected" : ""}${kk !== "mix" && amt < 1 ? " disabled" : ""}>${nm[0].toUpperCase() + nm.slice(1)} (you spend about ${L.m(amt)} a month)</option>`; }).join("");
-  let what = "";
-  if (k) {
-    const have = L.wantAt(k, A), cut = Math.min(want, have), meal = (window.examMeal ? window.examMeal() : 20) * Math.pow(1.03, Math.max(0, A - 18));
-    const spec = k === "eat" ? `That's about <strong>${Math.max(1, Math.round(cut / meal))} fewer meals out a month</strong> (at about ${L.m(meal)} each).`
-      : k === "subs" ? `That's like canceling about <strong>${Math.max(1, Math.round(cut / (16 * Math.pow(1.03, Math.max(0, A - 18)))))} streaming or app subscriptions</strong>.`
-      : k === "extra" ? `That's ${L.m(cut * 12)} a year less on shopping, pets, and extras.`
-      : k === "fun" ? `That's ${L.m(cut * 12)} a year less on concerts, games, hobbies, and nights out.`
-      : `That's about ${L.m(cut * (L.wantAt("eat", A) / Math.max(1, W)))} less eating out, ${L.m(cut * (L.wantAt("subs", A) / Math.max(1, W)))} less on subscriptions, ${L.m(cut * (L.wantAt("extra", A) / Math.max(1, W)))} less on shopping and extras, and ${L.m(cut * (L.wantAt("fun", A) / Math.max(1, W)))} less on fun each month.`;
-    what = `<p class="${cut < want - 0.5 ? "home-over" : "home-ok"}">✂️ <strong>What you're giving up:</strong> about ${L.m(cut)} a month of ${CUT_CATS[n][1].replace(/^a little from each of my wants$/, "your wants")}. ${spec}${cut < want - 0.5 ? ` You only spend ${L.m(have)} a month there, so that's all you can save from it. Pick "A little from each" to save the full ${L.m(want)}.` : ""}</p>`;
-  }
-  return `<div class="lc-fields"><label><strong>✂️ What will you cut back on to save ${L.m(want)} more a month?</strong> <select data-lc="cut${A}"${lock ? " disabled" : ""}><option value=""${k ? "" : " selected"}>Choose…</option>${cats}</select></label></div>${what}`;
+  const pct = pick === "up10" ? 0.1 : 0.05, goal = pct * P.pay, up = L.priceUp(A), items = window.examWantItems ? window.examWantItems() : [];
+  if (!items.length) return `<p class="home-over">You don't have any wants in your budget to cut, so you can't save more right now.</p>`;
+  const rows = items.map((x) => {
+    const base = window.examKept(x.k, A, false), now = window.examKept(x.k, A, true), save = (x.mo(base) - x.mo(now)) * up;
+    const opts = x.per === "sub" ? [[1, "Keep it"], [0, "Cancel it"]].filter((o) => o[0] <= base)
+      : x.per === "amt" ? [[100, "Keep all of it"], [50, "Cut it in half"], [0, "Cut it out"]].filter((o) => o[0] <= base)
+      : Array.from({ length: base + 1 }, (_, c) => [base - c, `${base - c} ${PER_TXT[x.per]}`]);
+    const sel = `<select data-lc="c${A}${x.k}"${lock ? " disabled" : ""}>${opts.map(([v, t]) => `<option value="${v}"${v === now ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+    const cur = x.per === "sub" ? (base ? `${L.m(x.price * up)} a month` : "canceled") : x.per === "amt" ? `${L.m(x.mo(base) * up)} a month` : `${base} ${PER_TXT[x.per]} (about ${L.m(x.price * up)} each)`;
+    return `<tr><td>${x.name}<br><span class="muted small">now: ${cur}</span></td><td>${sel}</td><td>${save > 0.5 ? `saves <strong>${L.m(save)}</strong> a month` : ""}</td></tr>`;
+  }).join("");
+  const cut = (window.examCutMo ? window.examCutMo(A) : 0) * up;
+  const gave = items.map((x) => { const base = window.examKept(x.k, A, false), now = window.examKept(x.k, A, true); if (now >= base) return "";
+    return x.per === "sub" ? `canceling ${x.name.replace(/^\S+ /, "")}` : x.per === "amt" ? `${now ? "half of" : "all of"} your ${x.name.replace(/^\S+ /, "").toLowerCase()}` : `${base - now} ${x.name.replace(/^\S+ /, "").toLowerCase()} ${PER_TXT[x.per]}`; }).filter(Boolean);
+  const msg = cut < 0.5 ? `<p class="muted small">Pick at least one thing to cut back on, then lock in your choice.</p>`
+    : `<p class="${cut < goal - 0.5 ? "home-over" : "home-ok"}">✂️ <strong>What you're giving up:</strong> ${gave.join(", ")}. That frees up <strong>${L.m(cut)} a month</strong>${cut < goal - 0.5 ? `, short of your ${L.m(goal)} goal. You'll save the ${L.m(cut)} you cut; cut more to reach the full goal.` : cut > goal + 0.5 ? `, more than your ${L.m(goal)} goal: ${L.m(goal)} goes to savings and the rest stays yours to spend.` : `: that's your ${L.m(goal)} goal. 🎉`}</p>`;
+  return `<p><strong>✂️ What will you cut back on to save ${L.m(goal)} more a month?</strong> Pick how many of each you'll keep from now on (prices at age ${A}).</p><table class="cs-table cut-table"><tbody>${rows}</tbody></table>${msg}`;
 };
 // money check-ins at 30, 40, and 50: where you stand (take-home pay, debt, net worth so far), then a chance to
 // change how much of your take-home pay you save and invest from that age on
@@ -715,9 +718,9 @@ const checkInCard = (A) => ({ id: "lc_check" + A, after: "s7", emoji: "🧭", ti
   },
   options: [
     { key: "keep", label: "Keep my plan the same.", eff: () => 0, note: "Steady wins: your plan keeps working, and your pay still grows with raises." },
-    { key: "up5", label: "Save 5% more of my take-home pay from now on (out of my wants).", eff: (L) => { const k = cutKey(L, A); return L.gsum((age) => Math.min(0.05 * L.payNow(age), L.wantAt(k, age)), A, L.R); },
+    { key: "up5", label: "Save 5% more of my take-home pay from now on (out of my wants).", eff: (L) => { const c = window.examCutMo ? window.examCutMo(A) : 0; return L.gsum((age) => Math.min(0.05 * L.payNow(age), c * L.priceUp(age)), A, L.R); },
       note: "A little less to spend each month, a lot more on Retirement Day. Raising your savings when your pay goes up makes it easy." },
-    { key: "up10", label: "Save 10% more of my take-home pay from now on (out of my wants).", eff: (L) => { const k = cutKey(L, A); return L.gsum((age) => Math.min(0.1 * L.payNow(age), L.wantAt(k, age)), A, L.R); },
+    { key: "up10", label: "Save 10% more of my take-home pay from now on (out of my wants).", eff: (L) => { const c = window.examCutMo ? window.examCutMo(A) : 0; return L.gsum((age) => Math.min(0.1 * L.payNow(age), c * L.priceUp(age)), A, L.R); },
       note: "A big step toward multimillionaire. You live on less than you could, and your money does more of the work." },
     { key: "down5", label: "Save 5% less and enjoy more now.", eff: (L) => -Math.min(0.05, L.th(A) > 0 ? L.Sat(A) / L.th(A) : 0) * L.gsum((age) => L.payNow(age), A, L.R),
       note: "More fun now, but every dollar you don't invest at this age would have grown for years. Retirement Day goes down." },
