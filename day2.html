@@ -25,12 +25,9 @@
     <p class="goal-line">🍀 <strong>Best wishes on your final exam!</strong></p>
     <p class="lang-row"><button type="button" class="btn ghost small-btn" data-lang-toggle>🌐 Español</button> <span class="muted small" data-lang-note></span></p>
     <p id="wizProgress" class="wiz-progress" aria-live="polite">Step 1 of 5</p>
-    <div class="wiz-step" id="wizStep0" data-step="0">
-    <h3>Step 1: Your student ID and period <button type="button" class="speak-btn no-print" data-speak="wizStep0" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
-    <div class="name-field">
+    <div class="name-field" hidden style="display:none">
       <label>Student ID number <input id="idIn" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Your student ID"></label>
       <label>Period <select id="periodIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
-    </div>
     </div>
     <div class="wiz-step" id="wizStep1" data-step="1" hidden>
     <h3>Step 1: Read the rules <button type="button" class="speak-btn no-print" data-speak="wizStep1" aria-label="Read this out loud" title="Read this out loud">🔊</button></h3>
@@ -373,7 +370,7 @@
 <script src="calc.js?v=4"></script>
 <script src="questions.js?v=127"></script>
 <script src="questions-day2.js?v=10"></script>
-<script src="app.js?v=234"></script>
+<script src="app.js?v=235"></script>
 <script src="terms.js?v=1"></script>
 </body>
 </html>
