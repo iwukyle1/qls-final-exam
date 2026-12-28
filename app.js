@@ -799,7 +799,7 @@
   // infant, toddler, and 4-year-old averaged); the 2025 national average ($13,184 a year), adjusted for prices, if missing
   const careCost = () => (cityOf().care || ((window.EXAM_RETIRE || {}).care || 13184) * ((cityOf().goods || 100) / 100)) / 12 * K;
   // a stable number 0–1 for this student (from their ID), for chance events like divorce
-  const luck = (salt) => { let h = 2166136261; for (const ch of String((S && S.sid) || "") + salt) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
+  const luck = (salt) => { let h = 2166136261; for (const ch of String((S && (S.sid || S.seed)) || "") + salt) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
   // (9) losing your job: each year from your first job until 50, the chance is your career's unemployment rate (BLS 2025)
   // going back to school mid-career: teachers move up a pay lane, registered nurses become nurse practitioners, and
   // IT help desk workers finish a bachelor's and become systems administrators (EXAM_DEGREES in questions.js)
@@ -2458,7 +2458,7 @@ ${d1Rows}
   function day1Sheet() {
     const G = computeGrade(), LR = lifeResult(), bq = Q.find(isD1Q);
     const dt = new Date().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}${outlookShort(careerOf())}</div><div><strong>Retirement age:</strong> ${retireAge()}</div></div>
+    let h = `<div class="ps-head"><div><strong>Name:</strong> ______________________</div><div><strong>Printed:</strong> ${dt}</div><div><strong>Version:</strong> ${versionCode()}</div><div><strong>Career:</strong> ${esc(careerOf().title)}${outlookShort(careerOf())}</div><div><strong>Retirement age:</strong> ${retireAge()}</div></div>
       <h2 style="margin:8px 0">📅 Day 1: Life choices &amp; your budget</h2>
       <table class="ps-table"><tbody>
         <tr><td>🔀 Life choices locked in: ${G.lcGot / LC_PTS} of ${G.lcN} (${LC_PTS} point each)</td><td class="ps-pts">${ptsTxt(G.lcPts)}/${G.lcOf}</td></tr>
@@ -2491,7 +2491,7 @@ ${d1Rows}
     if (PAGE_DAY === 1) { $("printSheet").innerHTML = day1Sheet(); return; } // Day 1 never prints Day 2
     const G = computeGrade();
     const sub = S.locked;
-    let h = `<div class="ps-head"><div><strong>Student ID:</strong> ${esc(S.sid) || "__________"}</div><div><strong>Period:</strong> ${esc(S.period) || "____"}</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div>${PAGE_DAY !== 2 ? `<div><strong>Career:</strong> ${esc(careerOf().title)}${outlookShort(careerOf())}</div>` : ""}${styleOf() && PAGE_DAY !== 2 ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null && PAGE_DAY !== 2 ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}${S.drinks != null && PAGE_DAY !== 2 ? `<div><strong>Drinks out:</strong> ${S.drinks} a week (about ${money0(Math.round(drinkMonthly()))} a month)</div>` : ""}</div>`;
+    let h = `<div class="ps-head"><div><strong>Name:</strong> ______________________</div><div><strong>Date:</strong> ${new Date((S.final && S.final.when) || Date.now()).toLocaleDateString("en-US")}</div><div><strong>Version:</strong> ${versionCode()}</div>${PAGE_DAY !== 2 ? `<div><strong>Career:</strong> ${esc(careerOf().title)}${outlookShort(careerOf())}</div>` : ""}${styleOf() && PAGE_DAY !== 2 ? `<div><strong>Investment style:</strong> ${esc(styleOf().expert)} (about ${(Math.round(styleRate() * 10000) / 100)}% a year)</div>` : ""}${S.eatOut != null && PAGE_DAY !== 2 ? `<div><strong>Eating out:</strong> ${S.eatOut} time${S.eatOut === 1 ? "" : "s"} a week (about ${money0(Math.round(eatMonthly()))} a month)</div>` : ""}${S.drinks != null && PAGE_DAY !== 2 ? `<div><strong>Drinks out:</strong> ${S.drinks} a week (about ${money0(Math.round(drinkMonthly()))} a month)</div>` : ""}</div>`;
     const dt = (x) => new Date(x).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
     h += `<div class="ps-head"><div><strong>Started:</strong> ${S.started ? dt(S.started) : "not started"}</div><div><strong>Completed:</strong> ${sub && S.final && S.final.when ? dt(S.final.when) : "not completed (not submitted yet)"}</div></div>`;
     if (!sub) h += `<p class="ps-warn">NOT SUBMITTED — this is not a final grade. Click “Submit &amp; print” on the exam to turn it in.</p>`;
@@ -2893,7 +2893,7 @@ ${d1Rows}
     for (let a = Math.floor(L.start); a < L.R; a++) { let c = 0; for (let m = 0; m < 12; m++) c += L.Mat(a + m / 12); yrs.push(c); }
     const fv = (rs) => yrs.reduce((b, c, k) => b * (1 + rs[k]) + c * Math.sqrt(Math.max(0, 1 + rs[k])), 0);
     const base = fv(yrs.map(() => g)); if (!(base > 0)) return null;
-    let seed = 0; for (const ch of String((S && S.sid) || "") + "mkt") seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    let seed = 0; for (const ch of String((S && (S.sid || S.seed)) || "") + "mkt") seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const out = []; for (let n = 0; n < 1000; n++) out.push(fv(yrs.map(() => sh + vol * sp[Math.floor(rnd() * sp.length)])) / base);
     out.sort((a, b) => a - b);
@@ -3689,7 +3689,7 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
   let wizStep = 0;
   const WIZ_N = 5;
   const wizMsg = (t) => { $("startMsg").hidden = !t; $("startMsg").textContent = t || ""; };
-  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [0, 1, 2, 5] : [0, 3, 4]); // Day 2 stands on its own: rules, accommodations, get ready. Day 1 (graded for completion) skips the rules and accommodations steps
+  const wizList = () => (day2Gate() || PAGE_DAY === 2 ? [1, 2, 5] : [3, 4]); // Day 2 stands on its own: rules, accommodations, get ready. Day 1 (graded for completion) skips the rules and accommodations steps
   const wizMove = (d) => { const L = wizList(), i = L.indexOf(wizStep); return L[Math.max(0, Math.min(L.length - 1, (i < 0 ? 0 : i) + d))]; };
   let wiz4Hook = null; // set in init: redraws the car-age and vacation pickers
   function showWiz(n) {
@@ -3765,8 +3765,6 @@ ${picked ? `        <tr><td>🏥 Health &amp; dental insurance (taken out of you
     if (n === 4 && $("concertsIn") && S.concerts == null) return "Choose how many concerts you'd like to go to a year.";
     if (n === 4 && $("mwPet")) { const k = MW_KEYS.find((x) => mw(x) == null); if (k) return { pet: "Choose whether you want a pet.", delivery: "Choose how many times a month you'll order food delivery.", rides: "Choose how many rideshares you'll take a month.", games: "Choose how much you'll spend on video games.", shop: "Choose how much you'll spend on shopping beyond the basics.", care: "Choose how much you'll spend on personal care extras.", phone: "Choose how often you'll get a new phone.", out: "Choose how many times a month you'll go out.", dates: "Choose how many dates a month." }[k]; }
     if (n === 4 && $("wantsMsg")) { const f = wantsFit(); if (f && f.over) { renderWants(); return `You can't afford all of these: they cost about ${money(f.wants)} a month, and you have only about ${money0(f.spare)} a month for wants. Reduce your choices to go on.`; } }
-    if (n === 0 && !/^\d{3,12}$/.test(($("idIn").value || "").trim())) return "Type your student ID number (numbers only).";
-    if (n === 0 && !$("periodIn").value) return "Choose your class period.";
     if (n === 5 && $("ackTabs") && !$("ackTabs").checked) return "Close all other tabs, windows, and apps, then check the box.";
     return "";
   }
