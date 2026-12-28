@@ -1130,7 +1130,7 @@
     // THE STUDENT'S BUDGET (question 7) is their plan for life: their loan payment, their living costs (needs + wants),
     // their savings & investing, and their emergency fund line. Not answered yet: the budget that just meets every rule.
     const B = budPlan(), T0 = B.take, Exp0 = B.exp, colUp = (age) => Math.pow(1 + RAISE, Math.max(0, Math.floor(age - f.start)));
-    L.bud = B; L.wantsAt = (age) => (B.wants || 0) * colUp(age); L.wantAt = (k, age) => (k && B.wb && k !== "mix" ? B.wb[k] || 0 : B.wants || 0) * colUp(age); L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
+    L.bud = B; L.wantsAt = (age) => (B.wants || 0) * colUp(age); L.priceUp = colUp; L.wantAt = (k, age) => (k && B.wb && k !== "mix" ? B.wb[k] || 0 : B.wants || 0) * colUp(age); L.Lp = B.loan; L.loanRate = F.rate; L.budN = budN(); L.budAt = budAt();
     // living at home after school: your budget's rent (or its minimum), minus $300 a month to your parents, until 24
     // (at least 2 years), invested; rent and the $300 rise with prices
     { const bq = Q.find((q) => q.type === "budget"), bv = bq ? budVals(S.answers[bq.id]) : {};
@@ -1806,6 +1806,37 @@
     return v;
   }
   window.examChoices = () => (S && S.choices) || {};
+  // the wants the student picked in setup, one by one, for the money check-ins ("what will you cut back on?")
+  // per: week / month / year = a count of times; amt = dollars a month (cut by a percent); sub = a subscription (keep or cancel)
+  function wantItems() {
+    const W = window.EXAM_MORE_WANTS || {}, it = [];
+    if (S.eatOut) it.push({ k: "eat", name: "🍔 Meals out", per: "week", n: S.eatOut, price: eatMeal() });
+    if (S.drinks) it.push({ k: "drinks", name: "🍺 Drinks out", per: "week", n: S.drinks, price: drinkEach() });
+    if (mwN("delivery")) it.push({ k: "delivery", name: "🛵 Delivery orders", per: "month", n: mwN("delivery"), price: eatMeal() + (W.deliveryFee || 9.3) });
+    if (S.sports) it.push({ k: "sports", name: "🏟️ Sporting events", per: "year", n: S.sports, price: EVT().sport });
+    if (S.concerts) it.push({ k: "concerts", name: "🎤 Concerts", per: "year", n: S.concerts, price: EVT().concert });
+    if (mwN("dates")) it.push({ k: "dates", name: "❤️ Dates", per: "month", n: mwN("dates"), price: W.date || 60 });
+    if (mwN("out")) it.push({ k: "out", name: "🎳 Going out with friends", per: "month", n: mwN("out"), price: W.out || 25 });
+    if (mwN("rides")) it.push({ k: "rides", name: "🚗 Rideshares", per: "month", n: mwN("rides"), price: W.ride || 20 });
+    if (mwN("games")) it.push({ k: "games", name: "🎮 Video games", per: "amt", n: mwN("games") });
+    if (mwN("shop")) it.push({ k: "shop", name: "👟 Shopping beyond the basics", per: "amt", n: mwN("shop") });
+    if (mwN("care")) it.push({ k: "care", name: "💅 Personal care extras", per: "amt", n: mwN("care") });
+    subsList().forEach((x) => it.push({ k: "s_" + x.id, name: "📺 " + x.name, per: "sub", n: 1, price: x.price }));
+    const listed = it.reduce((t, x) => t + itemMo(x, x.n), 0), other = Math.max(0, Math.round((budPlan().wants || 0) - listed));
+    if (other >= 5) it.push({ k: "other", name: "🛍️ Other wants in your budget", per: "amt", n: other });
+    return it;
+  }
+  const itemMo = (x, c) => (x.per === "week" ? c * x.price * 52 / 12 : x.per === "month" ? c * x.price : x.per === "year" ? c * x.price / 12 : x.per === "amt" ? x.n * c / 100 : c * x.price);
+  const fullOf = (x) => (x.per === "amt" ? 100 : x.n); // the "count" when nothing is cut (amt items: 100% kept)
+  // how many of an item you keep after the check-in at age A (earlier check-ins' cuts carry forward)
+  const keptAt = (x, A, upTo) => { const ch = S.choices || {}; let n = fullOf(x);
+    [30, 40, 50].forEach((B) => { if (B > A || (!upTo && B === A)) return; if (!/^up/.test(ch["lc_check" + B] || "")) return; const v = ch["c" + B + x.k]; if (v != null && v !== "") n = Math.min(n, Number(v)); });
+    return n; };
+  // monthly cut at a check-in, in first-budget (today's) dollars
+  const cutMo = (A) => wantItems().reduce((t, x) => t + Math.max(0, itemMo(x, keptAt(x, A, false)) - itemMo(x, keptAt(x, A, true))), 0);
+  window.examWantItems = () => wantItems().map((x) => Object.assign({}, x, { mo: (c) => itemMo(x, c), full: fullOf(x) }));
+  window.examKept = (k, A, upTo) => { const x = wantItems().find((y) => y.k === k); return x ? keptAt(x, A, upTo) : 0; };
+  window.examCutMo = (A) => { try { return cutMo(A); } catch (e) { return 0; } };
   window.examLocked = (id) => !!(S && S.choices && S.choices.final && S.choices.final[id]);
   window.examMeal = () => { try { return eatMeal(); } catch (e) { return 20; } };
   window.examNwAt = (t) => { try { return nwAt(t); } catch (e) { return 0; } };
@@ -1934,7 +1965,7 @@
     // the result on Retirement Day stays hidden until the student locks in the choice
     const fin = lock || !!(ch.final && ch.final[c.id]), dis = fin ? " disabled" : "";
     const item = res && res.items.find((x) => x.c.id === c.id);
-    const needSp = (c.checkAge && /^up/.test(key || "") && ch["cut" + c.checkAge] == null) || (c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked) || (c.id === "lc_car" && L && L.carModels && L.carModels.length && (ch.carModel == null || (key !== "lease" && (ch.carFin == null || ((Number(ch.carFin) === 1 || carAtStart()) && ch.carTerm == null)))))
+    const needSp = (c.checkAge && /^up/.test(key || "") && !(cutMo(c.checkAge) > 0.5)) || (c.id === "lc_marry" && L && L.fam.married && !L.fam.spPayPicked) || (c.id === "lc_car" && L && L.carModels && L.carModels.length && (ch.carModel == null || (key !== "lease" && (ch.carFin == null || ((Number(ch.carFin) === 1 || carAtStart()) && ch.carTerm == null)))))
       || (c.carRep && L && L.carModels && L.carModels.length && key !== "share" && (ch[CAR_WHO[c.carWho].model(c.carRep)] == null || (key !== "lease" && (ch[CAR_WHO[c.carWho].fin(c.carRep)] == null || (Number(ch[CAR_WHO[c.carWho].fin(c.carRep)]) === 1 && ch[CAR_WHO[c.carWho].term(c.carRep)] == null)))));
     // Day 1: a pick that leaves the student retiring in debt gets a warning before they lock it in, with a way to fix the budget
     const nwNow = !fin && PAGE_DAY === 1 && item && item.opt ? debtCheck() : null;
@@ -3108,7 +3139,7 @@ ${d1Rows}
       const c = Object.assign({}, S.choices || {});
       if (t.dataset.lc === "kidAge") { const arr = famKidAges(Number(c.kids) || 0, c, retireAge()); arr[Number(t.dataset.k)] = Number(t.value); c.kidAges = arr; }
       else if (t.dataset.lc === "kids") { if (t.value === "") delete c.kids; else { c.kids = Number(t.value); c.kidAges = famKidAges(c.kids, c, retireAge()); } }
-      else if (t.value === "" && /^(vac|car|spModel|spFin|spTerm|downPct|cut\d)/.test(t.dataset.lc)) delete c[t.dataset.lc];
+      else if (t.value === "" && /^(vac|car|spModel|spFin|spTerm|downPct|c\d\d)/.test(t.dataset.lc)) delete c[t.dataset.lc];
       else c[t.dataset.lc] = Number(t.value);
       S.choices = c; save(); if (!budSync(t.dataset.lc)) refreshChoices(); return;
     }
