@@ -918,6 +918,7 @@
     const CRc = (window.EXAM_CREDIT || {})[chc.lc_cards] || null;
     const APRn = CRc ? CRc.autoNew : CR8.newAPR || 6.36, APRu = CRc ? CRc.autoUsed : CR8.usedAPR || 11.16;
     L.carAPR = { new: APRn, used: APRu, credit: CRc };
+    L.bonus = window.EXAM_BONUS(careerOf() || {}, f.start);
     L.pub = isPublic(careerOf() || {}); L.carModels = CL; L.carModelIx = mIx; L.carFin = Number(chc.carFin) === 2 ? "cash" : Number(chc.carFin) === 1 ? "loan" : null; L.carRates = CR8;
     // the household at an age (you, your spouse, kids under 18): your car has to seat everyone
     L.famAt = (age) => 1 + (married && age >= mAge && !(L.divorced && age >= L.divAge) ? 1 : 0) + kAges.filter((b) => age >= b && age - b < 18).length;
@@ -2598,7 +2599,7 @@ ${d1Rows}
     const st = window.EXAM_FINANCE(careerOf()).startAge || 18, free = st + 10, R = retireAge();
     const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
-      lc_resident: st - ((window.EXAM_RESIDENCY || {}).years || 3), lc_degree: (degPlan() || {}).age || st + 3, lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
+      lc_resident: st - ((window.EXAM_RESIDENCY || {}).years || 3), lc_degree: (degPlan() || {}).age || st + 3, lc_bonus: window.EXAM_BONUS(careerOf(), st).age, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
       lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: (() => { const ch = (S && S.choices) || {}, wed = ch.lc_marry === "big" || ch.lc_marry === "small"; return Math.min(R - 2, wed ? clampAge(ch.marryAge, 18, R - 1, 28) + ((window.EXAM_RETIRE || {}).divorceAfter || 12) : 40); })(), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45, lc_check30: 30.4, lc_check40: 40.4, lc_check50: 50.4 };
     if (c.carRep) return carRepAge(c.carWho, c.carRep) + (c.carWho === "sp" ? 0.002 : 0);
     return A[c.id] != null ? A[c.id] : 30;
