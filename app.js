@@ -529,7 +529,9 @@
   // the minimum for one budget line, shown next to its box (the same minimums the budget checks)
   const budMinOf = (q, k) => NEED_KEYS.includes(k) ? (q.mins && q.mins[k]) || 0 : k === "loan" ? q.payment || 0 : k === "save" ? q.saveMin || 0 : k === "ef" ? q.efMin || 0 : k === "eat" ? eatAll() : k === "subs" ? subsMin() : k === "fun" ? funMin() : k === "extra" ? extraMin() : k === "big" ? q.bigMin || 0 : 0;
   const budFloor = (q) => Math.round((Object.values(q.mins || {}).reduce((t, x) => t + x, 0) + q.payment + q.saveMin + (q.efMin || 0) + (q.bigMin || 0) + eatAll() + subsMin() + funMin() + extraMin()) * 100) / 100;
-  const budShort = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100);
+  const budShortRaw = (q) => Math.max(0, Math.round((budFloor(q) - q.takeHome) * 100) / 100); // before any side hustle
+  const budCover = (q) => { const h = hustlePick(); return h ? Math.min(budShortRaw(q), Math.round(h.mo * 100) / 100) : 0; }; // side hustle money that covers the gap
+  const budShort = (q) => Math.max(0, Math.round((budShortRaw(q) - budCover(q)) * 100) / 100);
   const CARD_APR = 0.24, CARD_LIMIT = 10000; // credit card interest and limit (limit in today's dollars, grows with prices)
   const budMinMiss = () => { const q = Q.find((x) => x.type === "budget"); if (!q || S.locked) return null; const m = budRules(q, S.answers[q.id]).slice(1).filter((r) => !r.ok).map((r) => r.miss());
     { const over = Math.round((budTotal(budVals(S.answers[q.id])) - Math.max(q.takeHome, budFloor(q))) * 100) / 100; // can't plan to spend money you don't have
@@ -593,12 +595,28 @@
     const c = S.returnTo && CHOICES.find((x) => x.id === S.returnTo);
     return c && PAGE_DAY === 1 ? `<div class="msg bud-return">✏️ You came here to adjust your budget for <strong>${c.emoji || ""} ${esc(c.title)}</strong>. Change any line, then <button class="btn primary small-btn" type="button" data-retstep="${c.id}">↩ Go back to that choice</button></div>` : "";
   }
+  // living beyond your means: earn more with a side hustle that fits your career (it covers the gap for as long as you keep it)
+  function budHustleHTML(q) {
+    if (PAGE_DAY !== 1) return "";
+    const c = careerOf(), raw = budShortRaw(q), h = hustlePick(), keep = hustleKeepEst(), ch = S.choices || {}; if (!c || !(raw > 0)) return "";
+    const lock = !!(ch.final && ch.final.lc_hustle), dis = lock || S.locked ? " disabled" : "";
+    const opts = hustleOpts(c), need = (o) => Math.ceil(raw / (o.rate * 52 / 12 * keep));
+    let t = `<div class="msg bud-hustle"><p>💼 <strong>Earn more with a side hustle.</strong> Pick one that fits your career, and the money you keep after taxes (about ${Math.round(keep * 100)}%) covers the ${money(raw)} a month you're short instead of a credit card.</p>
+      <div class="lc-fields"><label>Side hustle <select data-budhustle="1"${dis}><option value="">No side hustle</option>${opts.map((o) => `<option value="${o.key}"${h && h.o.key === o.key ? " selected" : ""}>${esc(o.name)}: about ${money0(o.rate)} an hour (${need(o) > 20 ? "more than 20" : need(o)} hours a week to cover it)</option>`).join("")}</select></label>`;
+    if (h) t += `<label>Hours a week <select data-budhrs="1"${dis}>${[5, 10, 15, 20].map((x) => `<option value="${x}"${h.hrs === x ? " selected" : ""}>${x}</option>`).join("")}</select></label>`;
+    t += `</div>`;
+    if (h) { const cov = Math.min(raw, h.mo);
+      t += `<p>${esc(h.o.label)}: ${h.hrs} hours × ${money0(h.o.rate)} × 52 weeks ÷ 12 months, minus taxes = about <strong>${money(h.mo)} a month</strong>. ${cov >= raw - 0.005 ? `✅ That covers the whole ${money(raw)} gap${h.mo > raw + 0.5 ? `, and the extra ${money(h.mo - raw)} a month goes to your student loans and investing` : ""}.` : `It covers ${money(cov)} of the ${money(raw)} gap. The other <strong>${money(raw - cov)} a month</strong> still goes on a credit card. Add hours, pick a better-paying side hustle, or cut back.`}</p>
+        <p class="muted small">You'll choose how many years to keep it on the “Start a side hustle?” card. When it ends, any gap your raises haven't covered yet goes back on the credit card.</p>`; }
+    else t += `<p class="muted small">${opts.slice(0, 3).map((o) => `${esc(o.label)} (about ${money0(o.rate)} an hour)`).join("; ")}.</p>`;
+    return t + `</div>`;
+  }
   function budgetLive(q) {
-    const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome - budTotal(v)) * 100) / 100;
+    const v = budVals(S.answers[q.id]), left = Math.round((q.takeHome + budCover(q) - budTotal(v)) * 100) / 100;
     const n = v.loan > 0 ? payoffMonths(q.debt, q.rate, v.loan) : null;
     const interest = n ? Math.max(0, v.loan * n - q.debt) : null;
     const sh = budShort(q);
-    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>${budCutHTML(q)}${budExpertsHTML()}` : "";
+    const over = sh ? `<div class="msg error bud-over">💳 <strong>You're living beyond your means.</strong> Your minimums${eatMin() ? ` plus ${S.drinks && S.eatOut ? "eating out and drinks" : S.drinks ? "drinks out" : "eating out"}` : ""} cost ${money(budFloor(q))} a month, but you take home only ${money(q.takeHome)}. The <strong>${money(sh)} a month</strong> you're short goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. That is not good: the balance grows every month, the interest is money you never get back, and paying it off takes money away from investing. It comes out of your Retirement Day number. To fix it in real life: earn more, find cheaper housing or roommates, or eat out less.</div>${budHustleHTML(q)}${budCutHTML(q)}${budExpertsHTML()}` : budCover(q) > 0 ? budHustleHTML(q) : "";
     const saveAll = Math.max(0, v.save) + Math.max(0, v.big || 0);
     // saving for a big purchase: what it grows to in a high-yield savings account (about 3.5% a year)
     const bigFV = (yrs) => { const r = 0.035 / 12, n = yrs * 12; return v.big * ((Math.pow(1 + r, n) - 1) / r); };
@@ -858,8 +876,9 @@
     if (!H.opt) return "";
     const sooner = L.paid - H.freeAge, endAge = L.start + H.yrs, ageT = (a) => { const y = Math.floor(a + 1e-9), m = Math.round((a - y) * 12); return m ? `${y} and ${m} month${m === 1 ? "" : "s"}` : String(y); };
     const pct = (x) => Math.round(x * 100) + "%", inSchool = false, working = endAge > L.start; // the side hustle starts with your career
-    let t = inSchool ? `While you're in school, ${pct(1 - HUSTLE_SAVE)} (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) pays for living expenses and fun, and ${pct(HUSTLE_SAVE)} (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) is saved for your student loans. ` : "";
-    if (working) t += `${inSchool ? "Once you're working" : "Each month"}, ${pct(H.save)} (about ${L.m(H.monthly * H.save)} a month) goes to your loans (then investing, once they're paid off)${H.save < 1 ? ` and ${pct(1 - H.save)} pays for living expenses and fun` : ""}. `;
+    let t = H.cover > 0.5 ? `About ${L.m(H.cover)} a month of it pays the bills your budget couldn't cover, so that part isn't saved. ` : "";
+    t += inSchool ? `While you're in school, ${pct(1 - HUSTLE_SAVE)} (about ${L.m(H.monthly * (1 - HUSTLE_SAVE))} a month) pays for living expenses and fun, and ${pct(HUSTLE_SAVE)} (about ${L.m(H.monthly * HUSTLE_SAVE)} a month) is saved for your student loans. ` : "";
+    if (working) t += `${inSchool ? "Once you're working" : "Each month"}, ${pct(H.save)} of ${H.cover > 0.5 ? "the rest" : "it"} (about ${L.m((H.monthly - (H.cover || 0)) * H.save)} a month) goes to your loans (then investing, once they're paid off)${H.save < 1 ? ` and ${pct(1 - H.save)} pays for living expenses and fun` : ""}. `;
     t += `In all, about ${L.m(H.toDebt)} goes to extra loan payments. `;
     t += sooner > 0.01 ? `You're debt-free at <strong>${ageTxt(H.freeAge)}</strong> instead of ${ageT(L.paid)}, so you invest your full 20%${L.E > 0 ? " plus your employer's match" : ""} ${sooner >= 1 ? `${Math.round(sooner * 10) / 10} years` : `${Math.round(sooner * 12)} months`} sooner.` : `Your side hustle ends before it can pay off your loans early.`;
     if (endAge > H.freeAge && sooner > 0.01) t += ` After your loans are paid off, your side hustle money is invested until you stop at age ${endAge}.`;
@@ -867,20 +886,31 @@
   }
   // side hustle ideas: one that fits the student's career, plus ones anyone can do (pay per hour after expenses, today's dollars)
   function hustleOpts(c) {
-    // students still in school can only do hustles an 18-year-old can do; career side jobs come with an apprenticeship
-    const t = c.inSchool ? "" : `${c.title || ""} ${c.startAs || ""}`, out = [];
-    if (c.path === "apprentice" || /electric|carpent|hvac|plumb|weld|mechanic|construct|roof|mason/i.test(t)) out.push({ key: "trade", name: "Side jobs in my trade", label: "Do small side jobs in my trade on weekends", rate: Math.round(35 * K) });
-    if (/teach|educat|aide|tutor|professor|coach/i.test(t)) out.push({ key: "tutor", name: "Tutoring", label: "Tutor students after school", rate: Math.round(28 * K) });
-    if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) out.push({ key: "clients", name: "Private salon clients", label: "Do hair and nails for my own clients", rate: Math.round(30 * K) });
-    if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support/i.test(t)) out.push({ key: "techfix", name: "Computer repair", label: "Fix computers and set up home Wi-Fi for neighbors", rate: Math.round(30 * K) });
-    if (/medic|nurs|health|dental|pharm|patient|hospital|cna/i.test(t)) out.push({ key: "shifts", name: "Extra health care shifts", label: "Pick up extra shifts through a health care staffing app", rate: Math.round(25 * K) });
-    if (/police|officer|sheriff|security|fire|emt/i.test(t)) out.push({ key: "security", name: "Private security shifts", label: "Work private security shifts at events", rate: Math.round(30 * K) });
-    if (c.inSchool || /retail|sales|store|business|manag|market/i.test(t)) out.push({ key: "resell", name: "Online reselling", label: "Buy and resell clothes and sneakers online", rate: Math.round(18 * K) });
-    if (c.inSchool) out.push({ key: "tutorkids", name: "Tutoring younger students", label: "Tutor middle school students in math or reading", rate: Math.round(18 * K) });
-    out.push({ key: "drive", name: "Food delivery driving", label: "Deliver food for DoorDash or Uber Eats", rate: Math.round(15 * K) });
-    out.push({ key: "pets", name: "Dog walking and pet sitting", label: "Walk dogs and pet-sit on apps like Rover", rate: Math.round(18 * K) });
+    // side jobs that fit the student's career, plus ones anyone can do. Pay is per hour after expenses like gas or
+    // supplies, in today's dollars (rough national estimates; it grows with prices like the rest of the exam).
+    const t = `${c.title || ""} ${c.oohName || ""}`, out = [], add = (key, name, label, rate) => out.push({ key, name, label, rate: Math.round(rate * K) });
+    if (/\belectric/i.test(t)) add("trade", "Electrical side jobs", "Do small electrical jobs for neighbors on weekends, like installing lights and outlets", 45);
+    else if (/hvac|heating|refrigerat/i.test(t)) add("trade", "HVAC side jobs", "Service furnaces and air conditioners for neighbors on weekends", 45);
+    else if (/carpent|construct|roof|mason|plumb|weld|mechanic/i.test(t) || c.path === "apprentice") add("trade", "Handyman side jobs", "Do handyman and repair jobs on weekends", 40);
+    if (/\bteach|educat/i.test(t) && !/aide|assistant/i.test(t)) { add("coach", "Coaching or sponsoring a club", "Coach a school sport or sponsor a club (paid as a stipend, about $3,000 to $5,000 a year)", 25); add("tutor", "Private tutoring", "Tutor students privately in my subject", 45); }
+    if (/police|sheriff|trooper|law enforcement/i.test(t)) add("security", "Off-duty security details", "Work off-duty security details at events, stores, and construction sites", 50);
+    else if (/fire|emt|paramedic/i.test(t)) add("security", "Event EMT shifts", "Work as an EMT at concerts and sporting events", 30);
+    else if (/security/i.test(t)) add("security", "Private security shifts", "Work private security shifts at events", 25);
+    if (/physician|doctor|surgeon/i.test(t) || c.path === "med") add("moonlight", "Moonlighting shifts", "Work extra urgent care or hospital shifts (moonlighting)", 120);
+    else if (/\bnurs/i.test(t)) add("perdiem", "Per diem nursing shifts", "Pick up per diem nursing shifts at another hospital", 50);
+    else if (/medic|health|dental|pharm|patient|hospital|cna|phleb/i.test(t)) add("shifts", "Extra health care shifts", "Pick up extra shifts through a health care staffing app", 22);
+    if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support|network/i.test(t)) { add("itbiz", "Freelance IT support", "Do IT support for small businesses as a freelancer", 45); add("techfix", "Computer repair", "Fix computers and set up home Wi-Fi for neighbors", 35); }
+    if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) { add("wedding", "Wedding and prom hair", "Do hair and makeup for weddings and proms", 45); add("clients", "Private clients", "Take my own clients at home", 35); }
+    if (/retail|sales|store|business|manag|market/i.test(t)) { add("retailshift", "Weekend store shifts", "Work weekend shifts at another store", 18); add("resell", "Online reselling", "Buy and resell clothes and sneakers online", 18); }
+    if (!out.some((o) => o.key === "tutor")) add("tutoronline", "Online tutoring", "Tutor kids in math or reading online", 25);
+    add("drive", "Food delivery driving", "Deliver food for DoorDash or Uber Eats", 15);
+    add("pets", "Dog walking and pet sitting", "Walk dogs and pet-sit on apps like Rover", 18);
     return out;
   }
+  // a side hustle picked to cover a short budget: what you keep a month after taxes (today's dollars)
+  const hustleKeepEst = () => { const ci = cityOf().inc == null ? 0.0495 : cityOf().inc; return 1 - (0.153 * 0.9235 + 0.12 + ci); };
+  const hustlePick = () => { const ch = (S && S.choices) || {}, c = careerOf(); if (!c || PAGE_DAY !== 1) return null; const o = hustleOpts(c).find((x) => x.key === ch.hustle); if (!o) return null;
+    const hrs = [5, 10, 15, 20].includes(Number(ch.hustleHrs)) ? Number(ch.hustleHrs) : 10; return { o, hrs, mo: o.rate * hrs * 52 / 12 * hustleKeepEst() }; };
   function lifePlan(rate) {
     const fq = Q.find((q) => q.finale); if (!fq) return null;
     const f = fq.finale, F = window.EXAM_FINANCE(careerOf()), R = retireAge();
@@ -1204,9 +1234,11 @@
       return D;
     };
     L.debtPayer = debtPayer;
-    const budgetCard = (method) => { const bq = Q.find((x) => x.type === "budget"), gap0 = bq ? budShort(bq) : 0;
+    const budgetCard = (method) => { const bq = Q.find((x) => x.type === "budget"), gap0 = bq ? budShortRaw(bq) : 0, cov0 = bq ? budCover(bq) : 0;
+      const hEndC = f.start + clampAge(((S && S.choices) || {}).hustleYrs, 1, Math.max(1, R - f.start), 5), covAt = (age) => (age < hEndC ? cov0 : 0); // a side hustle covers its part of the gap while you keep it
       const out = { gap: gap0, cost: 0, peak: 0, payoff: null, left: 0, cutAge: null, maxed: false };
-      if (gap0 > 0) {
+      out.gap = Math.max(0, gap0 - cov0);
+      if (gap0 - cov0 > 0.005 || (gap0 > 0 && cov0 > 0 && hEndC < R)) {
         // phase 1: the gap goes on the card until raises and paying off your loans cover it, or the card hits its limit.
         // phase 2: no more new charges, and everything you'd invest goes to the card until it's paid off (at 24%,
         // paying it off beats investing).
@@ -1216,8 +1248,9 @@
           bal *= 1 + cr;
           let use;
           if (over) {
-            const need = gap0 * colUp(age), ex = Math.max(0, sat - base0 * colUp(age));
-            if (ex >= need) { over = false; out.cutAge = age; D = debtPayer(method, age); const r = D.pay(bal + need, sat, age); bal = r.bal; use = r.used; }
+            const need = Math.max(0, gap0 - covAt(age)) * colUp(age), ex = Math.max(0, sat - base0 * colUp(age));
+            if (ex < gap0 * colUp(age) && need <= ex && bal < 1) use = need; // a side hustle covers the gap for now (it comes back when the side hustle ends)
+            else if (ex >= gap0 * colUp(age) || (need <= ex && covAt(age) === 0)) { over = false; out.cutAge = age; D = debtPayer(method, age); const r = D.pay(bal + need, sat, age); bal = r.bal; use = r.used; }
             else if (bal + need - ex > CARD_LIMIT * colUp(age)) { over = false; out.maxed = true; out.cutAge = age; D = debtPayer(method, age); const r = D.pay(bal, sat, age); bal = r.bal; use = r.used; }
             else { use = ex; bal += need - ex; }
           } else { const r = D.pay(bal, sat, age); bal = r.bal; use = r.used; }
@@ -1449,7 +1482,8 @@
     if (hOpt) {
       // the side hustle starts when your career starts and runs for the years you picked
       const s0 = Math.round(f.start * 12), hEnd = s0 + Math.round(hYrs * 12), fv = (amt, k) => (k < R * 12 ? amt * Math.pow(1 + i, R * 12 - k - 1) : 0);
-      const hAt = (k) => (k >= s0 && k < hEnd ? hMo * hSave * up(k / 12, 18) : 0); // the rest pays for living expenses and fun
+      const bqH = Q.find((x) => x.type === "budget"), covF = bqH && hMo > 0 ? Math.min(1, budCover(bqH) / hMo) : 0; L.hustle.cover = covF * hMo; // the part that covers a short budget pays your bills
+      const hAt = (k) => (k >= s0 && k < hEnd ? hMo * (1 - covF) * hSave * up(k / 12, 18) : 0); // the rest pays for living expenses and fun
       let pool = 0;
       let D = F.debt, toDebt = Math.min(pool, D), extraFV = 0, k = s0;
       D -= toDebt; if (pool > toDebt) extraFV += fv(pool - toDebt, s0);
@@ -3184,6 +3218,7 @@ ${d1Rows}
       save(); if (!budSync(t.name.slice(3))) refreshChoices();
       return;
     }
+    if (t.dataset && (t.dataset.budhustle || t.dataset.budhrs)) { const c = Object.assign({}, S.choices || {}); if (t.dataset.budhustle) { if (t.value) c.hustle = t.value; else delete c.hustle; } else c.hustleHrs = Number(t.value); S.choices = c; save(); render(); return; }
     if (t.dataset && t.dataset.cut) { const k = t.dataset.cut, v = Number(t.value); if (/^vac/.test(k)) { S.choices = Object.assign({}, S.choices || {}, { [k]: v }); } else S[k] = v; save(); render(); return; }
     if (t.dataset && t.dataset.cutsub) { const on = new Set((S && S.subs) || []); if (t.checked) on.add(t.dataset.cutsub); else on.delete(t.dataset.cutsub); S.subs = [...on]; save(); render(); return; }
     if (t.type === "radio" && t.name.startsWith("lcs-")) { S.choices = Object.assign({}, S.choices || {}, { [t.name.slice(4)]: t.value }); save(); if (/^car(Wed|Kids)$/.test(t.name.slice(4))) render(); else if (!budSync(t.name.slice(4))) refreshChoices(); return; }
