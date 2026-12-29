@@ -1579,6 +1579,34 @@
       H.down = priceB * dp; H.closing = priceB * 0.03; H.mr = r; H.mn = n; H.otherMo = cost(hAge) - pmt - (pmiMonths > 0 ? loan * pmiRate / 12 : 0); // taxes, insurance, repairs, HOA
       H.moAt = (d) => { const ln = priceB * (1 - d / 100); return ln * r / (1 - Math.pow(1 + r, -n)) + ln * pmiOf(d) / 12 + H.otherMo; };
       H.pmiYrs = pmiMonths / 12; H.pmi = loan * pmiRate / 12; H.pmiRate = pmiRate;
+      // 🏦 will a bank approve the mortgage? Lenders add the home's monthly cost (mortgage, taxes, insurance, PMI, HOA) to
+      // every other monthly debt payment (student loans, car loans and leases, credit card minimums) and compare the total
+      // with pay before taxes (both incomes once married, with the spouse's debts too). Most want this debt-to-income
+      // ratio (DTI) at 43% or less (CFPB). Paying 100% cash needs no bank.
+      {
+        const DTI = 0.43, grossAt = (age) => baseRent(age) / 0.3;
+        const carsAt = (age) => { let t = 0; ["me", "sp"].forEach((who) => { if (who === "sp" && !isWed(age)) return; let bs = []; try { bs = L.carBuys(L.carSegs(who), who); } catch (e) { bs = []; }
+          bs.forEach((x) => { if (age < x.b - 1e-9 || !(x.pay > 0)) return; const k = Math.round((age - x.b) * 12); if (x.k === "lease" ? age < x.end - 1e-9 : x.loan && k < x.mos) t += x.pay; }); }); return t; };
+        const loanAt = (age) => (F.debt > 0 && age >= L.start && age < L.paid ? B.loan : 0);
+        const cardAt = (age) => { const b0 = ch.lc_cards === "carry" ? 6600 : ch.lc_cards === "spend" ? 25000 * Math.min(1, Math.max(0, (age - L.start) / 5)) : 0; return L.at(b0, age) * (0.22 / 12 + 0.01); }; // minimum payment: interest + 1% of the balance
+        const spAt = (age) => { const Fm = L.fam; if (!isWed(age) || !Fm.spDebt) return 0; const end = Fm.spPaid != null ? Fm.spPaid : Fm.mAge + 10; return age < end ? (Fm.spPmt || 0) + (Fm.spDebt.card || 0) * (SPOUSE_DEBT.cardRate / 12 + 0.01) : 0; };
+        const otherAt = (age) => carsAt(age) + loanAt(age) + cardAt(age) + spAt(age);
+        const houseAt = (age, d, t) => { const pA = price0 * Math.pow(1 + RAISE, age - 18), lA = pA * (1 - d / 100), rr = L.mortRate(t) / 1200, nn = t * 12;
+          return (d >= 100 ? 0 : lA * rr / (1 - Math.pow(1 + rr, -nn)) + lA * pmiOf(d) / 12) + pA * (city.tax + 0.005 + maint) / 12 + hoa * up(age, 18); };
+        const okAt = (age, d, t) => d >= 100 || houseAt(age, d, t) + otherAt(age) <= DTI * grossAt(age) + 0.5;
+        const g = grossAt(hAge), oth = otherAt(hAge), hm = houseAt(hAge, dpPct, term);
+        const BK = { ok: okAt(hAge, dpPct, term), gross: g, house: hm, cars: carsAt(hAge), loan: loanAt(hAge), card: cardAt(hAge), sp: spAt(hAge), other: oth, limit: DTI * g, ratio: (hm + oth) / g, wed: isWed(hAge) };
+        if (!BK.ok) {
+          const per = (1 - dp) * (r / (1 - Math.pow(1 + r, -n)) + pmiRate / 12) + (city.tax + 0.005 + maint) / 12, room = BK.limit - oth - hoa * up(hAge, 18);
+          BK.maxPrice = room > 0 ? room / per : 0; BK.maxToday = BK.maxPrice / Math.pow(1 + RAISE, hAge - 18);
+          BK.minDown = null; for (let d = dpPct + 1; d <= 50; d++) if (okAt(hAge, d, term)) { BK.minDown = d; break; }
+          BK.later = null; for (let a2 = hAge + 1; a2 <= Math.min(R - 1, hAge + 20); a2++) if (okAt(a2, dpPct, term)) { BK.later = a2; break; }
+          BK.term30 = term === 15 && okAt(hAge, dpPct, 30);
+          BK.noCar = BK.cars > 0 && hm + oth - BK.cars <= BK.limit + 0.5;
+          BK.noCard = BK.card > 0 && hm + oth - BK.card <= BK.limit + 0.5;
+        }
+        H.bank = BK;
+      }
       // buying a home later: the down payment is saved in the budget (closing costs come out of investments) (the whole amount, so the budget
       // doesn't change if you marry later; a spouse who helps just means you get there with money to spare)
       L.down0 = hAge > L.start + 0.5 ? { amt: H.down, age: hAge, name: { condo: "condo", town: "townhome", house: "house" }[hType] || "home" } : null;
@@ -1743,6 +1771,7 @@
         if (L.fam.married && !ch.homeType) return { c, opt: null, delta: 0 }; // married: must buy a home or rent an apartment
         const H = L.home, nm = { condo: "condo", town: "townhome", house: "single-family home" }[H.type];
         if (H.buying && !H.downPicked && !lcDone(c)) return { c, opt: null, delta: 0 }; // must choose a down payment
+        if (H.buying && H.bank && !H.bank.ok && !lcDone(c)) return { c, opt: null, delta: 0 }; // the bank must approve the mortgage first
         const first = H.apt === "single" ? `my own 1-bedroom in ${H.city.name}` : `a shared apartment in ${H.city.name}`;
         const label = H.buying ? `Rent ${first}, then buy a ${H.beds} bed, ${H.baths} bath ${nm} at age ${H.age} (about ${L.m(H.priceB)}, ${H.downPct === 100 ? "paid in cash" : `${H.downPct}% down, ${H.term}-year mortgage`})` : `Rent ${first}${L.fam.married ? ", then a 2-bedroom once married" : ""}, and never buy`;
         const HC = H.card || {};
@@ -1960,6 +1989,27 @@
     let h = oo && oo.length > 1 ? cmpTable(L, "How each choice changes your Retirement Day:", c.id, c.id, oo.map((o) => [o.key, lbl(o)]), ch[c.id]) : "";
     return h;
   }
+  // 🏦 the bank said no: show the debt-to-income math and what would get the mortgage approved
+  function bankBox(L, H) {
+    const K = H.bank, pc = (x) => Math.round(x * 100) + "%", nm = { condo: "condo", town: "townhome", house: "single-family home" }[H.type] || "home";
+    const rows = [[`${K.wed ? "Your household's" : "Your"} pay before taxes`, K.gross], [`Your ${nm} (mortgage, property tax, insurance, repairs${H.hoaNow ? ", HOA" : ""}${H.pmiRate > 0 ? ", PMI" : ""})`, K.house]]
+      .concat(K.loan > 0 ? [["Your student loan payment", K.loan]] : [], K.cars > 0 ? [[K.wed ? "Car loan and lease payments (both of your cars)" : "Your car loan or lease payment", K.cars]] : [], K.card > 0 ? [["Credit card minimum payment", K.card]] : [], K.sp > 0 ? [["Your spouse's student loan and credit card payments", K.sp]] : []);
+    const fix = [];
+    fix.push(K.maxPrice > 1000 ? `<strong>Pick a cheaper home.</strong> With ${H.downPct}% down at age ${H.age}, a bank would approve a home up to about <strong>${L.m(K.maxPrice)}</strong> (about ${L.m(K.maxToday)} in today's prices, to compare with the table above). Try a condo or townhome, or fewer bedrooms or bathrooms.`
+      : `<strong>Your other debts are too big for any home right now.</strong> Your debt payments already use up what a bank allows, so pay them down first or buy later.`);
+    if (K.minDown) fix.push(`<strong>Put more down.</strong> With <strong>${K.minDown}%</strong> down, you'd borrow less and the bank would approve it (you'd save ${L.m(H.priceB * K.minDown / 100)} before you buy).`);
+    if (K.term30) fix.push(`<strong>Choose the 30-year mortgage.</strong> Its smaller monthly payment would get approved.`);
+    if (K.later) fix.push(`<strong>Buy later.</strong> At age <strong>${K.later}</strong>, your pay will be higher${K.loan > 0 || K.cars > 0 || K.sp > 0 ? " and some of your debts will be paid off" : ""}, so this same home would get approved.`);
+    if (K.cars > 0) fix.push(`<strong>Lower your car payment.</strong> ${K.noCar ? "With no car payment, this home would get approved." : "Your car payment counts against you."} Pick a cheaper car or a used car, or pay cash${PAGE_DAY === 1 ? " (🔓 unlock your car choice to change it)" : ""}.`);
+    if (K.card > 0) fix.push(`<strong>Pay your credit card in full.</strong> ${K.noCard ? "Without the card payment, this home would get approved." : "The card's minimum payment counts against you."} Paying in full also gives you a better credit score and a lower mortgage rate (🔓 unlock your credit card choice to change it).`);
+    fix.push(`<strong>Keep renting</strong> instead of buying.`);
+    return `<div class="home-over bank-no"><p>🏦 <strong>The bank won't approve this mortgage.</strong> Banks add up your home's monthly cost and all your other monthly debt payments, then compare the total with your pay before taxes. This is your <strong>debt-to-income ratio (DTI)</strong>. Most banks want it at <strong>43% or less</strong>. Yours is <strong>${pc(K.ratio)}</strong>.</p>
+      <table class="cs-table bank-dti"><tbody>${rows.map(([t, v], k) => `<tr><td>${t}</td><td>${L.m(v)}${k === 0 ? " a month" : ""}</td></tr>`).join("")}
+        <tr class="tot"><td><strong>Total debt payments</strong></td><td><strong>${L.m(K.house + K.other)}</strong> (${pc(K.ratio)})</td></tr>
+        <tr><td>The most a bank allows (43% of pay before taxes)</td><td>${L.m(K.limit)}</td></tr></tbody></table>
+      <p><strong>To get approved, change at least one of these:</strong></p><ul>${fix.map((t) => `<li>${t}</li>`).join("")}</ul>
+      <p><strong>You can't go on until the bank approves your mortgage.</strong></p></div>`;
+  }
   function choiceCard(c) {
     const res = lifeResult(), L = res ? res.L : null;
     const ch = S.choices || {}, key = ch[c.id], lock = S.locked;
@@ -1977,7 +2027,8 @@
     const payLine = !efA || efA.pay == null ? "" : `💵 <strong>Your monthly take-home pay at age ${efA.age}:</strong> <strong>${L.m(efA.pay)}</strong><br>${efA.wed ? `💵 <strong>Your spouse's monthly take-home pay:</strong> ${efA.spHome ? "<strong>$0</strong> while staying home with the kids" : `<strong>${L.m(efA.spPay)}</strong>`}<br>` : ""}`;
     const efLine = !efA ? "" : payLine + `🛟 <strong>Your emergency fund at age ${efA.age}:</strong> ${efA.has ? (efA.ef > 0 ? `<strong>${L.m(efA.ef)}</strong> in a money market account` : "<strong>$0</strong> so far. It starts filling from your paychecks now") : "<strong>$0</strong>. You don't have one yet"}<br>`;
     const nwLine = nwAfter == null ? "" : `<p class="lc-nw ${nwAfter < 0 ? "in-debt" : ""}"><strong>After this choice:</strong><br>${efLine}📈 <strong>Your retirement account on Retirement Day:</strong> ${nwAfter < 0 ? `<strong>−${L.m(-nwAfter)}</strong>, so you'd retire in debt` : `<strong>${L.m(nwAfter)}</strong>`}${L.fam && L.fam.married ? " (your half of the household)" : ""}, counting every choice you've made so far.${nwAfter >= 1e6 ? (nwAfter >= 2e6 ? " You're on track to be a <strong>multimillionaire</strong>! 🎉" : " You're on track to be a millionaire! 🎉") : ""}</p>`;
-    const effect = debtWarn + (!fin && needSp ? `<p class="lc-effect muted">${c.checkAge ? "Choose what you'll cut back on, then lock in your choice." : c.id === "lc_car" || c.carRep ? "Choose your car and how you'll pay for it, then lock in your choice." : "Choose how you'll pay off your spouse's debts, then lock in your choice."}</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and ${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? "since it sets part of your budget, you can unlock it later if your budget doesn't work" : "you can't change it after that"}.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
+    const bankNo = !fin && c.home && L && L.home && L.home.buying && L.home.downPicked && L.home.bank && !L.home.bank.ok;
+    const effect = debtWarn + (bankNo ? `<p class="lc-effect muted">🏦 The bank won't approve this mortgage yet. Make one of the changes above, then lock in your choice.</p>` : !fin && needSp ? `<p class="lc-effect muted">${c.checkAge ? "Choose what you'll cut back on, then lock in your choice." : c.id === "lc_car" || c.carRep ? "Choose your car and how you'll pay for it, then lock in your choice." : "Choose how you'll pay off your spouse's debts, then lock in your choice."}</p>` : !fin ? (item && item.opt ? `<div class="lc-final"><button class="btn primary small-btn" type="button" data-final="${c.id}">🔒 Make this my final choice</button> <span class="muted small">Decide first. You'll see how this changes your Retirement Day after you lock it in, and ${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? "since it sets part of your budget, you can unlock it later if your budget doesn't work" : "you can't change it after that"}.</span></div>` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Make your choice"}, then lock it in to see the result.</p>`)
       : item && item.opt ? `<p class="lc-effect ${item.delta > 0 ? "up" : item.delta < 0 ? "down" : ""}">🔒 ${c.kids ? "👶 <strong>Raising your kids:</strong> " : ""}<strong>${item.delta > 0 ? "+" : item.delta < 0 ? "−" : ""}${L.m(Math.abs(item.delta))}</strong> on Retirement Day. ${item.opt.note}</p>${nwLine}${PAGE_DAY === 1 && preBudgetIds().includes(c.id) ? `<p class="lc-unlock"><button class="btn small-btn" type="button" data-reopen="${c.id}">🔓 Unlock to change this</button> <span class="muted small">This choice sets part of your budget, so you can change it to make your budget work. Lock it in again when you're done.</span></p>` : ""}` : `<p class="lc-effect muted">${c.kids ? "Choose how many kids" : "Pick one"} to see the result.</p>`);
     let body = "";
     if (c.home && L) {
@@ -2013,7 +2064,7 @@
             <tr><td>Share of your take-home pay</td><td>${Math.round(H.monthly / H.takeHome * 100)}%</td></tr></tbody></table>
           ${H.type !== "house" ? `<p class="home-hoa">🏢 <strong>${H.type === "condo" ? "Condos" : "Townhomes"} charge a homeowners association (HOA) fee.</strong> It pays for shared things like the roof and outside of the building, hallways, landscaping, and snow removal. Today it's about ${L.m(HOA_FEE[H.type])} a month for a ${nm[H.type]}, and it goes up with prices. At age ${H.age}, yours is about <strong>${L.m(H.hoaNow)} a month</strong>. It's already in your monthly cost above.</p>` : ""}
           <p class="home-repairs">🔧 <strong>Homeowners must save for repairs.</strong> Every year, you put away 1% of your home's value for repairs and improvements, like a new furnace or a new roof. For your ${nm[H.type]}, that's about <strong>${L.m(H.priceB * 0.01)} a year</strong> (${L.m(H.priceB * 0.01 / 12)} a month), and it goes up as your home's value goes up. It's already in your monthly cost above.</p>
-          <p class="${over > 0 ? "home-over" : "home-ok"}">${over > 0 ? `⚠️ That's <strong>${L.m(over)} a month over</strong> your housing budget. That money comes out of what you invest, so it lowers your Retirement Day.` : `✅ That fits your housing budget, so you keep investing your full 20%.`}</p>${H.monthly > 0.43 * H.buyBudget / 0.3 ? `<p class="home-over">🏦 <strong>A bank probably wouldn't approve this mortgage.</strong> Lenders usually want your housing cost under about 43% of your pay before taxes (${L.m(0.43 * H.buyBudget / 0.3)} a month for you). Try a smaller home, a condo or townhome, fewer bedrooms, or buying later.</p>` : ""}${H.gap > 0 ? `<p class="home-over home-cant">💳 <strong>You can't afford this home.</strong> At age ${H.age} it costs ${L.m(H.gap)} a month more than you have left after your budget${L.fam.married && H.age >= L.fam.mAge ? " (your half)" : ""}. If you buy it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to sell the home. This will hurt your retirement. Try a cheaper home, fewer bedrooms, or buying later when you earn more.</p>` : ""}</div>`;
+          <p class="${over > 0 ? "home-over" : "home-ok"}">${over > 0 ? `⚠️ That's <strong>${L.m(over)} a month over</strong> your housing budget. That money comes out of what you invest, so it lowers your Retirement Day.` : `✅ That fits your housing budget, so you keep investing your full 20%.`}</p>${H.downPicked && H.bank && !H.bank.ok ? bankBox(L, H) : ""}${H.gap > 0 ? `<p class="home-over home-cant">💳 <strong>You can't afford this home.</strong> At age ${H.age} it costs ${L.m(H.gap)} a month more than you have left after your budget${L.fam.married && H.age >= L.fam.mAge ? " (your half)" : ""}. If you buy it anyway, that gap goes on a <strong>credit card at about ${Math.round(CARD_APR * 100)}% interest</strong>. The balance grows every month, paying it back takes money away from investing, and if the card hits its limit you'd have to sell the home. This will hurt your retirement. Try a cheaper home, fewer bedrooms, or buying later when you earn more.</p>` : ""}</div>`;
       }
     } else if (c.hustle && L) {
       const opts = hustleOpts(careerOf()), hk = ch.hustle, H = L.hustle;
