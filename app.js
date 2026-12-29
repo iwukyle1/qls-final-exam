@@ -2599,13 +2599,13 @@ ${d1Rows}
     const CPk = carPick(), carA = CPk.age != null ? Math.min(R - 1, CPk.age) + (CPk.life ? 0.001 : 0) : free; // a car from a life event comes right after that card
     const A = { lc_hustle: st, lc_union: st, lc_hplan: st, lc_parents: st, lc_roth: st, lc_match: st, lc_efund: st, lc_pension: st, lc_cards: st, lc_bet: st, lc_home: st, lc_vacation: st, lc_payoff: st,
       lc_resident: st - ((window.EXAM_RESIDENCY || {}).years || 3), lc_degree: (degPlan() || {}).age || st + 3, lc_bonus: st + 2, lc_family: st + 4, lc_raise: st + 5, lc_creep: st + 5, lc_car: carA, lc_bill: billAge(), lc_marry: 28, lc_kids: 28, lc_insure: insAge0(), lc_tip: 30,
-      lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: Math.min(R - 2, 40), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45, lc_check30: 30.4, lc_check40: 40.4, lc_check50: 50.4 };
+      lc_carfix: CPk.age != null ? Math.min(R - 1, carA + 3) : Math.min(R - 1, Math.max(free + 3, 30)), lc_advisor: 35, lc_layoff: layoffPlan().age, lc_divorce: (() => { const ch = (S && S.choices) || {}, wed = ch.lc_marry === "big" || ch.lc_marry === "small"; return Math.min(R - 2, wed ? clampAge(ch.marryAge, 18, R - 1, 28) + ((window.EXAM_RETIRE || {}).divorceAfter || 12) : 40); })(), lc_crash: 45, lc_layoff55: R > 56 ? 55 : 45, lc_check30: 30.4, lc_check40: 40.4, lc_check50: 50.4 };
     if (c.carRep) return carRepAge(c.carWho, c.carRep) + (c.carWho === "sp" ? 0.002 : 0);
     return A[c.id] != null ? A[c.id] : 30;
   }
   // a first car at the age you start work (not from a life event) goes in your first budget
   const carAtStart = () => { if (!careerOf()) return false; const p = carPick(); return !p.never && !p.life && p.age != null && p.age <= p.st; };
-  const preBudgetIds = () => (isMedPath() ? ["lc_resident"] : []).concat(["lc_parents", "lc_home", "lc_hplan"]).concat(carAtStart() ? ["lc_cards", "lc_car"] : []);
+  const preBudgetIds = () => (isMedPath() ? ["lc_resident"] : []).concat(["lc_parents", "lc_cards", "lc_home", "lc_hplan"]).concat(carAtStart() ? ["lc_car"] : []); // the credit card sets the credit score, which sets the mortgage rate on the home card
   function d1Order() {
     const bq = Q.find(isD1Q), bi = Math.max(0, SECTIONS.findIndex((x) => x.id === (bq ? bq.section : "budget")));
     const secAt = (age) => { let k = bi; SECTIONS.forEach((x, j) => { if (j > bi && x.id !== "retire" && x.age <= age) k = j; }); return SECTIONS[k].id; };
