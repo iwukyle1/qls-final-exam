@@ -897,7 +897,7 @@
     else if (/fire|emt|paramedic/i.test(t)) add("security", "Event EMT shifts", "Work as an EMT at concerts and sporting events", 30);
     else if (/security/i.test(t)) add("security", "Private security shifts", "Work private security shifts at events", 25);
     if (/physician|doctor|surgeon/i.test(t) || c.path === "med") add("moonlight", "Moonlighting shifts", "Work extra urgent care or hospital shifts (moonlighting)", 120);
-    else if (/\bnurs/i.test(t)) add("perdiem", "Per diem nursing shifts", "Pick up per diem nursing shifts at another hospital", 50);
+    else if (/\bnurs/i.test(t)) add("perdiem", "Extra nursing shifts", "Pick up an extra shift at my hospital (paid overtime, about time and a half)", 60);
     else if (/medic|health|dental|pharm|patient|hospital|cna|phleb/i.test(t)) add("shifts", "Extra health care shifts", "Pick up extra shifts through a health care staffing app", 22);
     if (/\bit\b|computer|help desk|software|program|developer|web|cyber|tech support|network/i.test(t)) { add("itbiz", "Freelance IT support", "Do IT support for small businesses as a freelancer", 45); add("techfix", "Computer repair", "Fix computers and set up home Wi-Fi for neighbors", 35); }
     if (/cosmet|hair|barber|nail|stylist|beauty|makeup|salon/i.test(t)) { add("wedding", "Wedding and prom hair", "Do hair and makeup for weddings and proms", 45); add("clients", "Private clients", "Take my own clients at home", 35); }
@@ -986,7 +986,7 @@
       const ix = L.carFit(mIx, L.carStart), m = CL[ix], a = L.carStart, swap = ix !== mIx ? ` (a ${CL[mIx].name} won't fit your family)` : "";
       if (k === "lease") return `Lease a new ${m.name}${swap} for 3 years: about ${L.m(L.carLease(ix, a))} a month. When the lease ends, you'll choose your next car. (You can't pay cash for a lease.)`;
       const loanTxt = `a ${L.termOf(chc.carTerm, k) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(L.carLoan(ix, k, a, null, chc.carTerm))} a month)`;
-      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" && carAtStart() ? `${L.m(price)} with ${loanTxt}, since you have no savings yet when you start work` : L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? (() => { const dp = !carAtStart() && [10, 20, 30, 50].includes(Number(chc.carDown)) ? Number(chc.carDown) : 0, dn = price * dp / 100, ln = price - dn, p = L.carLoan(ix, k, a, ln, chc.carTerm); return `${L.m(price)}${dn > 0 ? `: ${L.m(dn)} down from your big-purchase savings, then` : " with"} a ${L.termOf(chc.carTerm, k) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(p)} a month, ${L.m(p * L.termOf(chc.carTerm, k) - ln)} in interest)`; })() : `${L.m(price)} (choose cash or a loan above)`;
+      const price = L.carPrice(ix, k, a), how = L.carFin === "cash" && carAtStart() ? `${L.m(price)} with ${loanTxt}, since you have no savings yet when you start work` : L.carFin === "cash" ? `pay the whole ${L.m(price)} in cash` : L.carFin === "loan" ? (() => { const dn = !carAtStart() && Number(chc.carDown) > 0 ? Math.min(price, Number(chc.carDown)) : 0, ln = price - dn, p = L.carLoan(ix, k, a, ln, chc.carTerm); return `${L.m(price)}${dn > 0 ? `: ${L.m(dn)} down from your big-purchase savings, then` : " with"} a ${L.termOf(chc.carTerm, k) / 12}-year auto loan at ${k === "new" ? APRn : APRu}% (${L.m(p)} a month, ${L.m(p * L.termOf(chc.carTerm, k) - ln)} in interest)`; })() : `${L.m(price)} (choose cash or a loan above)`;
       return `Buy a ${k === "used" ? "3-year-old used" : "new"} ${m.name}${swap} and keep it ${years} years: ${how}. Then you'll choose your next car, and trading in this one lowers its price.`;
     };
     // once you're married, your spouse needs a car too (the same plan as yours, starting at the wedding), and you share
@@ -1052,12 +1052,12 @@
         for (let b = sg.b; b < end - 1e-9; b += cyc) {
           const pv = buys[buys.length - 1], ix = who === "sp" ? sg.ix : L.carFit(sg.ix, b), P = L.carPrice(ix, sg.k, b);
           const trade = pv && pv.k !== "lease" && pv.k !== "share" ? L.carPrice(pv.ix, pv.k, b) * keep(pv.ix, b - pv.b) : 0;
-          buys.push({ b, k: sg.k, ix, fin: sg.fin, mos: L.termOf(sg.mos, sg.k), dpct: b <= sg.b + 1e-9 && [10, 20, 30, 50].includes(Number(sg.down)) ? Number(sg.down) : 0, P, trade, net: Math.max(0, P - trade), sale: sg.k === "lease" ? trade : 0, first: !pv, n: sg.n }); } });
+          buys.push({ b, k: sg.k, ix, fin: sg.fin, mos: L.termOf(sg.mos, sg.k), dAmt: b <= sg.b + 1e-9 && Number(sg.down) > 0 ? Number(sg.down) : 0, P, trade, net: Math.max(0, P - trade), sale: sg.k === "lease" ? trade : 0, first: !pv, n: sg.n }); } });
       buys.forEach((x, j) => { x.end = j + 1 < buys.length ? buys[j + 1].b : stop;
         // you have no savings yet when you start work, so a first car then is always an auto loan; later cars can be cash
         x.loan = x.k !== "lease" && x.k !== "share" && !(x.fin === "cash" && !(who !== "sp" && x.first && carAtStart() && x.b <= CS + 1e-9));
         // a down payment comes from your big-purchase savings (never your emergency fund), so you borrow less
-        x.down = x.loan && !(who !== "sp" && x.first && carAtStart() && x.b <= CS + 1e-9) ? x.net * x.dpct / 100 : 0;
+        x.down = x.loan && !(who !== "sp" && x.first && carAtStart() && x.b <= CS + 1e-9) ? Math.min(x.net, x.dAmt) : 0;
         x.pay = x.k === "share" ? 0 : x.k === "lease" ? L.carLease(x.ix, x.b) : x.loan ? L.carLoan(x.ix, x.k, x.b, x.net - x.down, x.mos) : 0; });
       return buys;
     };
@@ -1086,13 +1086,13 @@
       return -(tlCost(who, segs) - base); };
     // what a car card needs to show: the age, the car you have now, and your family size
     L.carRep = (who, n) => { if (!chainOK(who)) return null; const W = W8[who], st = chainOf(who);
-      const ix = numOr(chc[W.model(n)], null), fin = finOf(chc[W.fin(n)], null), mos = chc[W.term(n)], dpct = [10, 20, 30, 50].includes(Number(chc[W.down(n)])) ? Number(chc[W.down(n)]) : 0;
-      if (n === 1) return { who, n, age: st.b, prevK: null, cur: null, curName: null, need: L.famAt(st.b), ix, fin, mos, dpct, trade: 0 };
+      const ix = numOr(chc[W.model(n)], null), fin = finOf(chc[W.fin(n)], null), mos = chc[W.term(n)], dAmt = Number(chc[W.down(n)]) > 0 ? Number(chc[W.down(n)]) : 0;
+      if (n === 1) return { who, n, age: st.b, prevK: null, cur: null, curName: null, need: L.famAt(st.b), ix, fin, mos, dAmt, trade: 0 };
       const segs = L.carSegs(who, null, n), last = segs[segs.length - 1];
       if (segs.length !== n - 1 || last.k === "share") return null;
       const age = last.b + CAR[last.k].cycle; if (age > st.end - 1 + 1e-9) return null;
       const buys = L.carBuys(segs, who).filter((x) => x.b < age - 1e-9), cur = buys[buys.length - 1];
-      return { who, n, age, prevK: last.k, cur, curName: CL[cur.ix].name, need: L.famAt(age), ix, fin, mos, dpct,
+      return { who, n, age, prevK: last.k, cur, curName: CL[cur.ix].name, need: L.famAt(age), ix, fin, mos, dAmt,
         trade: cur.k === "lease" ? 0 : L.carPrice(cur.ix, cur.k, age) * keep(cur.ix, age - cur.b) }; };
     // the question on a car card
     L.carRepAsk = (who, n) => { const r = L.carRep(who, n), sp = who === "sp", yr = sp ? "your spouse's" : "your";
@@ -1111,7 +1111,7 @@
       if (k === "lease") return `Lease a new ${m.name} for 3 years: about ${L.m(L.carLease(r.ix, a))} a month${half}, and you'll choose again when the lease ends. (You can't pay cash for a lease.)${r.trade ? ` You sell the ${r.curName} for about ${L.m(r.trade)}, which goes back into your investments.` : ""}`;
       const P = L.carPrice(r.ix, k, a), net = Math.max(0, P - r.trade), mos = L.termOf(r.mos, k);
       const tr = r.trade ? ` After trading in the ${r.curName} (worth about ${L.m(r.trade)}), you owe ${L.m(net)}.` : r.cur && r.cur.k === "lease" ? " The lease ended, so there's nothing to trade in." : "";
-      const how = r.fin === "cash" ? `pay ${L.m(net)} in cash, all at once, out of your investments${half}` : r.fin === "loan" ? (() => { const dn = net * (r.dpct || 0) / 100, ln = net - dn, p = L.carLoan(r.ix, k, a, ln, mos); return `${dn > 0 ? `${L.m(dn)} down from your big-purchase savings, then ` : ""}a ${mos / 12}-year auto loan at ${k === "new" ? APRn : APRu}%: about ${L.m(p)} a month${half}, ${L.m(p * mos - ln)} in interest`; })() : "pick cash or a loan above";
+      const how = r.fin === "cash" ? `pay ${L.m(net)} in cash, all at once, out of your investments${half}` : r.fin === "loan" ? (() => { const dn = Math.min(net, r.dAmt || 0), ln = net - dn, p = L.carLoan(r.ix, k, a, ln, mos); return `${dn > 0 ? `${L.m(dn)} down from your big-purchase savings, then ` : ""}a ${mos / 12}-year auto loan at ${k === "new" ? APRn : APRu}%: about ${L.m(p)} a month${half}, ${L.m(p * mos - ln)} in interest`; })() : "pick cash or a loan above";
       return `Buy a ${k === "used" ? "3-year-old used" : "new"} ${m.name} for about ${L.m(P)} and keep it ${CAR[k].cycle} years.${tr} How you pay: ${how}.`; };
     L.carCount = (k) => Math.ceil((R - CS) / CAR[k].cycle);
     L.carCyc = (k) => CAR[k].cycle;
@@ -1964,19 +1964,19 @@
   function carDownInfo(L, age, n, who) {
     const sp = who === "sp", W = CAR_WHO[sp ? "sp" : "me"], ch = S.choices || {}, fD = n ? W.down(n) : "carDown", fM = n ? W.model(n) : "carModel";
     const k = ch[n ? W.id(n) : "lc_car"], mi = ch[fM] == null ? null : Number(ch[fM]);
-    if (!L || !L.carModels || !L.carModels.length || mi == null || !(k === "new" || k === "used")) return { fD, k, net: 0, cash: L && L.bigCashAt ? L.bigCashAt(age) : 0, pct: 0 };
+    if (!L || !L.carModels || !L.carModels.length || mi == null || !(k === "new" || k === "used")) return { fD, k, net: 0, cash: L && L.bigCashAt ? L.bigCashAt(age) : 0, amt: 0 };
     let net;
     if (n) { const r = L.carRep(sp ? "sp" : "me", n); net = r ? Math.max(0, L.carPrice(r.ix != null ? r.ix : mi, k, age) - (r.trade || 0)) : L.carPrice(mi, k, age); }
     else net = L.carPrice(L.carFit(mi, age), k, age);
-    const pct = [10, 20, 30, 50].includes(Number(ch[fD])) ? Number(ch[fD]) : 0, share = sp ? 0.5 : 1;
+    const amt = Number(ch[fD]) > 0 ? Number(ch[fD]) : 0, share = sp ? 0.5 : 1;
     const cash = L.bigCashAt ? L.bigCashAt(age, age) : 0;
-    return { fD, k, net, cash, pct, share, tooBig: pct > 0 && net * pct / 100 * share > cash + 0.5 };
+    return { fD, k, net, cash, amt, share, tooBig: amt > 0 && (amt * share > cash + 0.5 || amt > net + 0.5) };
   }
   function carDownHTML(L, dis, age, n, who) {
     const D = carDownInfo(L, age, n, who); if (!D.net) return "";
-    const ok = (p) => D.net * p / 100 * D.share <= D.cash + 0.5;
-    return `<label>Down payment <select data-lc="${D.fD}"${dis}>${[0, 10, 20, 30, 50].map((p) => `<option value="${p}"${D.pct === p ? " selected" : ""}${p && !ok(p) ? " disabled" : ""}>${p ? `${p}% (${L.m(D.net * p / 100)}${D.share < 1 ? `, your half ${L.m(D.net * p / 100 / 2)}` : ""})` : "No down payment"}${p && !ok(p) ? " (not enough cash)" : ""}</option>`).join("")}</select></label>
-      <p class="muted small car-down">💵 <strong>Cash on hand at age ${age}:</strong> about <strong>${L.m(Math.max(0, D.cash))}</strong> in your big-purchase savings${D.cash < 1 ? `. To put money down, save in your budget's “Saving for a big purchase” line` : ""}. A down payment means you borrow less, so your payments and interest are smaller. Your emergency fund is never used for a down payment.</p>${D.tooBig ? `<p class="home-over">⚠️ You don't have enough cash on hand for a ${D.pct}% down payment at age ${age}. Pick a smaller down payment.</p>` : ""}`;
+    const most = Math.max(0, Math.min(D.net, D.cash / D.share)), loan = Math.max(0, D.net - Math.min(D.net, D.amt));
+    return `<label>Down payment ($) <input type="number" min="0" max="${Math.floor(D.net)}" step="100" data-lc="${D.fD}" value="${D.amt || ""}" placeholder="0"${dis}></label>
+      <p class="muted small car-down">💵 <strong>Cash on hand at age ${age}:</strong> about <strong>${L.m(Math.max(0, D.cash))}</strong> in your big-purchase savings${D.cash < 1 ? `. To put money down, save in your budget's “Saving for a big purchase” line` : `, so you can put down up to about <strong>${L.m(most)}</strong>${D.share < 1 ? " (you pay half of it)" : ""}`}. The car costs ${L.m(D.net)}${D.amt > 0 && !D.tooBig ? `, so with ${L.m(D.amt)} down you borrow ${L.m(loan)}` : ""}. A down payment means you borrow less, so your payments and interest are smaller. Your emergency fund is never used for a down payment.</p>${D.tooBig ? `<p class="home-over">⚠️ ${D.amt > D.net + 0.5 ? `That's more than the car costs (${L.m(D.net)}).` : `You don't have ${L.m(D.amt * D.share)} in cash on hand at age ${age}.`} Type ${L.m(most)} or less.</p>` : ""}`;
   }
   function carFieldsHTML(L, dis, age, n, who) {
     const sp = who === "sp", W = CAR_WHO[sp ? "sp" : "me"], fM = n ? W.model(n) : "carModel", fF = n ? W.fin(n) : "carFin", fT = n ? W.term(n) : "carTerm", ti = (S.choices || {})[fT] == null ? "" : String((S.choices || {})[fT]), sx = n ? String(n) : "", ch = S.choices || {}, need = sp ? 1 : L.famAt(age), noCash = !sx && carAtStart() && age <= L.start, mi = ch[fM] == null ? "" : String(ch[fM]), fi = ch[fF] == null ? "" : String(ch[fF]);
