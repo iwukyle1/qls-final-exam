@@ -646,16 +646,41 @@ window.EXAM_RETIRE = {
 };
 // the bonus card: each half of the bonus can be invested, used to pay down student loans, put in the emergency fund
 // (money market, about 4%), put in savings for a big purchase (high-yield savings, about 3.5%), or spent.
-// The value of each half on Retirement Day (for 2,500 in today's dollars at age start + 2):
+// When and why each career gets its bonus (after taxes, in today's dollars). Bonuses come once you've proven
+// yourself on the job, not in your first year, and they look different in each line of work.
+window.EXAM_BONUS = (c, start) => {
+  c = c || {}; const t = `${c.title || ""} ${c.oohName || ""}`, s = Number(c.salary) || 50000;
+  const B = {
+    teach: [6, 2000, "your union negotiates a new contract, and it includes a one-time bonus for every teacher"],
+    police: [5, 3000, "your department pays a retention bonus to officers who stay 5 years"],
+    elec: [4, 4000, "a big data center job runs months of overtime, and the contractor pays a bonus when it finishes on time"],
+    carp: [4, 3500, "your crew finishes a big job early, and the contractor pays everyone a bonus"],
+    hvac: [3, 3000, "a record summer heat wave means months of overtime, and your company pays a season-end bonus"],
+    med: [3, 1500, "your clinic pays a bonus to medical assistants who stay 3 years"],
+    it: [4, 5000, "your company has a great year, and you get a year-end performance bonus for your work"],
+    cosmo: [3, 2000, "your regular clients tip extra over the holidays, and the salon pays a bonus for selling the most products"],
+    biz: [3, 3000, "your store beats its yearly sales goal, and every manager gets a bonus"],
+  }[c.id];
+  const round = (x) => Math.max(1000, Math.min(15000, Math.round(x / 500) * 500));
+  const pick = B || (c.path === "med" || /doctor|physician|surgeon|nurse|dentist|pharmac/i.test(t) ? [2, round(s * 0.05), "your hospital pays a retention bonus to staff who stay 2 years"]
+    : /police|sheriff|trooper|fire/i.test(t) ? [5, round(s * 0.05), "your department pays a retention bonus to people who stay 5 years"]
+    : /teacher|educat/i.test(t) ? [6, round(s * 0.04), "your union negotiates a new contract, and it includes a one-time bonus for everyone"]
+    : /electric|plumb|weld|carpent|mechanic|hvac|construct|lineman|pipefit/i.test(t) ? [4, round(s * 0.05), "a big job runs months of overtime, and your company pays a bonus when it's done"]
+    : /sales|real estate|broker|insur/i.test(t) ? [4, round(s * 0.08), "you have your best sales year yet and earn a big commission bonus"]
+    : /engineer|software|develop|analyst|account|financ|manag|consult|lawyer|attorney/i.test(t) ? [4, round(s * 0.08), "your company has a great year, and you get a year-end performance bonus for your work"]
+    : [4, round(s * 0.05), "your boss gives you a year-end bonus for your hard work"]);
+  return { age: start + pick[0], amt: pick[1], text: pick[2] };
+};
+// The value of each half on Retirement Day (for half the bonus, in today's dollars, at the bonus age):
 const BONUS_PARTS = {
-  invest: { half: "invest half", all: "Invest all of it.", val: (L) => L.lump(2500, L.start + 2),
+  invest: { half: "invest half", all: "Invest all of it.", val: (L) => L.lump(L.bonus.amt / 2, L.bonus.age),
     why: "invested money grows the most over the long run" },
   loans: { half: "use half to pay down my student loans", all: "Use all of it to pay down my student loans.", loans: true,
-    val: (L) => { const a = L.start + 2, r = (L.loanRate || 0) / 100 / 12, yrs = Math.max(0, L.paid - a); return L.at(2500, a) * Math.pow(1 + r, 12 * yrs) * L.grow(L.R - Math.max(a, L.paid)); },
+    val: (L) => { const a = L.bonus.age, r = (L.loanRate || 0) / 100 / 12, yrs = Math.max(0, L.paid - a); return L.at(L.bonus.amt / 2, a) * Math.pow(1 + r, 12 * yrs) * L.grow(L.R - Math.max(a, L.paid)); },
     why: "paying extra on your loans is a sure return equal to your loan's interest rate, and you're debt-free sooner" },
-  ef: { half: "put half in my emergency fund", all: "Put all of it in my emergency fund.", val: (L) => L.at(2500, L.start + 2) * Math.pow(1.04, L.R - L.start - 2),
+  ef: { half: "put half in my emergency fund", all: "Put all of it in my emergency fund.", val: (L) => L.at(L.bonus.amt / 2, L.bonus.age) * Math.pow(1.04, L.R - L.bonus.age),
     why: "an emergency fund is a safe cushion, but a money market account earns only about 4%" },
-  big: { half: "put half in my savings for a big purchase", all: "Put all of it in my savings for a big purchase (like a house down payment).", val: (L) => L.at(2500, L.start + 2) * Math.pow(1.035, L.R - L.start - 2),
+  big: { half: "put half in my savings for a big purchase", all: "Put all of it in my savings for a big purchase (like a house down payment).", val: (L) => L.at(L.bonus.amt / 2, L.bonus.age) * Math.pow(1.035, L.R - L.bonus.age),
     why: "saving for a big purchase gets you to a down payment sooner, but a high-yield savings account earns only about 3.5%" },
   spend: { half: "treat myself with half", all: "Spend it on a vacation and new clothes.", val: () => 0,
     why: "spending is fun now, but that money is gone for good" },
@@ -878,9 +903,9 @@ window.EXAM_CHOICES = [
     edelman: 'Edelman encourages investing windfalls for the long term instead of spending them.',
     ramsey: 'Ramsey says to use extra money to finish your current Baby Step, like paying off debt or building your emergency fund.',
     orman: 'Orman says to use extra money to build your emergency fund and pay off credit cards before spending it.',
-    ask: (L) => `At age ${L.start + 2}, your boss hands you a <strong>${L.m(L.at(5000, L.start + 2))} bonus</strong> after taxes. What do you do?`,
+    ask: (L) => `At age ${L.bonus.age}, ${L.bonus.text}: <strong>${L.m(L.at(L.bonus.amt, L.bonus.age))}</strong> after taxes. What do you do?`,
     options: BONUS_OPTS,
-    optionsFor(L) { return this.options.filter((o) => !o.loans || L.paid > L.start + 2); } }, // no loans left to pay down: no loan options
+    optionsFor(L) { return this.options.filter((o) => !o.loans || L.paid > L.bonus.age); } }, // no loans left to pay down: no loan options
   { id: "lc_bill", after: "c1", emoji: "🚑", title: "Surprise! A big bill",
     buffett: 'Buffett said that if he borrowed money at 18% or 20%, he’d go broke.',
     edelman: 'Edelman warns that high-interest credit card debt should be avoided or paid off first.',
